@@ -50,10 +50,11 @@ namespace WebExpress.WebUI.WebControl
         /// <returns>An HTML node representing the rendered control.</returns>
         public override IHtmlNode Render(IRenderControlFormContext renderContext, IVisualTreeControl visualTree)
         {
+            var culture = renderContext.Request.Culture;
             var format = Format?.Invoke(renderContext);
+            format = string.IsNullOrWhiteSpace(format) ? culture.DateTimeFormat.ShortDatePattern : format;
             var placeholder = Placeholder?.Invoke(renderContext);
-            var value = renderContext.GetValue<ControlFormInputValueDate>(this)?.Date?
-                .ToString(format ?? renderContext.Request.Culture.DateTimeFormat.ShortDatePattern);
+            var value = renderContext.GetValue<ControlFormInputValueDate>(this)?.Date?.ToString(format, culture);
             var name = Name?.Invoke(renderContext);
 
             var html = new HtmlElementTextContentDiv()
@@ -65,10 +66,7 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-required", RequiredMark(renderContext))
                 .AddUserAttribute("placeholder", I18N.Translate(renderContext, placeholder))
                 .AddUserAttribute("data-value", value)
-                .AddUserAttribute("data-format", !string.IsNullOrWhiteSpace(format)
-                    ? format
-                    : renderContext.Request.Culture.DateTimeFormat.ShortDatePattern
-                );
+                .AddUserAttribute("data-format", format);
 
             return html;
         }
