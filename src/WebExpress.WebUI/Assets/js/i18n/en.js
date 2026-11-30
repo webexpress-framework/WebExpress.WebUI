@@ -531,6 +531,11 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
     "graph.a11y.selection.none": "Selection cleared",
 
     "workflow.editor.props.toggle": "Toggle properties panel",
+    "workflow.editor.catalog.add": "Add State",
+    "workflow.editor.catalog.choose": "Select a state",
+    "workflow.editor.catalog.cancel": "Cancel",
+    "workflow.editor.catalog.empty": "No unused states are available.",
+    "workflow.editor.catalog.error": "The state catalog could not be loaded.",
     "workflow.editor.actions.state": "New state",
     "workflow.editor.actions.transition": "New transition",
     "workflow.editor.props.eyebrow": "Properties",

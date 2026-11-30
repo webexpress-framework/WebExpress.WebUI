@@ -21,7 +21,7 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
         element.classList.add("wx-quickfilter");
 
         // ensure registry is loaded and available
-        this._registry = webexpress.webui.FilterRegistry || null;
+        this._registry = webexpress.webui.FilterRegistry?.forElement(element) || null;
         if (!this._registry) {
             throw new Error("QuickFilterCtrl: filterRegistry singleton not found!");
         }
@@ -60,6 +60,16 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
         }
 
         this._bindEvents();
+        if (this._registry.scope && this._staticButtonConfigs.length) {
+            this._registry.registerFilters(this._staticButtonConfigs.map(config => ({
+                id: config.id,
+                name: config.label,
+                group: config.primaryAction.group,
+                exclusive: config.primaryAction.exclusive,
+                reset: config.primaryAction.reset
+            })));
+            this._registry.init();
+        }
 
         // only render if filters known; otherwise show nothing
         if (typeof this._registry.getActiveFilters === "function") {
@@ -103,10 +113,26 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
      * registry and to close any open dropdown menu on an outside click.
      */
     _bindEvents() {
-        document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, () => {
-            this.render();
+        document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
+            if (this._element.isConnected && (event.detail?.scope || "") === this._registry.scope) {
+                this.render();
+            }
         });
 
+    }
+
+    /**
+     * Gives scoped chips unique DOM identities while retaining their REST filter identifiers.
+     * @param {HTMLButtonElement} button The chip element.
+     * @param {string} id The logical filter identifier.
+     */
+    _identifyFilterChip(button, id) {
+        if (this._registry.scope && id) {
+            button.id = `${this._element.id}-filter-${id}`;
+            button.dataset.wxFilterId = id;
+        } else if (id) {
+            button.id = id;
+        }
     }
 
     /**
@@ -182,7 +208,7 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
      */
     _renderButtonChip(btnCfg, activeIds, container) {
         const btnElem = document.createElement("button");
-        btnElem.id = btnCfg.id;
+        this._identifyFilterChip(btnElem, btnCfg.id);
         btnElem.className = "wx-quickfilter-btn-chip";
         btnElem.textContent = btnCfg.label;
 

@@ -250,3 +250,21 @@ The following example demonstrates how to set up a Quickfilter container with a 
     <!-- List content -->
 </div>
 ```
+
+## Independent filter bars
+
+Applications with multiple results on one page can assign each quickfilter a stable scope name. The same scope on a binding connects the control to that bar. Definitions, active values, and browser persistence are isolated by scope. Use distinct scopes for independent views and reuse a scope when several controls share a selection. The ID sent to a data endpoint remains the original filter ID.
+
+```csharp
+var quickfilter = new ControlDataQuickfilter("inventory-filters")
+{
+    FilterScope = _ => "inventory"
+};
+
+var table = new ControlDataTable("inventory-table")
+{
+    Bind = _ => new Binding().Add(new BindFilter { FilterScope = "inventory" })
+};
+```
+
+Controls with no scope continue to use the document registry. For HTML integrations, set `data-wx-filter-scope` on both hosts and `data-wx-bind="filter"` on the results control. Filter events include the scope in `detail.scope`. A quickfilter attached to a ViewState also needs its own resource state if the resulting query is meant to be independent.

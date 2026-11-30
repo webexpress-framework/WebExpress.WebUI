@@ -88,12 +88,18 @@ namespace WebExpress.WebUI.WebControl
                 Class = "wx-webui-quickfilter",
                 Role = "group"
             }
+                .AddUserAttribute("data-wx-filter-scope", FilterScope?.Invoke(renderContext))
                 .AddUserAttribute("aria-label", I18N.Translate(renderContext, "webexpress.webui:quickfilter.label"))
                 .Add(_items.Select(x => x.Render(renderContext, visualTree)))
                 .Add(RenderEditAction(renderContext));
 
             return html;
         }
+
+        /// <summary>
+        /// Gets or sets the scope used to isolate filter definitions, selections, and persistence.
+        /// </summary>
+        public Func<IRenderControlContext, string> FilterScope { get; set; }
 
         /// <summary>
         /// Renders the authored edit action as the prototype the client copies onto the menu of

@@ -87,7 +87,7 @@ webexpress.webui.Controller = new class {
         // wait for domcontentloaded event to ensure dom is ready
         document.addEventListener("DOMContentLoaded", () => {
             const filterPrimaryElements = document.querySelectorAll("[data-wx-primary-action='filter']");
-            const filterPrimaryDefs = Array.from(filterPrimaryElements).map(el => ({
+            const filterPrimaryDefs = Array.from(filterPrimaryElements).filter(el => !el.closest("[data-wx-filter-scope]")).map(el => ({
                 id: el.id,
                 name: el.textContent.trim(),
                 group: el.dataset.wxPrimaryGroup || null,
@@ -98,7 +98,7 @@ webexpress.webui.Controller = new class {
                 webexpress.webui.FilterRegistry.registerFilters(filterPrimaryDefs);
             }
             const filterSecondaryElements = document.querySelectorAll("[data-wx-secondary-action='filter']");
-            const filterSecondaryDefs = Array.from(filterSecondaryElements).map(el => ({
+            const filterSecondaryDefs = Array.from(filterSecondaryElements).filter(el => !el.closest("[data-wx-filter-scope]")).map(el => ({
                 id: el.id,
                 name: el.textContent.trim(),
                 group: el.dataset.wxSecondaryGroup || null,
@@ -627,7 +627,10 @@ webexpress.webui.Controller = new class {
      * @param {HTMLElement} el - The quickfilter UI element (e.g., button or any filter-triggering element).
      */
     _registerQuickfilterElement(el) {
-        // build the filter definition from the element's attributes and text content
+        // rendered scoped chips already have a definition under their logical id
+        if (el.dataset.wxFilterId) {
+            return;
+        }
         const filterDef = {
             id: el.id,
             name: el.textContent.trim(),
@@ -636,7 +639,7 @@ webexpress.webui.Controller = new class {
             reset: el.dataset.wxPrimaryReset === "true"
         };
         // register the definition in the global FilterRegistry
-        webexpress.webui.FilterRegistry.registerFilters([filterDef]);
+        webexpress.webui.FilterRegistry.forElement(el).registerFilters([filterDef]);
     }
 };
 
@@ -719,14 +722,35 @@ webexpress.webui.LocalStorage = class {
  * Central registry for managing client-side quick filters.
  * Handles state, enforces group exclusivity, persists to localStorage, and notifies observers.
  */
-webexpress.webui.FilterRegistry = new class {
+webexpress.webui.FilterRegistry = new class FilterRegistry {
+    /** @type {Map<string, FilterRegistry>} The registries shared by controls in each scope. */
+    _scopes = new Map();
+
     /**
-     * Creates a new instance of the class.
+     * Resolves the registry used by a filter bar, action, or bound control.
+     * @param {HTMLElement} element The element carrying or inheriting a filter scope.
+     * @returns {FilterRegistry} The named registry or the default document registry.
      */
-    constructor() {
+    forElement(element) {
+        const scope = element.closest("[data-wx-filter-scope]")?.dataset.wxFilterScope || "";
+        if (!scope) {
+            return this;
+        }
+        if (!this._scopes.has(scope)) {
+            this._scopes.set(scope, new FilterRegistry(scope));
+        }
+        return this._scopes.get(scope);
+    }
+
+    /**
+     * Creates a registry with an independent persistence key.
+     * @param {string} [scope=""] The scope associated with this registry.
+     */
+    constructor(scope = "") {
+        this.scope = scope;
         this._knownFilters = new Map();
         this._activeFilters = new Set();
-        this._storageKey = "wx_quickfilters";
+        this._storageKey = scope ? `wx_quickfilters:${scope}` : "wx_quickfilters";
         this._saveTimer = null;
         this._debounceTime = 300;
     }
@@ -830,7 +854,7 @@ webexpress.webui.FilterRegistry = new class {
                     // do not add reset filters to active set
                     if (!filter.reset) {
                         this._activeFilters.add(id);
-                        const el = document.getElementById(id);
+                        const el = (this.scope ? null : document.getElementById(id));
                         if (el) {
                             el.classList.add("active");
                         }
@@ -882,7 +906,7 @@ webexpress.webui.FilterRegistry = new class {
 
                 if (activeConfig && activeConfig.group === filter.group && activeId !== id) {
                     this._activeFilters.delete(activeId);
-                    const el = document.getElementById(activeId);
+                    const el = (this.scope ? null : document.getElementById(activeId));
                     if (el) {
                         el.classList.remove("active");
                     }
@@ -895,7 +919,7 @@ webexpress.webui.FilterRegistry = new class {
             this._updateResetStates();
             this._scheduleSave();
             this._notifyListeners();
-            const el = document.getElementById(id);
+            const el = (this.scope ? null : document.getElementById(id));
             if (el) {
                 el.classList.add("active");
             }
@@ -912,7 +936,7 @@ webexpress.webui.FilterRegistry = new class {
             this._updateResetStates();
             this._scheduleSave();
             this._notifyListeners();
-            const el = document.getElementById(id);
+            const el = (this.scope ? null : document.getElementById(id));
             if (el) {
                 el.classList.remove("active");
             }
@@ -949,7 +973,7 @@ webexpress.webui.FilterRegistry = new class {
 
             if (activeConfig && activeConfig.group === group) {
                 this._activeFilters.delete(activeId);
-                const el = document.getElementById(activeId);
+                const el = (this.scope ? null : document.getElementById(activeId));
                 if (el) {
                     el.classList.remove("active");
                 }
@@ -971,7 +995,7 @@ webexpress.webui.FilterRegistry = new class {
         if (this._activeFilters.size > 0) {
             const activeArray = Array.from(this._activeFilters);
             for (let i = 0; i < activeArray.length; i++) {
-                const el = document.getElementById(activeArray[i]);
+                const el = (this.scope ? null : document.getElementById(activeArray[i]));
                 if (el) {
                     el.classList.remove("active");
                 }
@@ -1017,6 +1041,7 @@ webexpress.webui.FilterRegistry = new class {
     _notifyListeners() {
         const eventName = webexpress.webui.Event.CHANGE_FILTER_EVENT;
         const payload = {
+            scope: this.scope,
             activeFilters: this.getActiveFilters()
         };
 
@@ -1036,7 +1061,7 @@ webexpress.webui.FilterRegistry = new class {
      */
     _notifyDefinitionListeners(id, origin) {
         const event = new CustomEvent(webexpress.webui.Event.CHANGE_FILTER_DEFINITION_EVENT, {
-            detail: { id: id, origin: origin || null },
+            detail: { id: id, origin: origin || null, scope: this.scope },
             bubbles: true
         });
         document.dispatchEvent(event);
@@ -1091,7 +1116,7 @@ webexpress.webui.FilterRegistry = new class {
         for (let i = 0; i < filters.length; i++) {
             const filter = filters[i];
             if (filter.reset && filter.group) {
-                const el = document.getElementById(filter.id);
+                const el = (this.scope ? null : document.getElementById(filter.id));
                 if (el) {
                     if (!groupHasActive.has(filter.group)) {
                         el.classList.add("active");

@@ -171,7 +171,7 @@
     webexpress.webui.Actions.register("filter", {
         execute: function (element, prefix, controller, e) {
             e.preventDefault();
-            webexpress.webui.FilterRegistry.toggle(element.id);
+            webexpress.webui.FilterRegistry.forElement(element).toggle(element.dataset.wxFilterId || element.id);
         }
     });
 

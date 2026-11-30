@@ -531,6 +531,11 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
     "graph.a11y.selection.none": "Auswahl aufgehoben",
 
     "workflow.editor.props.toggle": "Eigenschaften ein-/ausblenden",
+    "workflow.editor.catalog.add": "Zustand hinzufügen",
+    "workflow.editor.catalog.choose": "Zustand auswählen",
+    "workflow.editor.catalog.cancel": "Abbrechen",
+    "workflow.editor.catalog.empty": "Es sind keine ungenutzten Zustände verfügbar.",
+    "workflow.editor.catalog.error": "Der Zustandskatalog konnte nicht geladen werden.",
     "workflow.editor.actions.state": "Neuer Zustand",
     "workflow.editor.actions.transition": "Neuer Übergang",
     "workflow.editor.props.eyebrow": "Eigenschaften",

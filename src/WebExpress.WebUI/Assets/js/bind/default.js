@@ -179,14 +179,26 @@
     // filter bind - reacts to global CHANGE_FILTER_EVENT and forwards active filters to the bound control
     webexpress.webui.Binds.register("filter", {
         bind(element, controller) {
-            document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, () => {
+            const registry = webexpress.webui.FilterRegistry.forElement(element);
+            const apply = () => {
+                if (!element.isConnected) {
+                    return;
+                }
                 const instance = controller.getInstanceByElement(element);
                 if (typeof instance?.filter === "function") {
-                    instance.filter(webexpress.webui.FilterRegistry.getActiveFilters());
+                    instance.filter(registry.getActiveFilters());
                 } else {
                     element.dispatchEvent(new Event("change", { bubbles: true }));
                 }
+            };
+            document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
+                if ((event.detail?.scope || "") === registry.scope) {
+                    apply();
+                }
             });
+            if (registry.scope && registry.getActiveFilters().length) {
+                queueMicrotask(apply);
+            }
         }
     });
 

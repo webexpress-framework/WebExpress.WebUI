@@ -1487,18 +1487,32 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
      * Adds a new node at the center of the current viewport.
      */
     _addNode() {
+        this.addNode({
+            id: "n-" + Date.now() + this._idSuffix(),
+            label: this._i18n("webexpress.webui:graph.new.node", "New Node"),
+        });
+    }
+
+    /**
+     * Inserts a node using its supplied identity and the normal undo and change lifecycle.
+     * @param {object} node The node definition with a unique identifier.
+     * @returns {boolean} Whether the node was inserted.
+     */
+    addNode(node) {
+        if (!node?.id || this._model.nodes.some(item => item.id === node.id)) {
+            return false;
+        }
         this._saveStateToHistory();
         const center = this._viewportCenter();
         const newNode = {
-            id: "n-" + Date.now() + this._idSuffix(),
-            label: this._i18n("webexpress.webui:graph.new.node", "New Node"),
             x: center.x,
             y: center.y,
             layout: "label-inside",
             shape: "rect",
             backgroundColor: "#ffffff",
             foregroundColor: "#000000",
-            uri: ""
+            uri: "",
+            ...node
         };
         this._model.nodes.push(newNode);
         this._deselectAll();
@@ -1509,6 +1523,7 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
         this.render();
         this._updateToolbarState();
         this._emitChangeSafe();
+        return true;
     }
 
     /**

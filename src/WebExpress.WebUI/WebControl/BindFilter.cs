@@ -10,6 +10,11 @@ namespace WebExpress.WebUI.WebControl
     public class BindFilter : IBind
     {
         /// <summary>
+        /// Gets or sets the scope of the filter bar driving this control.
+        /// </summary>
+        public string FilterScope { get; set; }
+
+        /// <summary>
         /// Returns the binding name.
         /// </summary>
         public string Name => "filter";
@@ -23,7 +28,8 @@ namespace WebExpress.WebUI.WebControl
         /// <returns>The current instance for method chaining.</returns>
         public IBind ApplyUserAttributes(IHtmlNode htmlNode)
         {
-            htmlNode?.AddUserAttribute("data-wx-bind", Name);
+            htmlNode?.AddUserAttribute("data-wx-bind", Name)
+                .AddUserAttribute("data-wx-filter-scope", FilterScope);
 
             return this;
         }
@@ -35,10 +41,16 @@ namespace WebExpress.WebUI.WebControl
         /// <returns>The JSON representation of the binding.</returns>
         public virtual Dictionary<string, object> ToJson()
         {
-            return new Dictionary<string, object>
+            var binding = new Dictionary<string, object>
             {
                 ["bind"] = Name
             };
+            if (!string.IsNullOrEmpty(FilterScope))
+            {
+                binding["filterScope"] = FilterScope;
+            }
+
+            return binding;
         }
     }
 }
