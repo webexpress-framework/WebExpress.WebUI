@@ -176,10 +176,12 @@
         }
     });
 
-    // filter bind - reacts to global CHANGE_FILTER_EVENT and forwards active filters to the bound control
-    webexpress.webui.Binds.register("filter", {
+    // quickbar bind - makes the bound control follow the quickbar of its scope: the active
+    // filters through filter(), the sort, grouping and hierarchy through their setters
+    webexpress.webui.Binds.register("quickbar", {
         bind(element, controller) {
             const registry = webexpress.webui.FilterRegistry.forElement(element);
+            const unfollow = webexpress.webui.ArrangeRegistry.follow(element, () => controller.getInstanceByElement(element));
             const apply = () => {
                 if (!element.isConnected) {
                     return;
@@ -192,7 +194,8 @@
                 }
             };
             const onChange = (event) => {
-                if ((event.detail?.scope || "") === registry.scope) {
+                // a search box announces the same event type without an active filter list
+                if (Array.isArray(event.detail?.activeFilters) && (event.detail.scope || "") === registry.scope) {
                     apply();
                 }
             };
@@ -201,6 +204,7 @@
             // rebuilt with its view or frame; the controller runs this once the element is gone
             (element._wxCleanup = element._wxCleanup || []).push(() => {
                 document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, onChange);
+                unfollow();
             });
             if (registry.scope && registry.getActiveFilters().length) {
                 queueMicrotask(apply);

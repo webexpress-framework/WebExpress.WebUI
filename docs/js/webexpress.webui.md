@@ -91,7 +91,7 @@ as plugins in `webexpress.webui.Binds` (see [Binds](#binds)) and can be freely e
 ```html
 <div id="myTable"
      class="wx-webui-table"
-     data-wx-bind="search, filter"
+     data-wx-bind="search, quickbar"
      data-wx-source-search="#searchBox">
 </div>
 ```
@@ -830,6 +830,7 @@ Authentication cookies and application-owned server theme selection are independ
 | --- | --- |
 | Light/dark scheme | `wx_darkmode` |
 | Active quickfilter identifiers | `wx_quickfilters` (JSON array) |
+| Quickbar arrangement (sort, grouping, hierarchy) | `wx_quickbar` or `wx_quickbar:<scope>` (JSON object) |
 | Splitter size and collapsed state | `wx-split-{id}` |
 | Active view | `data-persist-key` or `wx_view_state_{id}` |
 | Active tab | `data-persist-key` or `wx-tab:{id}` |

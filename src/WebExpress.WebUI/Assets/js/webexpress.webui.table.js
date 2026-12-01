@@ -80,6 +80,13 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
 
         this._table = table;
         this._suppressFlashOnce = true;
+
+        // the arrangement a quickbar or the header chose; the rows in state stay in their
+        // source order, so lifting a sort, grouping or hierarchy restores what was authored
+        this._arrangeSpec = { sort: null, group: null, hierarchy: null };
+        this._arrangeExpanded = new Map();
+        this._collapsedGroups = new Set();
+        this._arrangedView = null;
         this._setupDom(element);
         this._parseConfig(element);
         this._initEventListeners();
@@ -487,6 +494,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
                 ? data.cells.map(c => (c && typeof c === "object" ? c : { content: String(c ?? "") }))
                 : [],
             options: Array.isArray(data.options) ? data.options : null,
+            fields: data.fields && typeof data.fields === "object" ? data.fields : null,
             children: [],
             parent: null,
             expanded: typeof data.expanded === "boolean" ? data.expanded : true
@@ -685,12 +693,19 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             return true;
         }
 
-        const matches = (row.cells || []).some((cell) => {
+        return this._cellsMatchSearch(row) || (row.children || []).some((child) => this._matchesSearch(child));
+    }
+
+    /**
+     * Checks whether a row's own cells contain the search term, regardless of its children.
+     * @param {Object} row - The row.
+     * @returns {boolean} True when a cell matches.
+     */
+    _cellsMatchSearch(row) {
+        return (row.cells || []).some((cell) => {
             const text = cell?.text ?? (typeof cell?.content === "string" ? cell.content : "");
             return String(text).toLowerCase().includes(this._searchTerm);
         });
-
-        return matches || (row.children || []).some((child) => this._matchesSearch(child));
     }
 
     /**
@@ -698,6 +713,12 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
      * @returns {Array<Object>}
      */
     _visibleRowsFlat() {
+        if (this._isArranged()) {
+            // keyboard navigation follows the arranged rows; a row shown in two groups is
+            // visited twice, which is where the user sees it
+            return this._arrangedRows(this.state).map((entry) => entry.row._source || entry.row);
+        }
+
         const out = [];
         const walk = (rows) => {
             for (const r of rows) {
@@ -780,7 +801,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
      * @returns {Array<object>} The virtual node tree of the table element.
      */
     _viewTree(state) {
-        const tree = this._detectTree(state.rows);
+        this._arrangedView = this._isArranged() ? this._arrange(state) : null;
+        const tree = this._arrangedView ? this._arrangedView.tree : this._detectTree(state.rows);
 
         return [
             this._renderHead(state),
@@ -1080,6 +1102,10 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
      * @returns {Array<object>} The row virtual nodes.
      */
     _renderRowsList(state, tree) {
+        if (this._arrangedView) {
+            return this._renderArrangedRows(state, tree);
+        }
+
         const nodes = [];
         const walk = (rows, depth) => {
             for (const row of rows) {
@@ -1116,8 +1142,11 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
     _renderRow(state, row, depth, tree) {
         const h = webexpress.webui.h;
         const key = this._getRowKey(row);
-        const flash = state.flash ? state.flash[key] : null;
-        const selected = state.selected === row;
+        // an arranged row stands in for a source row; selection, flashes and moves concern
+        // the source, which keeps its key wherever the arrangement places it
+        const source = row._source || row;
+        const flash = state.flash ? state.flash[this._getRowKey(source)] : null;
+        const selected = state.selected === source;
         const props = {
             key: key,
             class: this._classes([
@@ -1125,15 +1154,17 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
                 row.color,
                 ...String(row.class || "").split(/\s+/),
                 selected && "active",
+                row.context && "wx-table-row-context",
                 flash === "change" && "wx-change-flash",
                 flash === "new" && "wx-new-flash"
             ].concat(this._rowClasses(state, row) || [])),
             role: "row",
             style: row.style || "",
+            title: row.context ? this._i18n("webexpress.webui:quickbar.context", "Shown for context") : null,
             "aria-selected": selected ? "true" : null,
             ref: (el) => {
-                el._dataRowRef = row;
-                row._anchorTr = el;
+                el._dataRowRef = source;
+                source._anchorTr = el;
                 row._depth = depth;
                 this._rowElements.set(key, el);
             }
@@ -1253,12 +1284,15 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             firstVisible ? [row.uri, row.icon, row.image, row.target] : null,
             treeCell ? [row.expanded, !!row.children?.length, webexpress.webui.treeGuides(row)] : null
         ]);
-        if (el._wxCell === cell && el._wxColumn === col && el._wxRow === row && el._wxSignature === signature) {
+        // an arranged row is a new stand-in on every render; its source decides whether the
+        // cell is the same, and the signature covers the place in the tree it took
+        const source = row._source || row;
+        if (el._wxCell === cell && el._wxColumn === col && el._wxRow === source && el._wxSignature === signature) {
             return;
         }
         el._wxCell = cell;
         el._wxColumn = col;
-        el._wxRow = row;
+        el._wxRow = source;
         el._wxSignature = signature;
 
         el.replaceChildren();
@@ -1541,15 +1575,14 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             return;
         }
         const dir = direction === "asc" || direction === "desc" ? direction : null;
-        for (const c of this._columns) {
-            c.sort = null;
-        }
-        col.sort = dir;
 
-        if (dir) {
-            this.orderRows(col);
+        if (this._followsQuickbar()) {
+            // the bar of the scope shows the order as well, so the header sorts through its
+            // registry and the table follows the announcement like any other change
+            webexpress.webui.ArrangeRegistry.forElement(this._element)
+                .set("sort", dir ? { id: "column:" + col.id, field: col.id, label: col.label || col.id } : null, dir);
         } else {
-            this.render();
+            this.setSort(dir ? { field: col.id, dir } : null);
         }
 
         this._dispatch(webexpress.webui.Event.TABLE_SORT_EVENT, {
@@ -1565,27 +1598,280 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
      * @param {Object} column - Sorting column descriptor.
      */
     orderRows(column) {
-        const idx = this._colIndexCache.get(column.id);
-        if (idx === undefined) {
+        if (this._colIndexCache.get(column.id) === undefined) {
             return;
         }
 
-        const dir = column.sort === "asc" ? 1 : -1;
-        const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+        this.setSort(column.sort ? { field: column.id, dir: column.sort } : null);
+    }
 
-        const decorated = this._rows.map((row, i) => ({
-            row,
-            i,
-            // rich cells hold markup in content, so the flattened text is the sortable value
-            key: row.cells[idx]?.text ?? row.cells[idx]?.content ?? ""
-        }));
-        decorated.sort((a, b) => {
-            const cmp = collator.compare(a.key, b.key);
-            return cmp === 0 ? a.i - b.i : cmp * dir;
+    /**
+     * Orders the rows by a field - a column id or a field the rows carry - or restores the
+     * source order with null. Every level of a tree is ordered, and the rows in state keep
+     * their source order, so lifting the sort brings the authored order back.
+     * @param {{field: string, dir: string}|null} spec - The order, or null.
+     */
+    setSort(spec) {
+        this._arrangeSpec.sort = spec && spec.field ? { field: spec.field, dir: spec.dir === "desc" ? "desc" : "asc" } : null;
+
+        // the header shows the order whichever side chose it
+        for (const c of this._columns) {
+            c.sort = this._arrangeSpec.sort && c.id === this._arrangeSpec.sort.field ? this._arrangeSpec.sort.dir : null;
+        }
+
+        this.render();
+    }
+
+    /**
+     * Splits the rows into sections by the values of a field, or shows them in one list
+     * again with null. A row with several values appears in each of their sections.
+     * @param {{field: string}|null} spec - The grouping, or null.
+     */
+    setGroup(spec) {
+        this._arrangeSpec.group = spec && spec.field ? { field: spec.field } : null;
+        this.render();
+    }
+
+    /**
+     * Shows the rows as a tree built from the field that holds the parent of a row, or as
+     * the authored rows again with null. Rows the search hides stay as context when a match
+     * lies below them, so the path to every match remains visible.
+     * @param {{parent: string}|null} spec - The hierarchy, or null.
+     */
+    setHierarchy(spec) {
+        this._arrangeSpec.hierarchy = spec && spec.parent ? { parent: spec.parent } : null;
+        this.render();
+    }
+
+    /**
+     * Tells whether a sort, grouping or hierarchy is active.
+     * @returns {boolean} True when the rows are arranged.
+     */
+    _isArranged() {
+        const spec = this._arrangeSpec;
+
+        return !!(spec && (spec.sort || spec.group || spec.hierarchy));
+    }
+
+    /**
+     * Tells whether the table follows a quickbar, whose registry then owns the order.
+     * @returns {boolean} True when the table carries the quickbar bind.
+     */
+    _followsQuickbar() {
+        return String(this._element.getAttribute("data-wx-bind") || "").split(",").some((name) => name.trim() === "quickbar");
+    }
+
+    /**
+     * Reads a field of a row: a field the row carries, else the raw value or the text of the
+     * cell in the column of that id, else the row id.
+     * @param {Object} row - The row.
+     * @param {string} field - The field.
+     * @returns {*} The value, or undefined.
+     */
+    _arrangeValue(row, field) {
+        if (row.fields && Object.prototype.hasOwnProperty.call(row.fields, field)) {
+            return row.fields[field];
+        }
+
+        const index = this._colIndexCache.get(field);
+
+        if (index !== undefined) {
+            const cell = row.cells?.[index];
+            return cell?.value ?? cell?.text ?? (typeof cell?.content === "string" ? cell.content : "");
+        }
+
+        return field === "id" ? row.id : undefined;
+    }
+
+    /**
+     * Arranges the rows of a state: builds the hierarchy, orders every level and groups the
+     * top level. The result holds stand-ins for the rows - objects whose prototype is the
+     * source row - because the tree code reads parent, children and expanded from the row
+     * itself, and an arranged row has another place than its source.
+     * @param {object} state - The state.
+     * @returns {{roots: Array<Object>, groups: Array<Object>|null, tree: boolean}} The view.
+     */
+    _arrange(state) {
+        const spec = this._arrangeSpec;
+        const arrange = webexpress.webui.Arrange;
+        const valueOf = (row, field) => this._arrangeValue(row, field);
+        let nodes;
+
+        if (spec.hierarchy) {
+            const all = [];
+            const collect = (rows) => rows.forEach((row) => {
+                all.push(row);
+                collect(row.children || []);
+            });
+            collect(state.rows);
+
+            nodes = arrange.hierarchy(all, {
+                idOf: (row) => this._getRowKey(row),
+                parentsOf: (row) => valueOf(row, spec.hierarchy.parent),
+                matches: this._searchTerm ? (row) => this._cellsMatchSearch(row) : null
+            });
+        } else {
+            nodes = arrange.nodes(state.rows, (row) => row.children);
+        }
+
+        nodes = arrange.sort(nodes, spec.sort, valueOf);
+
+        const groups = spec.group
+            ? arrange.group(nodes, spec.group.field, valueOf).map((group) => ({
+                ...group,
+                rows: group.nodes.map((node) => this._standIn(node, null, "g:" + group.key + "|"))
+            }))
+            : null;
+        const roots = groups ? [] : nodes.map((node) => this._standIn(node, null, ""));
+
+        return {
+            roots,
+            groups,
+            tree: nodes.some((node) => node.children.length > 0)
+        };
+    }
+
+    /**
+     * Creates the stand-in of an arranged row. Its key carries the path to it, because a
+     * row under two parents or in two groups is shown twice; its expanded state is kept per
+     * key, so it survives the next arrangement.
+     * @param {object} node - The view node.
+     * @param {Object|null} parent - The stand-in of the parent.
+     * @param {string} prefix - The key prefix of the place.
+     * @returns {Object} The stand-in.
+     */
+    _standIn(node, parent, prefix) {
+        const source = node.item;
+        const key = prefix + this._getRowKey(source);
+        const expanded = this._arrangeExpanded;
+        const row = Object.create(source, {
+            _source: { value: source },
+            _arrangeKey: { value: key },
+            context: { value: node.context },
+            parent: { value: parent, writable: true },
+            expanded: {
+                get: () => (expanded.has(key) ? expanded.get(key) : source.expanded !== false),
+                set: (value) => expanded.set(key, !!value)
+            }
         });
 
-        this._rows = decorated.map(d => d.row);
-        this.render();
+        row.children = node.children.map((child) => this._standIn(child, row, key + "/"));
+
+        return row;
+    }
+
+    /**
+     * Lists the arranged rows in display order with their depth, skipping collapsed groups
+     * and collapsed children, as they are rendered.
+     * @param {object} state - The state.
+     * @returns {Array<{row: Object, depth: number}>} The visible rows.
+     */
+    _arrangedRows(state) {
+        const view = this._arrangedView || this._arrange(state);
+        const out = [];
+
+        const walk = (rows, depth) => {
+            for (const row of rows) {
+                if (!this._matchesSearch(row)) {
+                    continue;
+                }
+                out.push({ row, depth });
+                if (this._treeEnabled !== false && row.children.length && row.expanded) {
+                    walk(row.children, depth + 1);
+                }
+            }
+        };
+
+        if (view.groups) {
+            for (const group of view.groups) {
+                if (!this._collapsedGroups.has(group.key)) {
+                    walk(group.rows, 0);
+                }
+            }
+        } else {
+            walk(view.roots, 0);
+        }
+
+        return out;
+    }
+
+    /**
+     * Describes the arranged rows, each group led by its header.
+     * @param {object} state - The state.
+     * @param {boolean} tree - Whether a row has children.
+     * @returns {Array<object>} The row virtual nodes.
+     */
+    _renderArrangedRows(state, tree) {
+        const view = this._arrangedView;
+        const nodes = [];
+
+        const walk = (rows, depth) => {
+            for (const row of rows) {
+                if (!this._matchesSearch(row)) {
+                    continue;
+                }
+                nodes.push(this._renderRow(state, row, depth, tree));
+                if (this._treeEnabled !== false && row.children.length && row.expanded) {
+                    walk(row.children, depth + 1);
+                }
+            }
+        };
+
+        if (view.groups) {
+            for (const group of view.groups) {
+                // a group none of whose rows survive the search is left out with its header
+                if (this._searchTerm && !group.rows.some((row) => this._matchesSearch(row))) {
+                    continue;
+                }
+                nodes.push(this._renderGroupHeader(group));
+                if (!this._collapsedGroups.has(group.key)) {
+                    walk(group.rows, 0);
+                }
+            }
+        } else {
+            walk(view.roots, 0);
+        }
+
+        if (this._searchTerm && nodes.length === 0 && state.rows.length > 0) {
+            nodes.push(webexpress.webui.h("div", { key: "__search-empty", class: "wx-table-search-empty", role: "row" },
+                webexpress.webui.h("span", { role: "cell" }, this._i18n("webexpress.webui:table.search.empty", "No matches"))));
+        }
+
+        return nodes;
+    }
+
+    /**
+     * Describes the header of a group: a row spanning the whole grid with the toggle that
+     * collapses the group, its label and the number of its rows.
+     * @param {object} group - The group.
+     * @returns {object} The header virtual node.
+     */
+    _renderGroupHeader(group) {
+        const h = webexpress.webui.h;
+        const collapsed = this._collapsedGroups.has(group.key);
+
+        return h("div", {
+            key: "__group:" + group.key,
+            class: "wx-grid-row wx-table-group" + (collapsed ? " wx-table-group-collapsed" : ""),
+            role: "row",
+            dataset: { group: group.key }
+        },
+            h("div", { class: "wx-table-group-cell", role: "cell", style: "grid-column: 1 / -1" },
+                h("button", {
+                    type: "button",
+                    class: "wx-tree-toggle",
+                    "aria-expanded": String(!collapsed),
+                    "aria-label": this._i18n("webexpress.webui:list.tree.toggle", "Expand or collapse"),
+                    on: this._handler("group", group.key, () => ({
+                        click: (e) => {
+                            e.stopPropagation();
+                            this._collapsedGroups.has(group.key) ? this._collapsedGroups.delete(group.key) : this._collapsedGroups.add(group.key);
+                            this.render();
+                        }
+                    }))
+                }, h("span", { class: "wx-tree-indicator-angle " + this._iconClass("angle-down") + (collapsed ? "" : " wx-tree-expand") })),
+                h("span", { class: "wx-table-group-label" }, group.label || this._i18n("webexpress.webui:quickbar.group.empty", "(none)")),
+                h("span", { class: "wx-table-group-count" }, String(group.count))));
     }
 
     // ------------------------------------------------------------------ parsing
@@ -1670,6 +1956,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
 
                 cells: [],
                 options: null,
+                fields: this._parseFields(div),
                 children: [],
                 parent,
                 expanded: div.dataset.expanded !== "false" && div.dataset.collapsed !== "true"
@@ -1694,6 +1981,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
                         // layout (a stacked name and description, for example)
                         content: panel ? child.outerHTML : rich ? child.innerHTML : text,
                         text: text,
+                        // the raw value a date or number shows formatted, which is what orders and groups
+                        value: child.getAttribute("data-value"),
                         html: rich,
                         id: child.id,
                         // copying the panel's classes or style onto the grid cell too would apply
@@ -1716,6 +2005,27 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             rows.push(row);
         }
         return rows;
+    }
+
+    /**
+     * Reads the fields a row carries for arranging it - values that need no column, such as
+     * the id of its parent. Damaged markup yields no fields rather than a broken table.
+     * @param {HTMLElement} div - The row element.
+     * @returns {Object|null} The fields, or null.
+     */
+    _parseFields(div) {
+        const raw = div.getAttribute("data-wx-fields");
+
+        if (!raw) {
+            return null;
+        }
+
+        try {
+            const fields = JSON.parse(raw);
+            return fields && typeof fields === "object" && !Array.isArray(fields) ? fields : null;
+        } catch {
+            return null;
+        }
     }
 
     /**
@@ -2012,6 +2322,9 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
      * @returns {string} - The resolved row key.
      */
     _getRowKey(row) {
+        if (Object.prototype.hasOwnProperty.call(row, "_arrangeKey")) {
+            return row._arrangeKey;
+        }
         return row.id || (row._uid || (row._uid = this._generateUid()));
     }
 

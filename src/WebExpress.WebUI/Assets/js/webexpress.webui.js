@@ -87,7 +87,7 @@ webexpress.webui.Controller = new class {
         // wait for domcontentloaded event to ensure dom is ready
         document.addEventListener("DOMContentLoaded", () => {
             const filterPrimaryElements = document.querySelectorAll("[data-wx-primary-action='filter']");
-            const filterPrimaryDefs = Array.from(filterPrimaryElements).filter(el => !el.closest("[data-wx-filter-scope]")).map(el => ({
+            const filterPrimaryDefs = Array.from(filterPrimaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => ({
                 id: el.id,
                 name: el.textContent.trim(),
                 group: el.dataset.wxPrimaryGroup || null,
@@ -98,7 +98,7 @@ webexpress.webui.Controller = new class {
                 webexpress.webui.FilterRegistry.registerFilters(filterPrimaryDefs);
             }
             const filterSecondaryElements = document.querySelectorAll("[data-wx-secondary-action='filter']");
-            const filterSecondaryDefs = Array.from(filterSecondaryElements).filter(el => !el.closest("[data-wx-filter-scope]")).map(el => ({
+            const filterSecondaryDefs = Array.from(filterSecondaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => ({
                 id: el.id,
                 name: el.textContent.trim(),
                 group: el.dataset.wxSecondaryGroup || null,
@@ -732,7 +732,7 @@ webexpress.webui.FilterRegistry = new class FilterRegistry {
      * @returns {FilterRegistry} The named registry or the default document registry.
      */
     forElement(element) {
-        const scope = element.closest("[data-wx-filter-scope]")?.dataset.wxFilterScope || "";
+        const scope = element.closest("[data-wx-quickbar-scope]")?.dataset.wxQuickbarScope || "";
         if (!scope) {
             return this;
         }
@@ -3741,6 +3741,10 @@ webexpress.webui.Event = class {
     static CHANGE_FILTER_EVENT = "webexpress.webui.change.filter";
     // Event triggered when a filter definition is added, changed or removed.
     static CHANGE_FILTER_DEFINITION_EVENT = "webexpress.webui.change.filter.definition";
+    // Event triggered when the sort, grouping or hierarchy of a quickbar scope changes.
+    static CHANGE_ARRANGE_EVENT = "webexpress.webui.change.arrange";
+    // Event triggered when a list's own sort button changes its order.
+    static SORT_CHANGE_EVENT = "webexpress.webui.list.sorted";
     // Event triggered when a dropdown menu is shown.
     static DROPDOWN_SHOW_EVENT = "webexpress.webui.dropdown.show";
     // Event triggered when a dropdown menu is hidden.

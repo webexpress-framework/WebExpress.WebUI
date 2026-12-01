@@ -8,13 +8,13 @@ namespace WebExpress.WebUI.Test
     /// <summary>
     /// A dummy fragment for testing purposes.
     /// </summary>
-    [Section<TestSectionFragmentControlQuickfilter>()]
-    public sealed class TestFragmentControlQuickfilter : FragmentControlQuickfilter
+    [Section<TestSectionFragmentControlQuickbar>()]
+    public sealed class TestFragmentControlQuickbar : FragmentControlQuickbar
     {
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
-        public TestFragmentControlQuickfilter(IFragmentContext fragmentContext)
+        public TestFragmentControlQuickbar(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
             Add(new ControlQuickfilterItemButton());

@@ -4,20 +4,22 @@ using WebExpress.WebCore.WebHtml;
 namespace WebExpress.WebUI.WebControl
 {
     /// <summary>
-    /// Represents a binding filter that applies user-defined attributes to HTML nodes 
-    /// for data binding purposes.
+    /// Marks a data control as driven by a quickbar. The bar owns which records are visible,
+    /// in which order, in which groups and in which hierarchy; the bind only declares that the
+    /// control follows the bar of its scope, so the bar stays reusable and knows no reader.
     /// </summary>
-    public class BindFilter : IBind
+    public class BindQuickbar : IBind
     {
         /// <summary>
-        /// Gets or sets the scope of the filter bar driving this control.
+        /// Gets or sets the scope of the quickbar driving this control. Two bars on one page
+        /// keep apart by their scope; an empty scope follows the document-wide bar.
         /// </summary>
-        public string FilterScope { get; set; }
+        public string Scope { get; set; }
 
         /// <summary>
         /// Returns the binding name.
         /// </summary>
-        public string Name => "filter";
+        public string Name => "quickbar";
 
         /// <summary>
         /// Applies user-defined attributes to the specified HTML node.
@@ -29,7 +31,7 @@ namespace WebExpress.WebUI.WebControl
         public IBind ApplyUserAttributes(IHtmlNode htmlNode)
         {
             htmlNode?.AddUserAttribute("data-wx-bind", Name)
-                .AddUserAttribute("data-wx-filter-scope", FilterScope);
+                .AddUserAttribute("data-wx-quickbar-scope", Scope);
 
             return this;
         }
@@ -45,9 +47,10 @@ namespace WebExpress.WebUI.WebControl
             {
                 ["bind"] = Name
             };
-            if (!string.IsNullOrEmpty(FilterScope))
+
+            if (!string.IsNullOrEmpty(Scope))
             {
-                binding["filterScope"] = FilterScope;
+                binding["scope"] = Scope;
             }
 
             return binding;

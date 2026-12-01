@@ -8,16 +8,20 @@ using WebExpress.WebUI.WebPage;
 namespace WebExpress.WebUI.WebControl
 {
     /// <summary>
-    /// Renders a quick-filter bar offering one-click buttons to filter a list.
+    /// Renders the quickbar above a table or list: one place from which a user reshapes the
+    /// view in a click. Quickfilter items decide which records are visible, quicksort items
+    /// their order, quickgroup items the sections they fall into and quickhierarchy items the
+    /// tree they form. The bar holds no data itself; it keeps the chosen view in the registries
+    /// of its scope, and every control bound to that scope follows it.
     /// </summary>
-    public class ControlQuickfilter : Control, IControlQuickfilter
+    public class ControlQuickbar : Control, IControlQuickbar
     {
-        private readonly List<IControlQuickfilterItem> _items = [];
+        private readonly List<IControlQuickbarItem> _items = [];
 
         /// <summary>
-        /// Returns the items of the quickfilter control.
+        /// Returns the items of the quickbar.
         /// </summary>
-        public IEnumerable<IControlQuickfilterItem> Items => _items;
+        public IEnumerable<IControlQuickbarItem> Items => _items;
 
         /// <summary>
         /// Gets or sets the action that edits a user-defined filter, typically an
@@ -32,7 +36,7 @@ namespace WebExpress.WebUI.WebControl
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="id">The id of the control.</param>
-        public ControlQuickfilter(string id = null)
+        public ControlQuickbar(string id = null)
             : base(id)
         {
         }
@@ -42,7 +46,7 @@ namespace WebExpress.WebUI.WebControl
         /// </summary>
         /// <param name="items">The items to add.</param>
         /// <returns>The current instance for method chaining.</returns>
-        public virtual IControlQuickfilter Add(params IControlQuickfilterItem[] items)
+        public virtual IControlQuickbar Add(params IControlQuickbarItem[] items)
         {
             _items.AddRange(items);
 
@@ -54,7 +58,7 @@ namespace WebExpress.WebUI.WebControl
         /// </summary>
         /// <param name="items">The items to add.</param>
         /// <returns>The current instance for method chaining.</returns>
-        public virtual IControlQuickfilter Add(IEnumerable<IControlQuickfilterItem> items)
+        public virtual IControlQuickbar Add(IEnumerable<IControlQuickbarItem> items)
         {
             _items.AddRange(items);
 
@@ -66,7 +70,7 @@ namespace WebExpress.WebUI.WebControl
         /// </summary>
         /// <param name="item">The control to remove.</param>
         /// <returns>The current instance for method chaining.</returns>
-        public virtual IControlQuickfilter Remove(IControlQuickfilterItem item)
+        public virtual IControlQuickbar Remove(IControlQuickbarItem item)
         {
             _items.Remove(item);
 
@@ -85,11 +89,11 @@ namespace WebExpress.WebUI.WebControl
             {
                 Id = Id,
                 // filter is not a role; the chips form a named group
-                Class = "wx-webui-quickfilter",
+                Class = "wx-webui-quickbar",
                 Role = "group"
             }
-                .AddUserAttribute("data-wx-filter-scope", FilterScope?.Invoke(renderContext))
-                .AddUserAttribute("aria-label", I18N.Translate(renderContext, "webexpress.webui:quickfilter.label"))
+                .AddUserAttribute("data-wx-quickbar-scope", Scope?.Invoke(renderContext))
+                .AddUserAttribute("aria-label", I18N.Translate(renderContext, "webexpress.webui:quickbar.label"))
                 .Add(_items.Select(x => x.Render(renderContext, visualTree)))
                 .Add(RenderEditAction(renderContext));
 
@@ -97,9 +101,10 @@ namespace WebExpress.WebUI.WebControl
         }
 
         /// <summary>
-        /// Gets or sets the scope used to isolate filter definitions, selections, and persistence.
+        /// Gets or sets the scope that keeps two bars on one page apart: the filter, sort,
+        /// grouping and hierarchy of a scope, their persistence and the controls bound to it.
         /// </summary>
-        public Func<IRenderControlContext, string> FilterScope { get; set; }
+        public Func<IRenderControlContext, string> Scope { get; set; }
 
         /// <summary>
         /// Renders the authored edit action as the prototype the client copies onto the menu of

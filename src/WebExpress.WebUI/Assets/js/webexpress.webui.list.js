@@ -84,6 +84,12 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
         this._sortField = ds.sortField || "content";
         this._layout = ds.layout || "list-group";
 
+        // the arrangement a quickbar or the sort button chose; the items keep their source
+        // order, so lifting a sort, grouping or hierarchy restores what was authored
+        this._arrangeSpec = { sort: null, group: null, hierarchy: null };
+        this._arrangeExpanded = new Map();
+        this._collapsedGroups = new Set();
+
         // parse declarative config
         this._options = this._parseOptions(element.querySelector(":scope > .wx-list-options"));
         this._items = this._parseItems(element.querySelectorAll(":scope > .wx-list-item, :scope > .wx-list-item-link, :scope > .wx-list-item-button"));
@@ -564,6 +570,7 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
                 itemType: itemType,
                 disabled: div.hasAttribute("disabled") || ds.disabled === "true",
                 options: null,
+                fields: this._parseFields(div),
                 // action attributes
                 primaryAction: Object.fromEntries(Object.entries(div.dataset)
                     .filter(([k]) => k.startsWith("wxPrimary"))
@@ -592,6 +599,27 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
             items.push(item);
         }
         return items;
+    }
+
+    /**
+     * Reads the fields an item carries for arranging it. Damaged markup yields no fields
+     * rather than a broken list.
+     * @param {HTMLElement} div - The item element.
+     * @returns {Object|null} The fields, or null.
+     */
+    _parseFields(div) {
+        const raw = div.getAttribute("data-wx-fields");
+
+        if (!raw) {
+            return null;
+        }
+
+        try {
+            const fields = JSON.parse(raw);
+            return fields && typeof fields === "object" && !Array.isArray(fields) ? fields : null;
+        } catch {
+            return null;
+        }
     }
 
     /**
@@ -632,6 +660,10 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
      * @returns {Array<Object>} The visible items.
      */
     _visibleItems() {
+        if (this._isArranged()) {
+            return this._arrange().entries.filter((entry) => !entry.header).map((entry) => entry._source || entry);
+        }
+
         const result = [];
         const walk = (items) => {
             for (const item of items) {
@@ -700,6 +732,11 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
             title: data.title || null,
             tooltip: data.tooltip || null,
             options: Array.isArray(data.options) ? data.options : null,
+            // values that only arrange the item, such as the id of its parent
+            fields: data.fields && typeof data.fields === "object" ? data.fields : null,
+            // the group and the context mark a server gives an item it arranged
+            group: data.group ?? null,
+            context: data.context === true,
             // a node that owns children is drawn with an expander and its children
             // indented beneath it; the default is open, which is what an item that
             // says nothing about it means
@@ -837,22 +874,211 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
     _applySortAndRender() {
         this._updateSortIndicator();
 
-        if (this._sortDir !== null) {
-            const dir = this._sortDir === "asc" ? 1 : -1;
-            const field = this._sortField;
-            this._items.sort((a, b) => {
-                const va = this._getNestedValue(a, field);
-                const vb = this._getNestedValue(b, field);
-                return va < vb ? -dir : va > vb ? dir : 0;
-            });
+        const dir = this._sortDir;
+
+        if (this._followsQuickbar()) {
+            // the bar of the scope shows the order as well, so the button sorts through its
+            // registry and the list follows the announcement like any other change
+            webexpress.webui.ArrangeRegistry.forElement(this._element)
+                .set("sort", dir ? { id: "list:" + this._sortField, field: this._sortField } : null, dir);
+        } else {
+            // a subclass that orders on its server overrides setSort, so the button reaches it too
+            this.setSort(dir ? { field: this._sortField, dir } : null);
         }
 
-        this._dispatch(webexpress.webui.Event.SORT_CHANGE_EVENT ?? "wx:sort-change", {
+        this._dispatch(webexpress.webui.Event.SORT_CHANGE_EVENT, {
             sortDir: this._sortDir,
             sortField: this._sortField
         });
+    }
 
+    /**
+     * Orders the items by a field - a field the items carry or a property path such as
+     * content - or restores the source order with null. Every level of a tree is ordered.
+     * @param {{field: string, dir: string}|null} spec - The order, or null.
+     */
+    setSort(spec) {
+        this._arrangeSpec.sort = spec && spec.field ? { field: spec.field, dir: spec.dir === "desc" ? "desc" : "asc" } : null;
+
+        // the header button shows the order when it sorts by the same field
+        this._sortDir = this._arrangeSpec.sort && this._arrangeSpec.sort.field === this._sortField ? this._arrangeSpec.sort.dir : null;
+        this._updateSortIndicator();
         this.render();
+    }
+
+    /**
+     * Splits the items into sections by the values of a field, or shows them in one list
+     * again with null. An item with several values appears in each of their sections.
+     * @param {{field: string}|null} spec - The grouping, or null.
+     */
+    setGroup(spec) {
+        this._arrangeSpec.group = spec && spec.field ? { field: spec.field } : null;
+        this.render();
+    }
+
+    /**
+     * Shows the items as a tree built from the field that holds the parent of an item, or
+     * as the authored items again with null.
+     * @param {{parent: string}|null} spec - The hierarchy, or null.
+     */
+    setHierarchy(spec) {
+        this._arrangeSpec.hierarchy = spec && spec.parent ? { parent: spec.parent } : null;
+        this.render();
+    }
+
+    /**
+     * Tells whether a sort, grouping or hierarchy is active.
+     * @returns {boolean} True when the items are arranged.
+     */
+    _isArranged() {
+        const spec = this._arrangeSpec;
+
+        return !!(spec && (spec.sort || spec.group || spec.hierarchy));
+    }
+
+    /**
+     * Tells whether the list follows a quickbar, whose registry then owns the order.
+     * @returns {boolean} True when the list carries the quickbar bind.
+     */
+    _followsQuickbar() {
+        return String(this._element.getAttribute("data-wx-bind") || "").split(",").some((name) => name.trim() === "quickbar");
+    }
+
+    /**
+     * Reads a field of an item: a field the item carries, else the property the path names.
+     * Content may be wrapped in an object, as items built from plain text keep it.
+     * @param {Object} item - The item.
+     * @param {string} field - The field or property path.
+     * @returns {*} The value, or undefined.
+     */
+    _arrangeValue(item, field) {
+        if (item.fields && Object.prototype.hasOwnProperty.call(item.fields, field)) {
+            return item.fields[field];
+        }
+
+        let value = item;
+
+        for (const part of String(field || "").split(".")) {
+            value = value == null ? undefined : value[part];
+        }
+
+        return value && typeof value === "object" && "content" in value ? value.content : value;
+    }
+
+    /**
+     * Arranges the items: builds the hierarchy, orders every level and groups the top
+     * level. The entries hold group headers and stand-ins for the items - objects whose
+     * prototype is the source item - because the tree code reads parent, children, depth
+     * and expanded from the item itself, and an arranged item has another place.
+     * @returns {{entries: Array<Object>, tree: boolean}} The visible entries in display order.
+     */
+    _arrange() {
+        const spec = this._arrangeSpec;
+        const arrange = webexpress.webui.Arrange;
+        const valueOf = (item, field) => this._arrangeValue(item, field);
+
+        let nodes = spec.hierarchy
+            ? arrange.hierarchy(this._flatItems(), {
+                idOf: (item) => this._getItemKey(item),
+                parentsOf: (item) => valueOf(item, spec.hierarchy.parent)
+            })
+            : arrange.nodes(this._items, (item) => item.children);
+
+        nodes = arrange.sort(nodes, spec.sort, valueOf);
+
+        const entries = [];
+        const visit = (items) => {
+            for (const item of items) {
+                entries.push(item);
+                if (item.children.length && item.expanded) {
+                    visit(item.children);
+                }
+            }
+        };
+
+        if (spec.group) {
+            for (const group of arrange.group(nodes, spec.group.field, valueOf)) {
+                entries.push({ header: group });
+                if (!this._collapsedGroups.has(group.key)) {
+                    visit(group.nodes.map((node) => this._standIn(node, null, "g:" + group.key + "|", 0)));
+                }
+            }
+        } else {
+            visit(nodes.map((node) => this._standIn(node, null, "", 0)));
+        }
+
+        return { entries, tree: nodes.some((node) => node.children.length > 0) };
+    }
+
+    /**
+     * Creates the stand-in of an arranged item. Its key carries the path to it, because an
+     * item under two parents or in two groups is shown twice; its expanded state is kept per
+     * key, so it survives the next arrangement.
+     * @param {object} node - The view node.
+     * @param {Object|null} parent - The stand-in of the parent.
+     * @param {string} prefix - The key prefix of the place.
+     * @param {number} depth - The nesting level.
+     * @returns {Object} The stand-in.
+     */
+    _standIn(node, parent, prefix, depth) {
+        const source = node.item;
+        const key = prefix + this._getItemKey(source);
+        const expanded = this._arrangeExpanded;
+        const item = Object.create(source, {
+            _source: { value: source },
+            _arrangeKey: { value: key },
+            context: { value: node.context },
+            parent: { value: parent, writable: true },
+            depth: { value: depth, writable: true },
+            expanded: {
+                get: () => (expanded.has(key) ? expanded.get(key) : source.expanded !== false),
+                set: (value) => expanded.set(key, !!value)
+            }
+        });
+
+        item.children = node.children.map((child) => this._standIn(child, item, key + "/", depth + 1));
+
+        return item;
+    }
+
+    /**
+     * Builds the header of a group: the toggle that collapses the group, its label and the
+     * number of its items.
+     * @param {object} group - The group.
+     * @returns {HTMLElement} The header element.
+     */
+    _buildGroupHeader(group) {
+        const collapsed = this._collapsedGroups.has(group.key);
+        const li = document.createElement("li");
+        li.className = "wx-list-group" + (collapsed ? " wx-list-group-collapsed" : "");
+        li.dataset.group = group.key;
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "wx-list-tree-toggle";
+        toggle.setAttribute("aria-expanded", String(!collapsed));
+        toggle.setAttribute("aria-label", this._i18n("webexpress.webui:list.tree.toggle", "Expand or collapse"));
+        const icon = document.createElement("span");
+        icon.className = "wx-tree-indicator-angle " + this._iconClass("angle-down") + (collapsed ? "" : " wx-tree-expand");
+        toggle.appendChild(icon);
+        toggle.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this._collapsedGroups.has(group.key) ? this._collapsedGroups.delete(group.key) : this._collapsedGroups.add(group.key);
+            this.render();
+        });
+
+        const label = document.createElement("span");
+        label.className = "wx-list-group-label";
+        label.textContent = group.label || this._i18n("webexpress.webui:quickbar.group.empty", "(none)");
+
+        const count = document.createElement("span");
+        count.className = "wx-list-group-count";
+        count.textContent = String(group.count);
+
+        li.append(toggle, label, count);
+
+        return li;
     }
 
     /**
@@ -946,20 +1172,34 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
 
         this._list.innerHTML = "";
 
+        const arranged = this._isArranged() ? this._arrange() : null;
+
         // whether any row of the list has children decides whether every row
         // reserves the expander column, so the text of a flat list is not
         // indented for a tree it does not have
-        this._hasNesting = this._items.some(it => it.children && it.children.length);
+        this._hasNesting = arranged ? arranged.tree : this._items.some(it => it.children && it.children.length);
 
-        for (const it of this._visibleItems()) {
+        for (const it of arranged ? arranged.entries : this._visibleItems()) {
+            if (it.header) {
+                this._list.appendChild(this._buildGroupHeader(it.header));
+                continue;
+            }
+
+            // an arranged item stands in for a source item; selection, moves and the
+            // snapshot concern the source
+            const source = it._source || it;
             const li = document.createElement("li");
 
             if (this._layout && this._layout !== "list-unstyled") {
                 li.className = "wx-list-item";
             }
 
+            if (it.context) {
+                li.classList.add("wx-list-item-context");
+            }
+
             // restore selection state
-            if (this._selectedItem === it) {
+            if (this._selectedItem === source) {
                 li.classList.add("active", "wx-list-item-active");
                 li.setAttribute("aria-current", "true");
             }
@@ -996,8 +1236,8 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
                 }
             }
 
-            li._dataItemRef = it;
-            it._anchorLi = li;
+            li._dataItemRef = source;
+            source._anchorLi = li;
 
             // the indent and the expander sit leftmost, so the nesting is read
             // before anything else on the row
@@ -1015,7 +1255,7 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
                 handle.setAttribute("tabindex", "0");
                 handle.setAttribute("role", "button");
                 li.appendChild(handle);
-                this._enableDragAndDropItem(handle, it);
+                this._enableDragAndDropItem(handle, source);
             }
 
             // build content wrapper - for link/button types wrap inside the action element

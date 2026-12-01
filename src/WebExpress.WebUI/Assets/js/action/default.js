@@ -1,7 +1,7 @@
 /**
  * Default action definitions for the WebExpress.WebUI action registry.
  * Provides the built-in actions: modal, frame, split, fullscreen,
- * native-fullscreen, and filter.
+ * native-fullscreen, filter, sort, group and hierarchy.
  */
 (function () {
     /**
@@ -174,6 +174,29 @@
             webexpress.webui.FilterRegistry.forElement(element).toggle(element.dataset.wxFilterId || element.id);
         }
     });
+
+    // arrange actions - choose the sort, grouping or hierarchy of the element's quickbar scope.
+    // choosing the active grouping or hierarchy again lifts it, so one button both sets and
+    // clears; choosing the active sort again without an authored direction reverses it
+    for (const facet of ["sort", "group", "hierarchy"]) {
+        webexpress.webui.Actions.register(facet, {
+            execute: function (element, prefix, controller, e) {
+                e?.preventDefault();
+
+                const registry = webexpress.webui.ArrangeRegistry.forElement(element);
+                const option = getActionAttribute(element, prefix, "option");
+                const dir = getActionAttribute(element, prefix, "dir");
+                const active = registry.get(facet);
+
+                if (facet === "sort") {
+                    const reverse = active?.id === option && !dir;
+                    registry.set(facet, option, reverse ? (active.dir === "asc" ? "desc" : "asc") : dir);
+                } else {
+                    registry.set(facet, active?.id === option ? null : option);
+                }
+            }
+        });
+    }
 
     // darkmode toggle action
     webexpress.webui.Actions.register("darkmode", {

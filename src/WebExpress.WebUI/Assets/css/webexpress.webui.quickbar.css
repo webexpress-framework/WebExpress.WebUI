@@ -5,13 +5,13 @@
  * would not follow data-wx-theme="dark".
  */
 
-.wx-quickfilter {
+.wx-quickbar {
     display: block;
     width: 100%;
     margin-bottom: 0.5rem;
 }
 
-.wx-quickfilter > div {
+.wx-quickbar > div {
     display: flex;
     flex-wrap: nowrap;
     gap: 0.2em;
@@ -99,25 +99,25 @@
 
 .wx-quickfilter-btn-chip.active .wx-quickfilter-badge,
 .wx-quickfilter-btn-chip[aria-pressed="true"] .wx-quickfilter-badge,
-.wx-quickfilter .dropdown-item:hover .wx-quickfilter-badge {
+.wx-quickbar .dropdown-item:hover .wx-quickfilter-badge {
     background: var(--wx-quickfilter-contrast, var(--wx-white));
     color: var(--wx-quickfilter-accent, var(--wx-primary));
 }
 
 /* close button for chips */
-.wx-quickfilter .btn-close {
+.wx-quickbar .btn-close {
     margin-left: 0.5rem;
     width: 0.5em;
     height: 0.5em;
     opacity: 0.8;
 }
 
-.wx-quickfilter .btn-close:hover {
+.wx-quickbar .btn-close:hover {
     opacity: 1;
 }
 
 /* dropdown toggle for filter menu */
-.wx-quickfilter .dropdown-toggle {
+.wx-quickbar .dropdown-toggle {
     border-radius: 20px;
     padding: 0.2rem 0.6rem;
     font-size: 0.85rem;
@@ -130,36 +130,36 @@
 }
 
 /* dropdown menu style */
-.wx-quickfilter .dropdown-menu {
+.wx-quickbar .dropdown-menu {
     border-radius: 0.5rem;
     padding: 0.5rem 0;
     background-color: var(--wx-tertiary-bg);
 }
 
 /* dropdown item style */
-.wx-quickfilter .dropdown-item {
+.wx-quickbar .dropdown-item {
     font-size: 0.9rem;
     padding: 0.4rem 1rem;
     color: var(--wx-body-color);
     transition: background-color 0.15s ease-in-out;
 }
 
-.wx-quickfilter .dropdown-item:hover {
+.wx-quickbar .dropdown-item:hover {
     background-color: var(--wx-primary);
     color: var(--wx-white);
 }
 
 /* the dropdown wrapper positions the menu beneath the toggle */
-.wx-quickfilter .wx-quickfilter-dropdown,
-.wx-quickfilter .wx-quickfilter-multiselect {
+.wx-quickbar .wx-quickfilter-dropdown,
+.wx-quickbar .wx-quickfilter-multiselect {
     position: relative;
 }
 
-.wx-quickfilter .wx-quickfilter-dropdown-menu {
+.wx-quickbar .wx-quickfilter-dropdown-menu {
     margin-top: 0.25rem;
 }
 
-.wx-quickfilter .dropdown-item i {
+.wx-quickbar .dropdown-item i {
     margin-right: 0.4em;
 }
 
@@ -178,16 +178,16 @@
 
 /* the multi-select check carries the selection state, so it is colored: muted
    when unchecked, primary when checked, and white on the hover background */
-.wx-quickfilter .dropdown-item .wx-quickfilter-multiselect-check {
+.wx-quickbar .dropdown-item .wx-quickfilter-multiselect-check {
     margin-right: 0.5em;
     color: var(--wx-secondary-color, #6c757d);
 }
 
-.wx-quickfilter .dropdown-item .wx-quickfilter-multiselect-check.wx-checked {
+.wx-quickbar .dropdown-item .wx-quickfilter-multiselect-check.wx-checked {
     color: var(--wx-primary, #0d6efd);
 }
 
-.wx-quickfilter .dropdown-item:hover .wx-quickfilter-multiselect-check {
+.wx-quickbar .dropdown-item:hover .wx-quickfilter-multiselect-check {
     color: var(--wx-white, #fff);
 }
 
@@ -308,3 +308,7 @@
 
 
 .wx-quickfilter-menu-toggle { border: 0; background: transparent; color: inherit; }
+
+/* the reverse button of an active sort sits flush against its chip */
+.wx-quicksort.dropdown { display: inline-flex; }
+.wx-quicksort-dir { margin-left: -0.15em; padding-left: 0.4em; padding-right: 0.4em; }

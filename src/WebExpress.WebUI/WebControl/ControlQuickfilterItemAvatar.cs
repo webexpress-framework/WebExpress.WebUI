@@ -14,7 +14,7 @@ namespace WebExpress.WebUI.WebControl
     /// avatar from the image when one is supplied, otherwise from the initials on
     /// the person's color, matching the avatars shown elsewhere in the app.
     /// </summary>
-    public class ControlQuickfilterItemAvatar : IControlQuickfilterItem
+    public class ControlQuickfilterItemAvatar : IControlQuickbarItem
     {
         /// <summary>
         /// Gets the id of the control, which is also the filter id.

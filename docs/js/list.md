@@ -133,6 +133,11 @@ const listCtrl = new webexpress.webui.ListCtrl(container);
 | `disableChangeFlash()` | Disables the change-flash highlight feature. |
 | `setChangeFlash(enabled)` | Enables or disables the change-flash highlight feature. |
 | `suppressNextChangeFlash()` | Suppresses the change-flash for the next `render()` cycle only. |
+| `setSort({ field, dir })` | Orders every level by a field of the items (`data-wx-fields`) or a property path such as `content`; `null` restores the source order. The items keep their order, so the sort button and a [quickbar](quickbar.md) never reorder them in place. |
+| `setGroup({ field })` | Leads each group with a header item (`wx-list-group`) that collapses its group; an item with several values appears in each group. `null` shows one list again. |
+| `setHierarchy({ parent })` | Nests the items by the field holding the parent id; `null` shows the authored items again. |
+
+The sort button of the header sorts through `setSort` and announces `SORT_CHANGE_EVENT` (`{ sortDir, sortField }`); in a list bound to a quickbar it sorts through the bar's registry. The REST list of WebExpress.WebApp sends the arrangement to its endpoint (`o`/`d`, `g`, `h`) instead of arranging the page.
 
 ## Events
 

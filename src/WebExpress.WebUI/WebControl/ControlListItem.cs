@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebCore.WebUri;
@@ -21,6 +22,13 @@ namespace WebExpress.WebUI.WebControl
         /// Gets or sets the unique identifier for the entity.
         /// </summary>
         public string Id { get; set; }
+
+        /// <summary>
+        /// Returns the values that arrange the item without being shown, such as the id of its
+        /// parent for a quickhierarchy or a key for a quickgroup. A quickbar option names them
+        /// as its field.
+        /// </summary>
+        public IDictionary<string, string> Fields { get; } = new Dictionary<string, string>();
 
         /// <summary>
         /// Gets or sets the color scheme used for the row.
@@ -162,6 +170,7 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-bgcolor-css", BackgroundColor?.Invoke(renderContext)?.ToClass())
                 .AddUserAttribute("data-bgcolor-style", BackgroundColor?.Invoke(renderContext)?.UserColor)
                 .AddUserAttribute("data-active", (Active?.Invoke(renderContext) ?? TypeActive.None).ToClass())
+                .AddUserAttribute("data-wx-fields", Fields.Count > 0 ? JsonSerializer.Serialize(Fields) : null)
                 .Add(_content.Select(x => x.Render(renderContext, visualTree)));
 
             PrimaryAction?.Invoke(renderContext)?.ApplyUserAttributes(html, TypeAction.Primary);

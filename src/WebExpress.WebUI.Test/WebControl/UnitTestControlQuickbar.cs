@@ -6,23 +6,23 @@ using WebExpress.WebUI.WebPage;
 namespace WebExpress.WebUI.Test.WebControl
 {
     /// <summary>
-    /// Tests the quickfilter control.
+    /// Tests the quickbar control and the items it hosts.
     /// </summary>
-    public class UnitTestControlQuickfilter
+    public class UnitTestControlQuickbar
     {
         /// <summary>
         /// Tests the id property of the quickfilter control.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<div class=""wx-webui-quickfilter"" role=""group"" aria-label=""Filter""></div>")]
-        [InlineData("id", @"<div id=""id"" class=""wx-webui-quickfilter"" role=""group"" aria-label=""Filter""></div>")]
+        [InlineData(null, @"<div class=""wx-webui-quickbar"" role=""group"" aria-label=""Filter""></div>")]
+        [InlineData("id", @"<div id=""id"" class=""wx-webui-quickbar"" role=""group"" aria-label=""Filter""></div>")]
         public void Id(string id, string expected)
         {
             // arrange
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(id)
+            var control = new ControlQuickbar(id)
             {
             };
 
@@ -43,14 +43,14 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemButton(null));
 
             // validation
             var html = control.Render(context, visualTree);
-            var expected = @"<div class=""wx-webui-quickfilter"" role=""group"" aria-label=""Filter""><button type=""button"" class=""wx-quickfilter-button""></button></div>";
+            var expected = @"<div class=""wx-webui-quickbar"" role=""group"" aria-label=""Filter""><button type=""button"" class=""wx-quickfilter-button""></button></div>";
 
             AssertExtensions.EqualWithPlaceholders(expected, html);
         }
@@ -67,7 +67,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemButton("status")
@@ -97,7 +97,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemButton("status")
@@ -127,7 +127,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemButton("system")
@@ -161,7 +161,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemAdd("add")
@@ -189,7 +189,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemAdd("add")
@@ -215,7 +215,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemAdd("add")
@@ -241,7 +241,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null)
+            var control = new ControlQuickbar(null)
             {
                 EditAction = _ => new ActionModal("filtereditor")
             };
@@ -264,7 +264,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // validation
             var html = control.Render(context, visualTree);
@@ -282,7 +282,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemAvatar("u1")
@@ -310,7 +310,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemDropdown("d1")
@@ -341,7 +341,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemDropdown("d1")
@@ -373,7 +373,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlQuickfilter(null);
+            var control = new ControlQuickbar(null);
 
             // act
             control.Add(new ControlQuickfilterItemMultiSelect("m1")
@@ -391,6 +391,106 @@ namespace WebExpress.WebUI.Test.WebControl
             var expected = @"*<div id=""m1"" class=""wx-quickfilter-multiselect"" data-text=""Tags""><button id=""o1"" type=""button"" class=""wx-quickfilter-dropdown-option"" data-text=""Bug"" data-wx-primary-action=""filter"" data-wx-primary-group=""tags"">Bug</button></div>*";
 
             AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
+        /// Tests that a quicksort item carries each order with its field and starting direction,
+        /// and that an option without a label falls back to its id.
+        /// </summary>
+        [Fact]
+        public void AddQuicksort()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlQuickbar(null);
+
+            // act
+            control.Add(new ControlQuicksortItem("sort") { Text = _ => "Sort" }
+                .Add
+                (
+                    new ControlQuicksortOption("prio") { Text = _ => "Priority", Field = "priority", Direction = TypeSortDirection.Descending },
+                    new ControlQuicksortOption("title")
+                ));
+
+            // validation
+            var html = control.Render(context, visualTree);
+            var expected = @"*<div id=""sort"" class=""wx-quicksort"" data-text=""Sort""><button type=""button"" class=""wx-quicksort-option"" data-id=""prio"" data-field=""priority"" data-dir=""desc"">Priority</button><button type=""button"" class=""wx-quicksort-option"" data-id=""title"" data-dir=""asc"">title</button></div>*";
+
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
+        /// Tests that a quickgroup item carries the field each grouping splits by.
+        /// </summary>
+        [Fact]
+        public void AddQuickgroup()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlQuickbar(null);
+
+            // act
+            control.Add(new ControlQuickgroupItem("group")
+                .Add(new ControlQuickgroupOption("owner") { Text = _ => "Assignee", Field = "assignee", Icon = _ => new IconUser() }));
+
+            // validation
+            var html = control.Render(context, visualTree);
+            var expected = @"*<div id=""group"" class=""wx-quickgroup""><button type=""button"" class=""wx-quickgroup-option"" data-id=""owner"" data-icon=""*user"" data-field=""assignee"">Assignee</button></div>*";
+
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
+        /// Tests that a quickhierarchy item carries the field that holds the parent, which is
+        /// all the view needs to build its tree.
+        /// </summary>
+        [Fact]
+        public void AddQuickhierarchy()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlQuickbar(null);
+
+            // act
+            control.Add(new ControlQuickhierarchyItem("tree")
+                .Add(new ControlQuickhierarchyOption("deps") { Text = _ => "Dependencies", ParentField = "blockedBy" }));
+
+            // validation
+            var html = control.Render(context, visualTree);
+            var expected = @"*<div id=""tree"" class=""wx-quickhierarchy""><button type=""button"" class=""wx-quickhierarchy-option"" data-id=""deps"" data-parent=""blockedBy"">Dependencies</button></div>*";
+
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
+        /// Tests that the arrange actions name their facet and option, so an ordinary button can
+        /// drive the arrangement of its scope.
+        /// </summary>
+        [Fact]
+        public void ArrangeActions()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+
+            // act
+            var sort = new ControlButton() { PrimaryAction = _ => new ActionSort { Option = "prio", Direction = TypeSortDirection.Descending } }.Render(context, visualTree).ToString();
+            var group = new ControlButton() { PrimaryAction = _ => new ActionGroup { Option = "owner" } }.Render(context, visualTree).ToString();
+            var hierarchy = new ActionHierarchy { Option = "deps" }.ToJson();
+
+            // validation
+            Assert.Contains(@"data-wx-primary-action=""sort"" data-wx-primary-option=""prio"" data-wx-primary-dir=""desc""", sort);
+            Assert.Contains(@"data-wx-primary-action=""group"" data-wx-primary-option=""owner""", group);
+            Assert.DoesNotContain("data-wx-primary-dir", group);
+            Assert.Equal("hierarchy", hierarchy["action"]);
+            Assert.Equal("deps", hierarchy["option"]);
         }
     }
 }

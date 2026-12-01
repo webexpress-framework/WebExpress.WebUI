@@ -8,7 +8,7 @@ namespace WebExpress.WebUI.WebFragment
     /// <summary>
     /// Represents a quickfilter control for a fragment, implementing the IFragmentControl interface.
     /// </summary>
-    public abstract class FragmentControlQuickfilter : ControlQuickfilter, IFragmentControl<ControlQuickfilter>
+    public abstract class FragmentControlQuickbar : ControlQuickbar, IFragmentControl<ControlQuickbar>
     {
         /// <summary>
         /// Gets the context of the fragment.
@@ -19,7 +19,7 @@ namespace WebExpress.WebUI.WebFragment
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
-        protected FragmentControlQuickfilter(IFragmentContext fragmentContext)
+        protected FragmentControlQuickbar(IFragmentContext fragmentContext)
             : base(fragmentContext?.FragmentId?.ToString()?.Replace(".", "-"))
         {
             FragmentContext = fragmentContext;

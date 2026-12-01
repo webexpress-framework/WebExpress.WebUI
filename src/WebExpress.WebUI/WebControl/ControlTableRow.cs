@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebUI.WebIcon;
@@ -37,6 +38,13 @@ namespace WebExpress.WebUI.WebControl
         /// the first cell, which keeps a purely decorative marker out of the column layout.
         /// </summary>
         public Func<IRenderControlContext, IIcon> Icon { get; set; }
+
+        /// <summary>
+        /// Returns the values that arrange the row without being shown, such as the id of its
+        /// parent for a quickhierarchy or a key for a quickgroup. A quickbar option names them as
+        /// its field; a column of the same id is the fallback.
+        /// </summary>
+        public IDictionary<string, string> Fields { get; } = new Dictionary<string, string>();
 
         /// <summary>
         /// Returns the cells.
@@ -225,6 +233,7 @@ namespace WebExpress.WebUI.WebControl
             }
                 .AddUserAttribute("data-color", (Color?.Invoke(renderContext) ?? TypeColorTable.Default).ToClass())
                 .AddUserAttribute("data-collapsed", expandState == TypeExpandState.Collapsed ? "true" : null)
+                .AddUserAttribute("data-wx-fields", Fields.Count > 0 ? JsonSerializer.Serialize(Fields) : null)
                 .AddUserAttribute("data-icon", (icon as Icon)?.Class)
                 .AddUserAttribute("data-image", (icon as ImageIcon)?.Uri?.ToString())
                 .Add

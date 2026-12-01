@@ -102,6 +102,20 @@ The cells of a row are positional: `cells[i]` belongs to `columns[i]`, and so do
 
 A subclass extends the view through hooks (`_renderHeadPrefix`, `_renderHeadSuffix`, `_renderRowPrefix`, `_renderRowSuffix`, `_renderFootPrefix`, `_renderFootSuffix` with `_gridPrefixTracks` and `_gridSuffixTracks` for the cells of no column ahead of and behind the columns, `_headerCellProps`, `_renderActionsHeader`, `_rowClasses`, `_renderRowsList`, `_renderTableExtras`, `_bodyHandlers`, `_afterRenderDom`) and opens the table at the end of its own constructor with `_open()`, because the hooks read what that constructor sets up; the base opens it only when it is constructed itself. The REST table of WebExpress.WebApp goes one step further and renders the whole host, placing the table element among its progress bar and paging info line.
 
+## Arranging the rows
+
+A [quickbar](quickbar.md) - or code - arranges the rows without touching them: the rows in state keep their source order and structure, and the view is built from them on every render. Lifting a sort, grouping or hierarchy therefore restores what was authored.
+
+| Method | Description |
+|---|---|
+| `setSort({ field, dir })` | Orders every level by a field; `null` restores the source order. The header shows the order when the field is a column. Rows without a value come last. |
+| `setGroup({ field })` | Leads each group of rows with a header row (`wx-table-group`) that collapses its group and counts its rows; a row with several values appears in each group, rows without a value in a last group. `null` shows one list again. |
+| `setHierarchy({ parent })` | Nests the rows by the field holding the parent id (several, comma-separated, for a dependency chain). Under a search, the ancestors of a match stay as dimmed context rows (`wx-table-row-context`). `null` shows the authored rows again. |
+
+A field resolves to the fields a row carries (`data-wx-fields`, `ControlTableRow.Fields` in C#), then to the cell of the column of that id - its `data-value` when the cell shows a formatted value, else its text. A header click sorts the same way; a table bound to a quickbar (`data-wx-bind="quickbar"`) sorts through the bar's registry, so bar and header never disagree. A row shown in two groups or below two parents is rendered once per place, each keyed by its path; selection and moves still concern the one source row.
+
+The REST table of WebExpress.WebApp arranges nothing on the page: it sends the arrangement to its endpoint as `o`/`d`, `g` and `h` and draws the groups and context rows of the response.
+
 ## Programmatic Control
 
 Programmatic control allows you to interact with the table and customize its structure, data, and behavior directly via JavaScript APIs. This is especially useful for building dynamic applications, updating data on the fly, or integrating with other JavaScript modules.

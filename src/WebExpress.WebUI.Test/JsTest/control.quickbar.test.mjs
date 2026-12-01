@@ -1,5 +1,5 @@
 /**
- * Headless contract test for the QuickFilterCtrl control (wx-webui-quickfilter).
+ * Headless contract test for the QuickbarCtrl control (wx-webui-quickbar).
  * The shared contract (controls.contract.mjs) verifies that the control
  * registers correctly and survives a construct / teardown lifecycle. The
  * focused tests below cover the optional icon and badge visuals of the filter
@@ -11,9 +11,9 @@ import { loadWebUi } from "./harness.mjs";
 import { contract } from "./controls.contract.mjs";
 
 contract({
-    file: "webexpress.webui.quickfilter.js",
-    selector: "wx-webui-quickfilter",
-    ctrl: "QuickFilterCtrl"
+    file: "webexpress.webui.quickbar.js",
+    selector: "wx-webui-quickbar",
+    ctrl: "QuickbarCtrl"
 });
 
 /**
@@ -22,7 +22,7 @@ contract({
  * @returns {object} The loaded runtime.
  */
 function loadQuickfilter() {
-    return loadWebUi({ browser: true, extraFiles: ["webexpress.webui.button.js", "webexpress.webui.quickfilter.js"] });
+    return loadWebUi({ browser: true, extraFiles: ["webexpress.webui.button.js", "webexpress.webui.quickbar.js"] });
 }
 
 /**
@@ -44,13 +44,13 @@ function filterButton(rt, id, label, data = {}) {
     return btn;
 }
 
-test("wx-webui-quickfilter renders the icon and badge of a static button chip", () => {
+test("wx-webui-quickbar renders the icon and badge of a static button chip", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(filterButton(rt, "status", "Status", { icon: "fas fa-home", badge: "42" }));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     const icon = host.querySelector("i.fa-home");
     assert.ok(icon, "the chip renders the icon element");
@@ -60,14 +60,14 @@ test("wx-webui-quickfilter renders the icon and badge of a static button chip", 
     assert.equal(badge.textContent, "42", "the badge carries the count");
 });
 
-test("wx-webui-quickfilter applies the badge color class and style", () => {
+test("wx-webui-quickbar applies the badge color class and style", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(filterButton(rt, "classed", "Classed", { badge: "3", badgeColor: "text-bg-danger" }));
     host.appendChild(filterButton(rt, "styled", "Styled", { badge: "7", badgeStyle: "background:#7c3aed;" }));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     const badges = host.querySelectorAll(".wx-quickfilter-badge");
     assert.equal(badges.length, 2, "both chips carry a badge");
@@ -79,14 +79,14 @@ test("wx-webui-quickfilter applies the badge color class and style", () => {
     assert.ok(styled, "the user color lands as an inline style on the badge");
 });
 
-test("wx-webui-quickfilter colors a chip through its class and accent", () => {
+test("wx-webui-quickbar colors a chip through its class and accent", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(filterButton(rt, "system", "System", { color: "btn-success" }));
     host.appendChild(filterButton(rt, "user", "User", { colorValue: "#7c3aed" }));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     const system = host.querySelector("#system");
     assert.ok(system.classList.contains("btn-success"), "the system color class lands on the chip");
@@ -95,18 +95,18 @@ test("wx-webui-quickfilter colors a chip through its class and accent", () => {
     assert.equal(user.style.getPropertyValue("--wx-quickfilter-accent"), "#7c3aed", "the user color feeds the chip accent");
 });
 
-test("wx-webui-quickfilter omits the badge when no badge text is authored", () => {
+test("wx-webui-quickbar omits the badge when no badge text is authored", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(filterButton(rt, "plain", "Plain"));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     assert.equal(host.querySelectorAll(".wx-quickfilter-badge").length, 0, "a chip without a badge stays unchanged");
 });
 
-test("wx-webui-quickfilter renders the badge of a dropdown option", () => {
+test("wx-webui-quickbar renders the badge of a dropdown option", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
 
@@ -126,7 +126,7 @@ test("wx-webui-quickfilter renders the badge of a dropdown option", () => {
     host.appendChild(dropdown);
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     const badge = host.querySelector(".wx-quickfilter-dropdown-menu .wx-quickfilter-badge");
     assert.ok(badge, "the rebuilt option carries the badge");
@@ -153,13 +153,13 @@ function addChip(rt, id, data = {}) {
     return chip;
 }
 
-test("wx-webui-quickfilter renders the add chip with its action and the plus default", () => {
+test("wx-webui-quickbar renders the add chip with its action and the plus default", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(addChip(rt, "newfilter", { text: "New filter" }));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     const chip = host.querySelector("#newfilter");
     assert.ok(chip, "the add chip is rebuilt");
@@ -170,26 +170,26 @@ test("wx-webui-quickfilter renders the add chip with its action and the plus def
     assert.equal(chip.dataset.wxPrimaryTarget, "#newfilter", "the authored action survives the rebuild");
 });
 
-test("wx-webui-quickfilter labels an icon-only add chip for assistive technology", () => {
+test("wx-webui-quickbar labels an icon-only add chip for assistive technology", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(addChip(rt, "newfilter"));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     const chip = host.querySelector("#newfilter");
     assert.ok(chip.getAttribute("aria-label"), "an icon-only chip announces its action");
 });
 
-test("wx-webui-quickfilter keeps the add chip trailing the active filter chips", () => {
+test("wx-webui-quickbar keeps the add chip trailing the active filter chips", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(addChip(rt, "newfilter"));
     host.appendChild(filterButton(rt, "status", "Status"));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     rt.wx.FilterRegistry.registerFilters([{ id: "loose", name: "Loose" }]);
     rt.wx.FilterRegistry.activate("loose");
@@ -199,13 +199,13 @@ test("wx-webui-quickfilter keeps the add chip trailing the active filter chips",
     assert.equal(last.id, "newfilter", "the add chip stays at the end of the bar");
 });
 
-test("wx-webui-quickfilter does not treat the add chip as a filter", () => {
+test("wx-webui-quickbar does not treat the add chip as a filter", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(addChip(rt, "newfilter"));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     assert.ok(!rt.wx.FilterRegistry.getFilterConfig("newfilter"), "the add chip is not registered as a filter");
 
@@ -213,7 +213,7 @@ test("wx-webui-quickfilter does not treat the add chip as a filter", () => {
     assert.ok(!chip.classList.contains("active"), "the add chip never shows active");
 });
 
-test("wx-webui-quickfilter shows the multi-select selection count as a badge", () => {
+test("wx-webui-quickbar shows the multi-select selection count as a badge", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
 
@@ -234,7 +234,7 @@ test("wx-webui-quickfilter shows the multi-select selection count as a badge", (
     host.appendChild(multi);
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     // no selection: the toggle shows the plain label without a badge
     let toggle = host.querySelector(".wx-quickfilter-dropdown-toggle");
@@ -253,7 +253,7 @@ test("wx-webui-quickfilter shows the multi-select selection count as a badge", (
     assert.ok(!label.textContent.includes("(1)"), "the count no longer piggybacks on the label text");
 });
 
-test("wx-webui-quickfilter announces a definition change so bound controls refresh", () => {
+test("wx-webui-quickbar announces a definition change so bound controls refresh", () => {
     const rt = loadQuickfilter();
     const seen = [];
     rt.document.addEventListener(rt.wx.Event.CHANGE_FILTER_DEFINITION_EVENT, (e) => seen.push(e.detail));
@@ -274,12 +274,12 @@ test("wx-webui-quickfilter announces a definition change so bound controls refre
     assert.ok(!rt.wx.FilterRegistry.getActiveFilters().includes("mine"), "a removed filter is no longer active");
 });
 
-test("wx-webui-quickfilter stops following filter changes once it is destroyed", () => {
+test("wx-webui-quickbar stops following filter changes once it is destroyed", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(filterButton(rt, "status", "Status"));
     rt.document.body.appendChild(host);
-    const ctrl = new rt.wx.QuickFilterCtrl(host);
+    const ctrl = new rt.wx.QuickbarCtrl(host);
     let renders = 0;
     ctrl.render = () => { renders++; };
 
@@ -291,24 +291,24 @@ test("wx-webui-quickfilter stops following filter changes once it is destroyed",
     assert.equal(renders, 1, "a destroyed bar leaves no listener on the document behind");
 });
 
-test("wx-webui-quickfilter leaves an application filter without an options menu", () => {
+test("wx-webui-quickbar leaves an application filter without an options menu", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(filterButton(rt, "status", "Status"));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     assert.equal(host.querySelectorAll(".wx-quickfilter-menu-toggle").length, 0, "an authored filter carries no menu");
 });
 
-test("wx-webui-quickfilter keeps the authored action on a rebuilt add chip", () => {
+test("wx-webui-quickbar keeps the authored action on a rebuilt add chip", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     host.appendChild(addChip(rt, "newfilter"));
     rt.document.body.appendChild(host);
 
-    new rt.wx.QuickFilterCtrl(host);
+    new rt.wx.QuickbarCtrl(host);
 
     // the framework ships no editor; the chip carries the modal action the
     // application authored, so the framework's action mechanism opens its dialog
@@ -317,7 +317,7 @@ test("wx-webui-quickfilter keeps the authored action on a rebuilt add chip", () 
     assert.equal(chip.dataset.wxPrimaryTarget, "#newfilter", "the chip keeps the authored target");
 });
 
-test("wx-webui-quickfilter puts the authored edit action on a user-defined chip", () => {
+test("wx-webui-quickbar puts the authored edit action on a user-defined chip", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
 
@@ -329,7 +329,7 @@ test("wx-webui-quickfilter puts the authored edit action on a user-defined chip"
     host.appendChild(prototype);
     rt.document.body.appendChild(host);
 
-    const ctrl = new rt.wx.QuickFilterCtrl(host);
+    const ctrl = new rt.wx.QuickbarCtrl(host);
 
     rt.wx.FilterRegistry.defineFilter({ id: "mine", name: "Mine", custom: true });
     ctrl._staticButtonConfigs = [];
@@ -345,12 +345,12 @@ test("wx-webui-quickfilter puts the authored edit action on a user-defined chip"
     assert.equal(edit.dataset.wxFilter, "mine", "the entry names the filter it edits");
 });
 
-test("wx-webui-quickfilter offers no edit entry without an authored edit action", () => {
+test("wx-webui-quickbar offers no edit entry without an authored edit action", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");
     rt.document.body.appendChild(host);
 
-    const ctrl = new rt.wx.QuickFilterCtrl(host);
+    const ctrl = new rt.wx.QuickbarCtrl(host);
 
     const container = rt.document.createElement("div");
     const chip = rt.document.createElement("button");
@@ -375,7 +375,7 @@ test("quickfilter options are native popovers and retain a multi-selection acros
     template.appendChild(option);
     host.appendChild(template);
     rt.document.body.appendChild(host);
-    const ctrl = new rt.wx.QuickFilterCtrl(host);
+    const ctrl = new rt.wx.QuickbarCtrl(host);
     const menu = host.querySelector("[popover]");
     const button = host.querySelector("[popovertarget]");
     assert.ok(menu);
@@ -389,4 +389,97 @@ test("quickfilter options are native popovers and retain a multi-selection acros
     ctrl.render();
     await Promise.resolve();
     assert.equal(host.querySelector("[popover]").matches(":popover-open"), false);
+});
+
+/**
+ * Builds an arrange item (quicksort, quickgroup or quickhierarchy) as the server renders it.
+ * @param {object} rt - The loaded runtime.
+ * @param {string} kind - "quicksort", "quickgroup" or "quickhierarchy".
+ * @param {Array<object>} options - The options: { id, label, field, dir, parent }.
+ * @returns {object} The item element.
+ */
+function arrangeItem(rt, kind, options) {
+    const item = rt.createElement("div");
+    item.className = "wx-" + kind;
+    for (const o of options) {
+        const option = rt.createElement("button");
+        option.className = "wx-" + kind + "-option";
+        option.setAttribute("data-id", o.id);
+        for (const name of ["field", "dir", "parent"]) {
+            if (o[name]) {
+                option.setAttribute("data-" + name, o[name]);
+            }
+        }
+        option.textContent = o.label;
+        item.appendChild(option);
+    }
+    return item;
+}
+
+test("arrange items offer their options in the scope and render as chips naming the active one", () => {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    host.setAttribute("data-wx-quickbar-scope", "board");
+    host.appendChild(arrangeItem(rt, "quicksort", [{ id: "prio", label: "Priority", field: "priority", dir: "desc" }]));
+    host.appendChild(arrangeItem(rt, "quickgroup", [{ id: "owner", label: "Assignee", field: "assignee" }]));
+    host.appendChild(arrangeItem(rt, "quickhierarchy", [{ id: "deps", label: "Dependencies", parent: "blockedBy" }]));
+    rt.document.body.appendChild(host);
+
+    new rt.wx.QuickbarCtrl(host);
+    const registry = rt.wx.ArrangeRegistry.forElement(host);
+
+    assert.equal(registry.getOptions("sort")[0].field, "priority");
+    assert.equal(registry.getOptions("hierarchy")[0].parent, "blockedBy");
+    const chip = (kind) => Array.from(host.querySelectorAll(".dropdown")).find((wrap) => wrap.classList.contains("wx-" + kind));
+    assert.ok(chip("quicksort") && chip("quickgroup") && chip("quickhierarchy"), "each item renders as a chip");
+    assert.equal(host.querySelectorAll(".wx-quickfilter-dropdown-toggle.active").length, 0, "nothing is arranged yet");
+
+    registry.set("group", "owner");
+
+    const toggle = chip("quickgroup").querySelector(".wx-quickfilter-dropdown-toggle");
+    assert.ok(toggle.classList.contains("active"), "the bar re-renders on the change of its scope");
+    assert.match(toggle.textContent, /Assignee/);
+});
+
+test("the sort chip chooses an order from its menu and reverses it with its own button", () => {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    host.appendChild(arrangeItem(rt, "quicksort", [{ id: "prio", label: "Priority", dir: "desc" }, { id: "title", label: "Title" }]));
+    rt.document.body.appendChild(host);
+    new rt.wx.QuickbarCtrl(host);
+    const registry = rt.wx.ArrangeRegistry;
+
+    const entries = () => Array.from(host.querySelectorAll(".dropdown-item"));
+    assert.equal(entries().length, 3, "none plus the two orders");
+
+    entries()[1].click();
+    assert.equal(registry.get("sort").id, "prio");
+    assert.equal(registry.get("sort").dir, "desc", "an order starts in its own direction");
+
+    host.querySelector(".wx-quicksort-dir").click();
+    assert.equal(registry.get("sort").dir, "asc");
+
+    entries()[0].click();
+    assert.equal(registry.get("sort"), null, "the first entry restores the original order");
+    assert.equal(host.querySelector(".wx-quicksort-dir"), null, "without an order there is nothing to reverse");
+});
+
+test("a bar does not react to the arrangement of another scope and releases its listener", () => {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    host.setAttribute("data-wx-quickbar-scope", "left");
+    host.appendChild(arrangeItem(rt, "quickgroup", [{ id: "owner", label: "Assignee" }]));
+    rt.document.body.appendChild(host);
+    const ctrl = new rt.wx.QuickbarCtrl(host);
+    let renders = 0;
+    const render = ctrl.render.bind(ctrl);
+    ctrl.render = () => { renders++; render(); };
+
+    rt.wx.ArrangeRegistry.defineOptions("group", [{ id: "owner" }]);
+    rt.wx.ArrangeRegistry.set("group", "owner");
+    assert.equal(renders, 0, "the document-wide arrangement is not this bar's");
+
+    ctrl.destroy();
+    rt.wx.ArrangeRegistry.forElement(host).set("group", "owner");
+    assert.equal(renders, 0, "a destroyed bar no longer listens");
 });

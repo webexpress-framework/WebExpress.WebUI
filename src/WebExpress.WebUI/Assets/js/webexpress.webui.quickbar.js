@@ -1,16 +1,24 @@
 /**
- * User interface control for the quick filter system.
- * Displays active filters as removable tags and renders the authored filter
- * items - one-click buttons, avatar toggles, single-choice dropdowns and
- * multi-select dropdowns - rebuilding them from the filter registry whenever the
- * active filter set changes. Dropdown options may also be loaded from a remote
- * endpoint through the _fetchOptions hook, which a subclass overrides.
+ * The quickbar: one bar from which the user reshapes a table or list in a click.
+ * Its filter items - one-click buttons, avatar toggles, single-choice and
+ * multi-select dropdowns - decide which records are visible and are rebuilt from
+ * the filter registry whenever the active filter set changes; loose chips show
+ * the remaining active filters. Its quicksort, quickgroup and quickhierarchy
+ * items decide the order, the sections and the tree of the records through the
+ * arrange registry of the same scope. Dropdown options may also be loaded from a
+ * remote endpoint through the _fetchOptions hook, which a subclass overrides.
  */
-webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
+webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
 
     // the chip classes a rebuilt item carries, so every item matches the look of
     // a one-click button chip (the button controller adds the same pair)
     static CHIP_CLASS = "wx-quickfilter-btn-chip btn wx-button";
+
+    // the item kind that arranges each facet of the arrange registry
+    static ARRANGE_KINDS = { sort: "quicksort", group: "quickgroup", hierarchy: "quickhierarchy" };
+
+    // the icon a chip of each facet shows when the item names none
+    static ARRANGE_ICONS = { sort: "arrow-down-wide-short", group: "layers", hierarchy: "sitemap" };
 
     /**
      * Initializes the quick filter control element.
@@ -18,12 +26,12 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
      */
     constructor(element) {
         super(element);
-        element.classList.add("wx-quickfilter");
+        element.classList.add("wx-quickbar");
 
         // ensure registry is loaded and available
         this._registry = webexpress.webui.FilterRegistry?.forElement(element) || null;
         if (!this._registry) {
-            throw new Error("QuickFilterCtrl: filterRegistry singleton not found!");
+            throw new Error("QuickbarCtrl: filterRegistry singleton not found!");
         }
 
         // the id of the dropdown whose menu is open, preserved across re-renders
@@ -56,7 +64,19 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
                 this._items.push({ kind: "multiselect", template: child.cloneNode(true) });
             } else if (classes.contains("wx-quickfilter-dropdown")) {
                 this._items.push({ kind: "dropdown", template: child.cloneNode(true) });
+            } else {
+                const facet = Object.keys(webexpress.webui.QuickbarCtrl.ARRANGE_KINDS)
+                    .find((f) => classes.contains("wx-" + webexpress.webui.QuickbarCtrl.ARRANGE_KINDS[f]));
+                if (facet) {
+                    this._items.push(this._captureArrangeItem(child, facet));
+                }
             }
+        }
+
+        // the arrangement is restored only once the options it may name are known
+        this._arrange = webexpress.webui.ArrangeRegistry.forElement(element);
+        if (this._items.some((item) => item.kind === "arrange")) {
+            this._arrange.init();
         }
 
         this._bindEvents();
@@ -118,6 +138,163 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
                 this.render();
             }
         });
+        this._listenDocument(webexpress.webui.Event.CHANGE_ARRANGE_EVENT, (event) => {
+            if (this._element.isConnected && (event.detail?.scope || "") === this._arrange.scope) {
+                this.render();
+            }
+        });
+    }
+
+    /**
+     * Captures a quicksort, quickgroup or quickhierarchy item and offers its options in the
+     * arrange registry of the scope, which is where the bound controls read them from.
+     * @param {HTMLElement} child - The authored item.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     * @returns {object} The captured item.
+     */
+    _captureArrangeItem(child, facet) {
+        const kind = webexpress.webui.QuickbarCtrl.ARRANGE_KINDS[facet];
+        const options = Array.from(child.querySelectorAll(".wx-" + kind + "-option")).map((option) => ({
+            id: option.getAttribute("data-id"),
+            label: option.textContent.trim(),
+            icon: option.getAttribute("data-icon"),
+            field: option.getAttribute("data-field"),
+            dir: option.getAttribute("data-dir"),
+            parent: option.getAttribute("data-parent")
+        })).filter((option) => option.id);
+
+        webexpress.webui.ArrangeRegistry.forElement(this._element).defineOptions(facet, options);
+
+        const item = {
+            kind: "arrange",
+            facet,
+            id: child.id || "",
+            text: child.getAttribute("data-text") || "",
+            icon: child.getAttribute("data-icon") || webexpress.webui.QuickbarCtrl.ARRANGE_ICONS[facet],
+            optionIds: options.map((option) => option.id)
+        };
+
+        const restUri = child.getAttribute("data-rest-uri");
+
+        if (restUri) {
+            this._loadArrangeOptions(item, restUri);
+        }
+
+        return item;
+    }
+
+    /**
+     * Loads the options of an arrange item from the endpoint that serves the records, which
+     * declares its orders, groupings and hierarchies once; the bar then needs no copy of them.
+     * The remembered arrangement is restored once they are known, because it may name them.
+     * @param {object} item - The captured item.
+     * @param {string} uri - The endpoint.
+     */
+    _loadArrangeOptions(item, uri) {
+        const lists = { sort: "sorts", group: "groupings", hierarchy: "hierarchies" };
+
+        this._fetchArrangeOptions(uri).then((definitions) => {
+            const options = Array.isArray(definitions?.[lists[item.facet]]) ? definitions[lists[item.facet]] : [];
+            const registry = webexpress.webui.ArrangeRegistry.forElement(this._element);
+
+            registry.defineOptions(item.facet, options);
+            item.optionIds = item.optionIds.concat(options.map((option) => String(option.id)));
+            registry.init();
+
+            if (this._element.isConnected) {
+                this.render();
+            }
+        });
+    }
+
+    /**
+     * Loads the arrangements an endpoint offers. The base has no service layer and offers
+     * none; the REST subclass asks the endpoint.
+     * @param {string} uri - The endpoint.
+     * @returns {Promise<object|null>} The definitions { sorts, groupings, hierarchies }.
+     */
+    _fetchArrangeOptions(uri) {
+        return Promise.resolve(null);
+    }
+
+    /**
+     * Renders an arrange item as a dropdown chip. The chip names the active option, the menu
+     * offers every option plus the way back to none, and the chip of an active sort carries a
+     * button that reverses the direction without opening the menu.
+     * @param {object} item - The captured item.
+     * @param {HTMLElement} container - The container receiving the chip.
+     */
+    _renderArrangeChip(item, container) {
+        const facet = item.facet;
+        const kind = webexpress.webui.QuickbarCtrl.ARRANGE_KINDS[facet];
+        const active = this._arrange.get(facet);
+        const current = active && item.optionIds.includes(active.id) ? active : null;
+        const options = this._arrange.getOptions(facet).filter((option) => item.optionIds.includes(option.id));
+
+        const wrap = document.createElement("div");
+        wrap.className = "wx-" + kind + " dropdown";
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = webexpress.webui.QuickbarCtrl.CHIP_CLASS + " wx-quickfilter-dropdown-toggle" + (current ? " active" : "");
+        toggle.appendChild(webexpress.webui.Icon.create(item.icon));
+
+        const base = item.text || this._i18n("webexpress.webui:quickbar." + facet, facet);
+        const label = document.createElement("span");
+        label.textContent = " " + (current ? base + ": " + current.label : base);
+        toggle.appendChild(label);
+        toggle.appendChild(webexpress.webui.Icon.create("angle-down", "wx-quickfilter-dropdown-caret"));
+
+        if (current) {
+            toggle.setAttribute("aria-pressed", "true");
+        }
+
+        const menu = document.createElement("div");
+        menu.className = "wx-quickfilter-dropdown-menu dropdown-menu";
+        const list = document.createElement("div");
+        list.className = "wx-quickfilter-dropdown-list";
+        menu.appendChild(list);
+
+        const entry = (text, icon, selected, choose) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "dropdown-item" + (selected ? " active" : "");
+            if (icon) {
+                button.appendChild(webexpress.webui.Icon.create(icon));
+            }
+            button.appendChild(document.createTextNode(" " + text));
+            button.addEventListener("click", (e) => {
+                e.stopPropagation();
+                webexpress.webui.NativeMenu.hide(menu);
+                choose();
+            });
+            list.appendChild(button);
+        };
+
+        entry(this._i18n("webexpress.webui:quickbar." + facet + ".none", "None"), null, !current, () => this._arrange.set(facet, null));
+
+        for (const option of options) {
+            // choosing the active order again keeps its direction; reversing is the chip's own button
+            entry(option.label, option.icon, current?.id === option.id,
+                () => this._arrange.set(facet, option.id, current?.id === option.id ? current.dir : option.dir));
+        }
+
+        webexpress.webui.NativeMenu.bind(toggle, menu);
+        wrap.appendChild(toggle);
+
+        if (facet === "sort" && current) {
+            const reverse = document.createElement("button");
+            reverse.type = "button";
+            reverse.className = webexpress.webui.QuickbarCtrl.CHIP_CLASS + " wx-quicksort-dir active";
+            reverse.title = this._i18n("webexpress.webui:quickbar.sort.reverse", "Reverse order");
+            reverse.setAttribute("aria-label", this._i18n("webexpress.webui:quickbar.sort." + current.dir, current.dir));
+            reverse.appendChild(webexpress.webui.Icon.create(current.dir === "desc" ? "arrow-down-wide-short" : "arrow-up-short-wide"));
+            reverse.addEventListener("click", () => this._arrange.set("sort", current.id, current.dir === "asc" ? "desc" : "asc"));
+            wrap.appendChild(reverse);
+        }
+
+        wrap.appendChild(menu);
+        container.appendChild(wrap);
     }
 
     /**
@@ -215,6 +392,8 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
                 itemFilterIds.push(...this._renderAvatar(item.template, activeIds, container));
             } else if (item.kind === "dropdown" || item.kind === "multiselect") {
                 itemFilterIds.push(...this._renderDropdown(item.template, activeIds, container, item.kind === "multiselect"));
+            } else if (item.kind === "arrange") {
+                this._renderArrangeChip(item, container);
             }
         }
         return itemFilterIds;
@@ -318,7 +497,7 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
         toggle.setAttribute("role", "button");
         toggle.setAttribute("tabindex", "0");
         toggle.setAttribute("aria-haspopup", "true");
-        toggle.setAttribute("aria-label", this._i18n("webexpress.webui:quickfilter.options", "Filter options"));
+        toggle.setAttribute("aria-label", this._i18n("webexpress.webui:quickbar.options", "Filter options"));
         toggle.appendChild(webexpress.webui.Icon.create("more"));
 
         const menu = document.createElement("div");
@@ -420,8 +599,8 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
     _confirmDeleteFilter(config) {
         this._confirm = this._confirm || new webexpress.webui.ModalConfirm();
         this._confirm.confirmation(
-            "webexpress.webui:quickfilter.remove.title",
-            this._i18n("webexpress.webui:quickfilter.remove.message", "Remove this filter?"),
+            "webexpress.webui:quickbar.remove.title",
+            this._i18n("webexpress.webui:quickbar.remove.message", "Remove this filter?"),
             () => this._removeFilter(config)
         );
         this._confirm.show();
@@ -506,7 +685,7 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
         // an icon-only chip has no text to announce, so the tooltip - or the
         // translated default - names the action for assistive technology
         if (!config.label) {
-            btnElem.setAttribute("aria-label", config.title || this._i18n("webexpress.webui:quickfilter.add", "Add filter"));
+            btnElem.setAttribute("aria-label", config.title || this._i18n("webexpress.webui:quickbar.add", "Add filter"));
         }
 
         webexpress.webui.Controller.createInstanceByClassType("wx-webui-button", btnElem);
@@ -570,7 +749,7 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
         const id = el.id;
         this._registerFromElement(el);
 
-        el.className = "wx-quickfilter-avatar " + webexpress.webui.QuickFilterCtrl.CHIP_CLASS;
+        el.className = "wx-quickfilter-avatar " + webexpress.webui.QuickbarCtrl.CHIP_CLASS;
         // drop the name text used for registration; the visual replaces it
         el.replaceChildren();
 
@@ -632,7 +811,7 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
 
         const toggle = document.createElement("button");
         toggle.type = "button";
-        toggle.className = webexpress.webui.QuickFilterCtrl.CHIP_CLASS + " wx-quickfilter-dropdown-toggle";
+        toggle.className = webexpress.webui.QuickbarCtrl.CHIP_CLASS + " wx-quickfilter-dropdown-toggle";
         if (template.dataset.icon) {
             toggle.appendChild(webexpress.webui.Icon.create(template.dataset.icon));
         }
@@ -884,4 +1063,4 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
 };
 
 // register the class in the controller registry
-webexpress.webui.Controller.registerClass("wx-webui-quickfilter", webexpress.webui.QuickFilterCtrl);
+webexpress.webui.Controller.registerClass("wx-webui-quickbar", webexpress.webui.QuickbarCtrl);

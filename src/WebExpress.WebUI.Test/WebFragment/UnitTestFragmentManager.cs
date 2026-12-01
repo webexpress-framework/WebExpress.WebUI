@@ -804,17 +804,17 @@ namespace WebExpress.WebUI.Test.WebFragment
         /// Test the render function of the fragment manager for quickfilter control items.
         /// </summary>
         [Fact]
-        public void Render_TestSectionFragmentControlQuickfilter()
+        public void Render_TestSectionFragmentControlQuickbar()
         {
             // arrange
-            var expected = @"<div id=""webexpress-webui-test-testfragmentcontrolquickfilter"" class=""wx-webui-quickfilter"" role=""group"" aria-label=""Filter""><button type=""button"" class=""wx-quickfilter-button""></button></div>";
+            var expected = @"<div id=""webexpress-webui-test-testfragmentcontrolquickbar"" class=""wx-webui-quickbar"" role=""group"" aria-label=""Filter""><button type=""button"" class=""wx-quickfilter-button""></button></div>";
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
             var renderContext = UnitTestControlFixture.CreateRenderContextMock(application, [typeof(IScope)]);
             var visualTree = new VisualTreeControl(componentHub, renderContext.PageContext);
 
             // act
-            var html = componentHub.FragmentManager.Render(renderContext, visualTree, typeof(TestSectionFragmentControlQuickfilter));
+            var html = componentHub.FragmentManager.Render(renderContext, visualTree, typeof(TestSectionFragmentControlQuickbar));
 
             // validation
             Assert.NotNull(html);

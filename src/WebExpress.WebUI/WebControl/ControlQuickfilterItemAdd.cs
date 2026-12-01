@@ -14,7 +14,7 @@ namespace WebExpress.WebUI.WebControl
     /// filter. The client places it at the trailing edge of the bar, so the
     /// affordance keeps its position while filters come and go.
     /// </summary>
-    public class ControlQuickfilterItemAdd : IControlQuickfilterItem
+    public class ControlQuickfilterItemAdd : IControlQuickbarItem
     {
         /// <summary>
         /// Gets the id of the control.

@@ -10,7 +10,7 @@ namespace WebExpress.WebUI.WebControl
     /// <summary>
     /// A single one-click filter button within a quick-filter bar.
     /// </summary>
-    public class ControlQuickfilterItemButton : IControlQuickfilterItem
+    public class ControlQuickfilterItemButton : IControlQuickbarItem
     {
         /// <summary>
         /// Gets the id of the control.
