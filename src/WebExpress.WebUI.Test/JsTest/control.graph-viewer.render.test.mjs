@@ -410,23 +410,12 @@ test("snapping is opt-in and rounds to the cell size", () => {
     assert.equal(snapping.ctrl._snapToGrid(-31), -40);
 });
 
-test("the view controls sit on the canvas and centre without changing the zoom", () => {
-    const { ctrl, host } = createViewer(TWO_NODES);
+test("the view controls sit on the canvas", () => {
+    const { host } = createViewer(TWO_NODES);
 
     const controls = host.querySelector(".wx-graph-view-controls");
     assert.ok(controls, "the controls are rendered on the host");
-    assert.equal(controls.children.length, 4, "fit, centre, zoom in and zoom out");
-
-    ctrl._scale = 2;
-    ctrl._pan = { x: 999, y: 999 };
-    ctrl._centerView();
-
-    const box = ctrl._computeContentBBox();
-    const centerX = (box.minX + box.maxX) / 2;
-
-    assert.equal(ctrl._scale, 2, "centring leaves the zoom alone");
-    assert.ok(Math.abs((centerX * 2 + ctrl._pan.x) - CANVAS_WIDTH / 2) < 1e-6,
-        "the content is centred horizontally");
+    assert.equal(controls.children.length, 3, "fit, zoom in and zoom out");
 });
 
 test("an edge between unknown nodes is skipped rather than rendered broken", () => {
@@ -540,4 +529,18 @@ test("the graph keeps fitting a resizing canvas until the user takes the view", 
     const fitted = view();
     resize(CANVAS_WIDTH / 2);
     assert.notEqual(view(), fitted, "fitting again hands the view back to the canvas");
+});
+
+test("the label of a node with an icon starts a fixed gap behind the icon", () => {
+    const { host } = createViewer({
+        nodes: [{ id: "a", label: "Adventuring for a long while", x: 100, y: 100, icon: "wx-icon-light wx-icon-light-hat-cowboy" }],
+        edges: []
+    });
+
+    const icon = host.querySelector(".wx-graph-node-icon");
+    const label = host.querySelector(".wx-graph-node-label");
+    const iconRight = Number(icon.getAttribute("x")) + Number(icon.getAttribute("width"));
+
+    assert.equal(label.getAttribute("text-anchor"), "start", "a long label cannot drift into the icon");
+    assert.equal(Number(label.getAttribute("x")) - iconRight, 8, "the gap between icon and label");
 });
