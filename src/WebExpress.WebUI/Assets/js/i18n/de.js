@@ -531,6 +531,8 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
     "graph.a11y.selection.none": "Auswahl aufgehoben",
 
     "workflow.editor.props.toggle": "Eigenschaften ein-/ausblenden",
+    "workflow.editor.name.placeholder": "Workflowname",
+    "workflow.editor.description.placeholder": "Workflowbeschreibung hinzufügen…",
     "workflow.editor.catalog.add": "Zustand hinzufügen",
     "workflow.editor.catalog.choose": "Zustand auswählen",
     "workflow.editor.catalog.cancel": "Abbrechen",

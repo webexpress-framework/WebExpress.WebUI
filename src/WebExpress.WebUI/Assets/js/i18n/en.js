@@ -531,6 +531,8 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
     "graph.a11y.selection.none": "Selection cleared",
 
     "workflow.editor.props.toggle": "Toggle properties panel",
+    "workflow.editor.name.placeholder": "Workflow name",
+    "workflow.editor.description.placeholder": "Add a workflow description…",
     "workflow.editor.catalog.add": "Add State",
     "workflow.editor.catalog.choose": "Select a state",
     "workflow.editor.catalog.cancel": "Cancel",
