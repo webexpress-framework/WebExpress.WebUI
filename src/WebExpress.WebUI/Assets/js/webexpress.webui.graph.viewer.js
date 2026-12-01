@@ -1488,6 +1488,9 @@ webexpress.webui.GraphViewerCtrl = class extends webexpress.webui.StateCtrl {
             // well model a position as a whole number
             modelNode.x = Math.round(node.x - node.width / 2);
             modelNode.y = Math.round(node.y - node.height / 2);
+            // a node written back has a place of its own; left unmarked, the next rebuild of
+            // the simulation would lay it out again as if it had none
+            modelNode.hasPosition = true;
         }
         return modelNode || null;
     }

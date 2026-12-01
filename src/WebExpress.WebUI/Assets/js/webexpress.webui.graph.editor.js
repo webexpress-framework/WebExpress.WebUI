@@ -1504,9 +1504,11 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
         }
         this._saveStateToHistory();
         const center = this._viewportCenter();
+        // whole numbers, as every later write-back to the model rounds and would nudge the node
         const newNode = {
-            x: center.x,
-            y: center.y,
+            x: Math.round(center.x),
+            y: Math.round(center.y),
+            hasPosition: true,
             layout: "label-inside",
             shape: "rect",
             backgroundColor: "#ffffff",
@@ -2064,6 +2066,22 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
     _buildPhysics() {
         super._buildPhysics();
         this._physicsEnabled = false;
+
+        // a node without a stored position is placed once, where the user then sees it; the
+        // place is kept in the model, as every edit rebuilds the simulation from there and
+        // would otherwise lay such nodes out anew
+        for (const node of this._nodes) {
+            if (!node.hasPosition) {
+                // the model keeps whole numbers, so the node is shown where the model puts it
+                const modelNode = this._syncModelPosition(node);
+                if (modelNode) {
+                    node.x = modelNode.x + node.width / 2;
+                    node.y = modelNode.y + node.height / 2;
+                }
+                node.hasPosition = true;
+            }
+        }
+        this._updateGeometry();
         return false;
     }
 

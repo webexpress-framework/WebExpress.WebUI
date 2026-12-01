@@ -259,6 +259,29 @@ test("a position survives a round trip through the model unchanged", () => {
     assert.equal(ctrl._model.nodes[0].y, 0);
 });
 
+test("changing a property of a node leaves every node where it is", () => {
+    // a node without a stored position is placed on load, a new node at the viewport and a
+    // dragged one where it was dropped; a property change rebuilds the simulation from the
+    // model, which must not lay out again what the user already sees
+    const { ctrl } = createEditor({
+        nodes: [...GRAPH.nodes, { id: "loose", label: "Loose" }],
+        edges: GRAPH.edges
+    });
+    ctrl._addNode();
+    const dragged = ctrl._nodes.find((n) => n.id === "loose");
+    dragged.x += 40;
+    dragged.y += 25;
+    ctrl._syncModelPosition(dragged);
+    const before = ctrl._nodes.map((n) => `${n.id}:${n.x}:${n.y}`);
+
+    ctrl._model.nodes.find((n) => n.id === "draft").backgroundColor = "#ff0000";
+    ctrl._buildPhysics();
+    ctrl.render();
+
+    assert.deepEqual(ctrl._nodes.map((n) => `${n.id}:${n.x}:${n.y}`), before, "no node moves");
+    assert.ok(ctrl._model.nodes.every((n) => n.hasPosition), "every shown node keeps its position in the model");
+});
+
 test("undo drops a selection the restored model no longer contains", () => {
     const { ctrl } = createEditor(GRAPH);
 
