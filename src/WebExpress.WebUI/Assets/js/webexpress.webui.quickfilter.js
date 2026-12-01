@@ -113,12 +113,34 @@ webexpress.webui.QuickFilterCtrl = class extends webexpress.webui.Ctrl {
      * registry and to close any open dropdown menu on an outside click.
      */
     _bindEvents() {
-        document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
+        this._listenDocument(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
             if (this._element.isConnected && (event.detail?.scope || "") === this._registry.scope) {
                 this.render();
             }
         });
+    }
 
+    /**
+     * Subscribes to an event of the document for the lifetime of the control. The document
+     * outlives a filter bar that is rebuilt with its view or frame, so every subscription is
+     * recorded and dropped again in destroy().
+     * @param {string} type The event type.
+     * @param {Function} handler The handler.
+     */
+    _listenDocument(type, handler) {
+        (this._documentListeners = this._documentListeners || []).push([type, handler]);
+        document.addEventListener(type, handler);
+    }
+
+    /**
+     * Drops the subscriptions on the document.
+     */
+    destroy() {
+        for (const [type, handler] of this._documentListeners || []) {
+            document.removeEventListener(type, handler);
+        }
+        this._documentListeners = [];
+        super.destroy();
     }
 
     /**

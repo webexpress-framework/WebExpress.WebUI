@@ -274,6 +274,23 @@ test("wx-webui-quickfilter announces a definition change so bound controls refre
     assert.ok(!rt.wx.FilterRegistry.getActiveFilters().includes("mine"), "a removed filter is no longer active");
 });
 
+test("wx-webui-quickfilter stops following filter changes once it is destroyed", () => {
+    const rt = loadQuickfilter();
+    const host = rt.document.createElement("div");
+    host.appendChild(filterButton(rt, "status", "Status"));
+    rt.document.body.appendChild(host);
+    const ctrl = new rt.wx.QuickFilterCtrl(host);
+    let renders = 0;
+    ctrl.render = () => { renders++; };
+
+    rt.document.dispatchEvent(new rt.sandbox.CustomEvent(rt.wx.Event.CHANGE_FILTER_EVENT, { detail: { scope: "" } }));
+    assert.equal(renders, 1, "a live bar follows the registry");
+
+    ctrl.destroy();
+    rt.document.dispatchEvent(new rt.sandbox.CustomEvent(rt.wx.Event.CHANGE_FILTER_EVENT, { detail: { scope: "" } }));
+    assert.equal(renders, 1, "a destroyed bar leaves no listener on the document behind");
+});
+
 test("wx-webui-quickfilter leaves an application filter without an options menu", () => {
     const rt = loadQuickfilter();
     const host = rt.document.createElement("div");

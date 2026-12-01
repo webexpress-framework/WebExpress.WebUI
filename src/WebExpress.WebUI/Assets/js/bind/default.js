@@ -191,10 +191,16 @@
                     element.dispatchEvent(new Event("change", { bubbles: true }));
                 }
             };
-            document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
+            const onChange = (event) => {
                 if ((event.detail?.scope || "") === registry.scope) {
                     apply();
                 }
+            };
+            document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, onChange);
+            // the listener lives on the document, so it would outlive a bound element that is
+            // rebuilt with its view or frame; the controller runs this once the element is gone
+            (element._wxCleanup = element._wxCleanup || []).push(() => {
+                document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, onChange);
             });
             if (registry.scope && registry.getActiveFilters().length) {
                 queueMicrotask(apply);
