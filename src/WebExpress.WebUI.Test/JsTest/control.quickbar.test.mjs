@@ -405,7 +405,7 @@ function arrangeItem(rt, kind, options) {
         const option = rt.createElement("button");
         option.className = "wx-" + kind + "-option";
         option.setAttribute("data-id", o.id);
-        for (const name of ["field", "dir", "parent"]) {
+        for (const name of ["field", "dir", "parent", "section"]) {
             if (o[name]) {
                 option.setAttribute("data-" + name, o[name]);
             }
@@ -439,6 +439,254 @@ test("arrange items offer their options in the scope and render as chips naming 
     const toggle = chip("quickgroup").querySelector(".wx-quickfilter-dropdown-toggle");
     assert.ok(toggle.classList.contains("active"), "the bar re-renders on the change of its scope");
     assert.match(toggle.textContent, /Assignee/);
+});
+
+/**
+ * Adds a hidden action prototype to an arrange item, as the server renders it.
+ * @param {object} rt - The loaded runtime.
+ * @param {object} item - The arrange item.
+ * @param {string} css - The class naming the action.
+ * @param {string} uri - The action uri.
+ */
+function arrangeAction(rt, item, css, uri) {
+    const prototype = rt.createElement("div");
+    prototype.classList.add(css);
+    prototype.dataset.wxPrimaryAction = "modal";
+    prototype.dataset.wxPrimaryUri = uri;
+    item.appendChild(prototype);
+}
+
+test("an arrange item offers to create options and to edit the ones the user defined", () => {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    const item = arrangeItem(rt, "quickhierarchy", [{ id: "parent", label: "Parent" }]);
+    arrangeAction(rt, item, "wx-quickbar-arrange-add", "/paths/add");
+    arrangeAction(rt, item, "wx-quickbar-arrange-edit", "/paths/edit?view=issues");
+    host.appendChild(item);
+    rt.document.body.appendChild(host);
+
+    rt.wx.ArrangeRegistry.defineOptions("hierarchy", [{ id: "mine", label: "Mine", custom: true }]);
+    const ctrl = new rt.wx.QuickbarCtrl(host);
+    ctrl._items[0].optionIds.push("mine");
+    ctrl.render();
+
+    const add = host.querySelector(".wx-quickbar-arrange-add-entry");
+    assert.ok(add, "the menu offers to create a hierarchy");
+    assert.equal(add.dataset.wxPrimaryUri, "/paths/add");
+
+    const edits = host.querySelectorAll(".wx-quickbar-arrange-custom .wx-quickbar-arrange-action");
+    assert.equal(edits.length, 1, "only the user's own option can be edited");
+    assert.equal(edits[0].dataset.wxPrimaryUri, "/paths/edit?view=issues&id=mine");
+
+    edits[0].click();
+    assert.equal(rt.wx.ArrangeRegistry.get("hierarchy"), null, "editing an option does not choose it");
+});
+
+test("the entries of an arrange item let the click through to their action", () => {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    const item = arrangeItem(rt, "quickhierarchy", [{ id: "parent", label: "Parent" }]);
+    arrangeAction(rt, item, "wx-quickbar-arrange-add", "/paths/add");
+    arrangeAction(rt, item, "wx-quickbar-arrange-edit", "/paths/edit");
+    host.appendChild(item);
+    rt.document.body.appendChild(host);
+
+    rt.wx.ArrangeRegistry.defineOptions("hierarchy", [{ id: "mine", label: "Mine", custom: true }]);
+    const ctrl = new rt.wx.QuickbarCtrl(host);
+    ctrl._items[0].optionIds.push("mine");
+    ctrl.render();
+
+    // a browser runs the target's capturing listeners in a pass of their own; a stop there
+    // skips the bubbling listener of the action that opens the dialog (the stub runs every
+    // listener regardless, so the test asks for the stop itself)
+    for (const selector of [".wx-quickbar-arrange-add-entry", ".wx-quickbar-arrange-custom .wx-quickbar-arrange-action"]) {
+        let stopped = false;
+        host.querySelector(selector).dispatchEvent({ type: "click", stopPropagation() { stopped = true; } });
+        assert.equal(stopped, false, `the click on ${selector} reaches its action`);
+    }
+
+    assert.equal(rt.wx.ArrangeRegistry.get("hierarchy"), null, "running an action chooses no option");
+});
+
+/**
+ * Builds a hierarchy chip with options under two sections and renders its bar.
+ * @param {object} [attributes] - Further attributes of the item.
+ * @returns {{rt: object, host: object, ctrl: object}} The runtime, the bar and its controller.
+ */
+function sectionedChip(attributes = {}) {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    const item = arrangeItem(rt, "quickhierarchy", [
+        { id: "parent", label: "Parent and child", section: "Built-in" },
+        { id: "deps", label: "Dependencies", section: "Built-in" },
+        { id: "mine", label: "My path", section: "My paths" },
+        { id: "team", label: "Team path", section: "Shared with me" }
+    ]);
+    for (const [name, value] of Object.entries(attributes)) {
+        item.setAttribute(name, value);
+    }
+    host.appendChild(item);
+    rt.document.body.appendChild(host);
+
+    return { rt, host, ctrl: new rt.wx.QuickbarCtrl(host) };
+}
+
+/**
+ * Reads the menu of a chip as the sequence a user sees: headings in brackets, entries by text.
+ * @param {object} host - The bar.
+ * @returns {Array<string>} The headings and entries.
+ */
+function menuOutline(host) {
+    const list = host.querySelector(".wx-quickbar-arrange-menu .wx-quickfilter-dropdown-list");
+    const outline = [];
+    const walk = (node) => {
+        for (const child of node.children || []) {
+            if (child.classList.contains("wx-quickbar-arrange-section")) {
+                outline.push("[" + child.textContent + "]");
+            } else if (child.classList.contains("dropdown-item")) {
+                outline.push(child.textContent.trim());
+            } else {
+                walk(child);
+            }
+        }
+    };
+    walk(list);
+    return outline;
+}
+
+test("the menu of an arrange item lists its options under the sections they name", () => {
+    const { host } = sectionedChip();
+
+    assert.deepEqual(menuOutline(host), [
+        "None",
+        "[Built-in]", "Parent and child", "Dependencies",
+        "[My paths]", "My path",
+        "[Shared with me]", "Team path"
+    ]);
+    assert.equal(host.querySelector(".wx-quickfilter-dropdown-search"), null, "no search unless the item asks for one");
+    assert.equal(host.querySelector(".wx-quickbar-arrange-star"), null, "no stars unless the item asks for them");
+});
+
+test("the search of an arrange item narrows its options and drops the empty sections", () => {
+    const { host } = sectionedChip({ "data-searchable": "true" });
+    const search = host.querySelector(".wx-quickfilter-dropdown-search input");
+    assert.ok(search, "the menu carries a search field");
+
+    search.value = "PATH";
+    search.dispatchEvent({ type: "input" });
+    assert.deepEqual(menuOutline(host), ["[My paths]", "My path", "[Shared with me]", "Team path"],
+        "the search ignores case, hides none and the sections without a match");
+
+    search.value = "nothing like it";
+    search.dispatchEvent({ type: "input" });
+    assert.ok(host.querySelector(".wx-quickbar-arrange-empty"), "a search without a match says so");
+
+    search.value = "";
+    search.dispatchEvent({ type: "input" });
+    assert.equal(menuOutline(host)[0], "None", "an empty search lists everything again");
+});
+
+test("starring an option lists it first under its own section and is remembered", () => {
+    const { rt, host } = sectionedChip({ "data-starrable": "true" });
+    const starOf = (id) => Array.from(host.querySelectorAll(".wx-quickbar-arrange-star")).find((x) => x.dataset.option === id);
+
+    assert.equal(host.querySelectorAll(".wx-quickbar-arrange-star").length, 4, "every option carries a star");
+
+    starOf("team").click();
+
+    assert.deepEqual(menuOutline(host), [
+        "None",
+        "[Starred]", "Team path",
+        "[Built-in]", "Parent and child", "Dependencies",
+        "[My paths]", "My path"
+    ]);
+    assert.equal(starOf("team").getAttribute("aria-pressed"), "true");
+    assert.ok(rt.wx.ArrangeRegistry.isStarred("hierarchy", "team"));
+    assert.equal(rt.wx.ArrangeRegistry.get("hierarchy"), null, "a star chooses no option");
+
+    starOf("team").click();
+    assert.equal(menuOutline(host).includes("[Starred]"), false, "without a starred option the section goes");
+    assert.equal(rt.wx.ArrangeRegistry.isStarred("hierarchy", "team"), false);
+});
+
+test("the manage entry of an arrange item opens on the active option the user defined", () => {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    const item = arrangeItem(rt, "quickhierarchy", [{ id: "parent", label: "Parent" }]);
+    arrangeAction(rt, item, "wx-quickbar-arrange-manage", "/paths?view=issues");
+    host.appendChild(item);
+    rt.document.body.appendChild(host);
+
+    rt.wx.ArrangeRegistry.defineOptions("hierarchy", [{ id: "mine", label: "Mine", custom: true }]);
+    const ctrl = new rt.wx.QuickbarCtrl(host);
+    ctrl._items[0].optionIds.push("mine");
+    ctrl.render();
+
+    const manage = () => host.querySelector(".wx-quickbar-arrange-manage-entry");
+    assert.ok(manage(), "the menu offers to manage the options");
+    assert.equal(manage().dataset.wxPrimaryUri, "/paths?view=issues", "a built-in option opens the dialog on nothing");
+
+    rt.wx.ArrangeRegistry.set("hierarchy", "mine");
+    ctrl.render();
+    assert.equal(manage().dataset.wxPrimaryUri, "/paths?view=issues&id=mine", "the user's own active option is opened");
+
+    let stopped = false;
+    manage().dispatchEvent({ type: "click", stopPropagation() { stopped = true; } });
+    assert.equal(stopped, false, "the click reaches the action");
+});
+
+test("the switch of an arrange item lifts the arrangement and brings the last one back", () => {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    const item = arrangeItem(rt, "quickhierarchy", [{ id: "parent", label: "Parent" }, { id: "deps", label: "Dependencies" }]);
+    item.setAttribute("data-toggle", "true");
+    item.setAttribute("data-default", "parent");
+    host.appendChild(item);
+    rt.document.body.appendChild(host);
+
+    new rt.wx.QuickbarCtrl(host);
+    const registry = rt.wx.ArrangeRegistry;
+    const switcher = () => host.querySelector(".wx-quickbar-arrange-switch");
+
+    assert.equal(registry.get("hierarchy").id, "parent", "the default applies on the first visit");
+    assert.equal(switcher().getAttribute("aria-checked"), "true");
+
+    registry.set("hierarchy", "deps");
+    switcher().click();
+    assert.equal(registry.get("hierarchy"), null);
+    assert.equal(switcher().getAttribute("aria-checked"), "false");
+
+    switcher().click();
+    assert.equal(registry.get("hierarchy").id, "deps", "the switch brings back the last choice");
+});
+
+test("reloading an arrange item adopts new options, drops deleted ones and activates one", async () => {
+    const rt = loadQuickfilter();
+    const host = rt.createElement("div");
+    const item = arrangeItem(rt, "quickhierarchy", [{ id: "parent", label: "Parent" }]);
+    item.setAttribute("data-rest-uri", "/table");
+    host.appendChild(item);
+    rt.document.body.appendChild(host);
+
+    let offered = [{ id: "old", label: "Old", custom: true }];
+    const Ctrl = class extends rt.wx.QuickbarCtrl {
+        _fetchArrangeOptions() {
+            return Promise.resolve({ hierarchies: offered });
+        }
+    };
+    const ctrl = new Ctrl(host);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const registry = rt.wx.ArrangeRegistry;
+    assert.deepEqual(registry.getOptions("hierarchy").map((x) => x.id), ["parent", "old"]);
+
+    registry.set("hierarchy", "old");
+    offered = [{ id: "new", label: "New", custom: true }];
+    await ctrl.reloadArrange("hierarchy", "new");
+
+    assert.deepEqual(registry.getOptions("hierarchy").map((x) => x.id), ["parent", "new"], "the authored option stays, the deleted one goes");
+    assert.equal(registry.get("hierarchy").id, "new");
+    assert.match(host.querySelector(".wx-quickhierarchy .wx-quickfilter-dropdown-toggle").textContent, /New/);
 });
 
 test("the sort chip chooses an order from its menu and reverses it with its own button", () => {

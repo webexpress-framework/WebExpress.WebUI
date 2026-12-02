@@ -310,5 +310,36 @@
 .wx-quickfilter-menu-toggle { border: 0; background: transparent; color: inherit; }
 
 /* the reverse button of an active sort sits flush against its chip */
-.wx-quicksort.dropdown { display: inline-flex; }
+.wx-quicksort.dropdown,
+.wx-quickgroup.dropdown,
+.wx-quickhierarchy.dropdown { display: inline-flex; }
+
+/* the switch that lifts an arrangement and brings it back sits flush before its chip */
+.wx-quickbar-arrange-switch { margin-right: -0.15em; padding-left: 0.45em; padding-right: 0.45em; }
+.wx-quickbar-arrange-switch i { margin-right: 0; }
+
+/* an option with a star or an edit button: the entry choosing it and its buttons share a row */
+.wx-quickbar-arrange-row,
+.wx-quickbar-arrange-custom { display: flex; align-items: center; }
+.wx-quickbar-arrange-row > .dropdown-item,
+.wx-quickbar-arrange-custom > .dropdown-item { flex: 1 1 auto; min-width: 0; }
+/* the star shows on hover and focus; a starred option keeps it, in the warning colour */
+.wx-quickbar-arrange-star { border: 0; background: transparent; color: inherit; opacity: 0; margin-right: 0.35rem; }
+.wx-quickbar-arrange-row:hover .wx-quickbar-arrange-star,
+.wx-quickbar-arrange-star:focus-visible { opacity: 0.65; }
+.wx-quickbar-arrange-star:hover { opacity: 1; }
+.wx-quickbar-arrange-star.active { opacity: 1; color: var(--bs-warning); }
+.wx-quickbar-arrange-star i { margin-right: 0; }
+/* the menu of an arrange item lists its options under their sections, the actions below */
+.wx-quickbar-arrange-menu { min-width: 16rem; }
+/* the menu bounds the height and scrolls the list alone (.wx-dropdown-scroll), so the list
+   sets no height of its own; a second bound would add a second scrollbar */
+.wx-quickbar-arrange-menu .wx-quickfilter-dropdown-list { max-height: none; }
+.wx-quickbar-arrange-section { padding-top: 0.5rem; }
+.wx-quickbar-arrange-manage-entry { border: 0; background: transparent; opacity: 1; margin: 0; }
+.wx-quickbar-arrange-action { border: 0; background: transparent; color: inherit; opacity: 0.65; margin-right: 0.35rem; }
+.wx-quickbar-arrange-action:hover,
+.wx-quickbar-arrange-action:focus-visible { opacity: 1; }
+.wx-quickbar-arrange-action i { margin-right: 0; }
+.wx-quickbar-arrange-add-entry { border: 0; background: transparent; opacity: 1; margin: 0; }
 .wx-quicksort-dir { margin-left: -0.15em; padding-left: 0.4em; padding-right: 0.4em; }

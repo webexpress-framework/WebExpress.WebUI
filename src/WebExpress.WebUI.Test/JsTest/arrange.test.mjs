@@ -172,6 +172,74 @@ test("the arrangement persists per scope and only known options are restored", a
     assert.equal(events.join(","), "sort,hierarchy", "a restore that changes nothing announces nothing");
 });
 
+test("a default applies on the first visit once offered, but never over a choice of the user", async () => {
+    const first = runtime();
+    const registry = first.wx.ArrangeRegistry;
+    registry.setDefault("hierarchy", "parent");
+
+    registry.init();
+    assert.equal(registry.get("hierarchy"), null, "a default the bar does not offer yet waits");
+
+    registry.defineOptions("hierarchy", [{ id: "parent" }, { id: "deps" }]);
+    registry.init();
+    assert.equal(registry.get("hierarchy").id, "parent", "the default applies once its option is known");
+
+    registry.set("hierarchy", null);
+    await new Promise((resolve) => setTimeout(resolve, 330));
+
+    const saved = JSON.parse(first.sandbox.localStorage.getItem("wx_quickbar"));
+    assert.ok(Object.prototype.hasOwnProperty.call(saved, "hierarchy") && saved.hierarchy === null, "switching off is stored as a decision");
+
+    const next = runtime(first.sandbox.localStorage);
+    next.wx.ArrangeRegistry.setDefault("hierarchy", "parent");
+    next.wx.ArrangeRegistry.defineOptions("hierarchy", [{ id: "parent" }, { id: "deps" }]);
+    next.wx.ArrangeRegistry.init();
+    assert.equal(next.wx.ArrangeRegistry.get("hierarchy"), null, "the default does not override the user's none");
+});
+
+test("toggle lifts a facet and brings back the option chosen last, remembered across visits", async () => {
+    const first = runtime();
+    const registry = first.wx.ArrangeRegistry;
+    registry.defineOptions("hierarchy", [{ id: "parent" }, { id: "deps" }]);
+    registry.setDefault("hierarchy", "parent");
+
+    registry.toggle("hierarchy");
+    assert.equal(registry.get("hierarchy").id, "parent", "without a last choice the default comes");
+
+    registry.set("hierarchy", "deps");
+    registry.toggle("hierarchy");
+    assert.equal(registry.get("hierarchy"), null);
+    assert.equal(registry.getLast("hierarchy"), "deps");
+
+    registry.toggle("hierarchy");
+    assert.equal(registry.get("hierarchy").id, "deps", "the last choice comes back, not the default");
+
+    registry.toggle("hierarchy");
+    await new Promise((resolve) => setTimeout(resolve, 330));
+
+    const next = runtime(first.sandbox.localStorage);
+    next.wx.ArrangeRegistry.defineOptions("hierarchy", [{ id: "parent" }, { id: "deps" }]);
+    next.wx.ArrangeRegistry.init();
+    assert.equal(next.wx.ArrangeRegistry.get("hierarchy"), null, "switched off stays off");
+
+    next.wx.ArrangeRegistry.toggle("hierarchy");
+    assert.equal(next.wx.ArrangeRegistry.get("hierarchy").id, "deps", "the last choice survives the visit");
+});
+
+test("removing options drops them and lifts an active one; custom options are marked", () => {
+    const { wx } = runtime();
+    wx.ArrangeRegistry.defineOptions("hierarchy", [{ id: "parent" }, { id: "mine", custom: true }]);
+
+    assert.equal(wx.ArrangeRegistry.getOptions("hierarchy")[1].custom, true);
+    assert.equal(wx.ArrangeRegistry.getOptions("hierarchy")[0].custom, false);
+
+    wx.ArrangeRegistry.set("hierarchy", "mine");
+    wx.ArrangeRegistry.removeOptions("hierarchy", ["mine"]);
+
+    assert.equal(wx.ArrangeRegistry.get("hierarchy"), null);
+    assert.equal(wx.ArrangeRegistry.getOptions("hierarchy").length, 1);
+});
+
 test("a bound control follows its scope through its setters and stops after removal", async () => {
     const rt = runtime();
     const host = rt.document.createElement("div");
@@ -193,6 +261,31 @@ test("a bound control follows its scope through its setters and stops after remo
     rt.wx.ArrangeRegistry.set("group", null);
 
     assert.equal(calls.join(" "), "sort:prio/asc group:owner", "the chosen sort applies at once, later changes as they come");
+});
+
+test("a refresh announces the unchanged choice again and a follower loads anew", async () => {
+    const rt = runtime();
+    const host = rt.document.createElement("div");
+    rt.document.body.appendChild(host);
+    const calls = [];
+    const control = {
+        setHierarchy: (spec) => calls.push("set:" + (spec ? spec.id : "none")),
+        load: () => calls.push("load")
+    };
+    const events = [];
+    rt.document.addEventListener(CHANGE_ARRANGE_EVENT, (event) => events.push(event.detail));
+
+    rt.wx.ArrangeRegistry.defineOptions("hierarchy", [{ id: "mine" }]);
+    rt.wx.ArrangeRegistry.set("hierarchy", "mine");
+    const unfollow = rt.wx.ArrangeRegistry.follow(host, () => control);
+    await Promise.resolve();
+
+    rt.wx.ArrangeRegistry.refresh("hierarchy");
+    unfollow();
+
+    assert.equal(calls.join(" "), "set:mine load", "the follower re-queries rather than setting the same choice");
+    assert.equal(events.at(-1).refresh, true);
+    assert.equal(events.at(-1).arrange.hierarchy.id, "mine");
 });
 
 test("the arrange actions set, reverse and lift the arrangement of their scope", () => {

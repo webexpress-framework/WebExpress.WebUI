@@ -22,7 +22,7 @@ During a standup a team lead filters for active tasks, groups them by assignee a
 The bar holds no data. It keeps what the user chose in two registries per scope, and every table or list bound to the scope follows them:
 
 - **`webexpress.webui.FilterRegistry`** keeps the active filters. Changes are announced with `CHANGE_FILTER_EVENT` (`{ scope, activeFilters }`) and remembered under `wx_quickfilters[:scope]`.
-- **`webexpress.webui.ArrangeRegistry`** keeps one option per facet - `sort`, `group` and `hierarchy` - chosen from the options the bar's items defined. Changes are announced with `CHANGE_ARRANGE_EVENT` (`{ scope, facet, arrange }`) and remembered under `wx_quickbar[:scope]`; only options the bar still offers are restored.
+- **`webexpress.webui.ArrangeRegistry`** keeps one option per facet - `sort`, `group` and `hierarchy` - chosen from the options the bar's items defined. Changes are announced with `CHANGE_ARRANGE_EVENT` (`{ scope, facet, arrange, refresh }`) and remembered under `wx_quickbar[:scope]`; only options the bar still offers are restored.
 
 Both registries persist in localStorage with a debounced write and validate what they restore, so a removed or tampered entry falls back to the default.
 
@@ -83,6 +83,31 @@ new ControlQuickbar("tasks-bar")
 A client-side table resolves a field to the fields a row carries (`ControlTableRow.Fields`, rendered as `data-wx-fields`), then to the column of that id. A list resolves it to the fields of an item (`ControlListItem.Fields`), then to a property path such as `content`. A record whose match lies below a record the search hides keeps that record visible as dimmed context (`wx-table-row-context`, `wx-list-item-context`), so the path to every match stays intact.
 
 In WebExpress.WebApp, `ControlDataQuicksortItem`, `ControlDataQuickgroupItem` and `ControlDataQuickhierarchyItem` take their options from the endpoint of the records (`RestEndpoint`), which declares them once; see the [arrangement of REST endpoints](../../../WebExpress.WebApp/docs/arrange.md).
+
+### Defaults, switch and user-defined options
+
+An arrange item can carry more properties, all optional:
+
+|Property     |Renders as                         |Meaning
+|-------------|-----------------------------------|-------
+|`Default`    |`data-default`                     |The option active on the first visit. It applies once the option is known (a REST option loads later) and only while the user has not chosen for the facet; switching the facet off is a choice and is remembered as one.
+|`Toggle`     |`data-toggle="true"`               |A switch before the chip lifts the arrangement in one click and brings back the option chosen last (else the default, else the first) in the next. The last choice is remembered across visits.
+|`AddAction`  |hidden `.wx-quickbar-arrange-add`  |An action, typically an `ActionModal` to the application's editor, offered as the last entry of the chip's menu.
+|`EditAction` |hidden `.wx-quickbar-arrange-edit` |An action offered beside every option the endpoint marks `custom`; the client appends `?id=<option>` to its uri and repeats the id as `data-wx-option`.
+|`ManageAction`|hidden `.wx-quickbar-arrange-manage`|An action offered as *Manage…* below the options, typically the application's dialog listing the user's options. While an option marked `custom` is active, the client appends `?id=<option>`, so the dialog opens on it.
+|`Searchable` |`data-searchable="true"`           |The menu carries a search field narrowing the options by their label (ignoring case); sections without a match and *None* are hidden while it holds text.
+|`Starrable`  |`data-starrable="true"`            |Every option carries a star. Starred options are listed first, under *Starred*; a star chooses nothing and keeps the menu open. The stars are kept with the arrangement in the browser (`isStarred`, `getStarred`, `toggleStar` on the registry).
+
+An option names its **section** (`Section` on an authored option, `section` in a REST definition): the menu lists the options under their sections as headings, in the order the first option of each appears; options without one are listed without a heading.
+
+As with user-defined filters, the editor belongs to the application. Once its dialog stored, changed or deleted an option, it calls `reloadArrange(facet, activateId)` on the bar, which loads the options of the facet again, drops those the endpoint no longer offers and optionally makes one active:
+
+```javascript
+const bar = document.querySelector(".wx-webapp-quickbar");
+webexpress.webui.Controller.getInstanceByElement(bar).reloadArrange("hierarchy", createdId);
+```
+
+The registry offers the same operations to code: `setDefault(facet, id)`, `toggle(facet)`, `getLast(facet)` and `removeOptions(facet, ids)`. When an option kept its id but its definition changed - a stored path that was edited while it is the active one - choosing it again changes nothing, so the editor calls `refresh(facet)`: it announces the unchanged arrangement with `refresh: true`, the quickbar re-queries its ViewState and a control that follows the scope calls its `load()` instead of its setter.
 
 ### Actions
 

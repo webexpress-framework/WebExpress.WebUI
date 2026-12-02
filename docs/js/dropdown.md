@@ -51,6 +51,10 @@ Individual items can be configured with their own `data-` attributes, such as `d
 
 A menu is capped at `min(24rem, viewport height)`. By default the whole menu scrolls once its entries exceed that. A menu that carries a direct child `li.wx-dropdown-scroll` (holding a nested `ul role="group"`) scrolls only that region instead: the entries above and below it keep their place. The data dropdowns of WebExpress.WebApp (`wx-webapp-dropdown`, `wx-webapp-avatar-dropdown`) put their loaded items there, so the search field and the static entries - "new ...", "manage ..." - stay reachable however long the list grows. Arrow-key navigation scrolls a focused entry of the region into view.
 
+### Stars and Groups (wx-webapp-dropdown)
+
+A data dropdown whose control sets `StarUri` (`data-star-uri`) gives every loaded item that carries `starred` (`RestApiDropdownItem.Starred`, true or false) a star beside its link; an item without the value carries none. The starred items are listed first, under the heading *Starred*, the others after a rule. A star is no entry: it keeps the menu open, shows the change at once and posts `{ id, starred }` to the address (`toggleStar(id)`); a refusal puts the star back. Items naming a `group` are listed under a heading per group. An endpoint that sends headings or dividers itself keeps its own order. The stars look like those of the quickbar's arrange menus.
+
 ## Programmatic Control
 
 After initialization, the properties of the component can be accessed programmatically.

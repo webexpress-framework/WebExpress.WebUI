@@ -31,6 +31,14 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlContext, IIcon> Icon { get; set; }
 
         /// <summary>
+        /// Gets or sets the section the option is listed under in the chip's menu, as a label or
+        /// an internationalization key. Options sharing a section are listed together under it,
+        /// in the order the first of them appears; an option without one is listed without a
+        /// heading.
+        /// </summary>
+        public Func<IRenderControlContext, string> Section { get; set; }
+
+        /// <summary>
         /// Returns the css name of the item kind the option belongs to, such as quicksort.
         /// </summary>
         protected abstract string Kind { get; }
@@ -61,7 +69,8 @@ namespace WebExpress.WebUI.WebControl
             }
                 .AddUserAttribute("data-id", Id)
                 .AddUserAttribute("data-icon", (icon as Icon)?.Class)
-                .AddUserAttribute("data-image", (icon as ImageIcon)?.Uri?.ToString());
+                .AddUserAttribute("data-image", (icon as ImageIcon)?.Uri?.ToString())
+                .AddUserAttribute("data-section", I18N.Translate(renderContext, Section?.Invoke(renderContext)));
 
             ApplyAttributes(html);
 

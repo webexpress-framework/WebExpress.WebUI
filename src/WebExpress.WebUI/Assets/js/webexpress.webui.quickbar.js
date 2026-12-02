@@ -160,10 +160,19 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
             icon: option.getAttribute("data-icon"),
             field: option.getAttribute("data-field"),
             dir: option.getAttribute("data-dir"),
-            parent: option.getAttribute("data-parent")
+            parent: option.getAttribute("data-parent"),
+            section: option.getAttribute("data-section")
         })).filter((option) => option.id);
 
-        webexpress.webui.ArrangeRegistry.forElement(this._element).defineOptions(facet, options);
+        const registry = webexpress.webui.ArrangeRegistry.forElement(this._element);
+        registry.defineOptions(facet, options);
+
+        // the actions that create and change options the user defines; the entries running
+        // them exist only on the client, so their attributes are copied from the prototypes
+        const prototype = (css) => {
+            const node = Array.from(child.children).find((x) => x.classList.contains(css));
+            return node ? { ...node.dataset } : null;
+        };
 
         const item = {
             kind: "arrange",
@@ -171,16 +180,63 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
             id: child.id || "",
             text: child.getAttribute("data-text") || "",
             icon: child.getAttribute("data-icon") || webexpress.webui.QuickbarCtrl.ARRANGE_ICONS[facet],
-            optionIds: options.map((option) => option.id)
+            optionIds: options.map((option) => option.id),
+            toggle: child.getAttribute("data-toggle") === "true",
+            addAction: prototype("wx-quickbar-arrange-add"),
+            editAction: prototype("wx-quickbar-arrange-edit"),
+            manageAction: prototype("wx-quickbar-arrange-manage"),
+            searchable: child.getAttribute("data-searchable") === "true",
+            starrable: child.getAttribute("data-starrable") === "true",
+            restUri: child.getAttribute("data-rest-uri") || null
         };
 
-        const restUri = child.getAttribute("data-rest-uri");
+        const fallback = child.getAttribute("data-default");
 
-        if (restUri) {
-            this._loadArrangeOptions(item, restUri);
+        if (fallback) {
+            registry.setDefault(facet, fallback);
+        }
+
+        if (item.restUri) {
+            this._loadArrangeOptions(item, item.restUri);
         }
 
         return item;
+    }
+
+    /**
+     * Loads the options of the arrange items of a facet again, for example after the
+     * application's dialog created, changed or deleted an option the user defined, and
+     * optionally makes one of them the active one. Options the endpoint no longer offers
+     * are dropped, so a deleted option disappears from the chip at once.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     * @param {string|null} [activateId] - The option to activate once loaded.
+     * @returns {Promise<void>} Settles once the options are reloaded.
+     */
+    reloadArrange(facet, activateId) {
+        const lists = { sort: "sorts", group: "groupings", hierarchy: "hierarchies" };
+        const items = this._items.filter((item) => item.kind === "arrange" && item.facet === facet && item.restUri);
+        const registry = webexpress.webui.ArrangeRegistry.forElement(this._element);
+
+        return Promise.all(items.map((item) => this._fetchArrangeOptions(item.restUri).then((definitions) => {
+            const options = Array.isArray(definitions?.[lists[facet]]) ? definitions[lists[facet]] : [];
+            const ids = options.map((option) => String(option.id));
+            const authored = item.authoredIds || item.optionIds.filter((id) => !item.loadedIds?.includes(id));
+
+            registry.removeOptions(facet, (item.loadedIds || []).filter((id) => !ids.includes(id) && !authored.includes(id)));
+            registry.defineOptions(facet, options);
+
+            item.authoredIds = authored;
+            item.loadedIds = ids;
+            item.optionIds = authored.concat(ids.filter((id) => !authored.includes(id)));
+        }))).then(() => {
+            if (activateId) {
+                registry.set(facet, String(activateId));
+            }
+
+            if (this._element.isConnected) {
+                this.render();
+            }
+        });
     }
 
     /**
@@ -198,7 +254,9 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
             const registry = webexpress.webui.ArrangeRegistry.forElement(this._element);
 
             registry.defineOptions(item.facet, options);
-            item.optionIds = item.optionIds.concat(options.map((option) => String(option.id)));
+            item.authoredIds = item.optionIds.slice();
+            item.loadedIds = options.map((option) => String(option.id));
+            item.optionIds = item.optionIds.concat(item.loadedIds);
             registry.init();
 
             if (this._element.isConnected) {
@@ -220,7 +278,9 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
     /**
      * Renders an arrange item as a dropdown chip. The chip names the active option, the menu
      * offers every option plus the way back to none, and the chip of an active sort carries a
-     * button that reverses the direction without opening the menu.
+     * button that reverses the direction without opening the menu. The options are listed
+     * under the sections they name; an item may add a search field narrowing them, stars that
+     * list the starred options first, and the actions creating or managing options below.
      * @param {object} item - The captured item.
      * @param {HTMLElement} container - The container receiving the chip.
      */
@@ -250,9 +310,33 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
         }
 
         const menu = document.createElement("div");
-        menu.className = "wx-quickfilter-dropdown-menu dropdown-menu";
+        menu.className = "wx-quickfilter-dropdown-menu dropdown-menu wx-quickbar-arrange-menu";
+
+        // the search narrows the options by their label; it is the menu's, so it survives a
+        // refill of the list below it
+        let query = "";
+
+        if (item.searchable) {
+            const searchWrap = document.createElement("div");
+            searchWrap.className = "wx-quickfilter-dropdown-search";
+            const search = document.createElement("input");
+            search.type = "search";
+            search.className = "form-control form-control-sm";
+            search.placeholder = this._i18n("webexpress.webui:search", "Search");
+            search.setAttribute("aria-label", search.placeholder);
+            search.addEventListener("click", (e) => e.stopPropagation());
+            search.addEventListener("keydown", (e) => e.stopPropagation());
+            search.addEventListener("input", () => {
+                query = search.value;
+                fill();
+            });
+            searchWrap.appendChild(search);
+            menu.appendChild(searchWrap);
+        }
+
+        // only the list scrolls: the search above it and the actions below it stay in place
         const list = document.createElement("div");
-        list.className = "wx-quickfilter-dropdown-list";
+        list.className = "wx-quickfilter-dropdown-list wx-dropdown-scroll";
         menu.appendChild(list);
 
         const entry = (text, icon, selected, choose) => {
@@ -268,15 +352,170 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
                 webexpress.webui.NativeMenu.hide(menu);
                 choose();
             });
-            list.appendChild(button);
+            return button;
         };
 
-        entry(this._i18n("webexpress.webui:quickbar." + facet + ".none", "None"), null, !current, () => this._arrange.set(facet, null));
+        // a star is no entry: it marks the option and keeps the menu open, refilled with the
+        // option moved into or out of the starred section
+        const star = (option) => {
+            const on = this._arrange.isStarred(facet, option.id);
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "wx-quickbar-arrange-star btn btn-sm" + (on ? " active" : "");
+            button.title = on
+                ? this._i18n("webexpress.webui:quickbar.unstar", "Remove star")
+                : this._i18n("webexpress.webui:quickbar.star", "Star");
+            button.setAttribute("aria-label", button.title);
+            button.setAttribute("aria-pressed", on ? "true" : "false");
+            button.appendChild(webexpress.webui.Icon.create("star"));
+            button.addEventListener("click", (e) => {
+                e.stopPropagation();
+                this._arrange.toggleStar(facet, option.id);
+                fill();
+                Array.from(list.querySelectorAll(".wx-quickbar-arrange-star")).find((x) => x.dataset.option === option.id)?.focus({ preventScroll: true });
+            });
+            button.dataset.option = option.id;
+            return button;
+        };
 
-        for (const option of options) {
+        const row = (option) => {
             // choosing the active order again keeps its direction; reversing is the chip's own button
-            entry(option.label, option.icon, current?.id === option.id,
+            const chooser = entry(option.label, option.icon, current?.id === option.id,
                 () => this._arrange.set(facet, option.id, current?.id === option.id ? current.dir : option.dir));
+
+            // a button holds no buttons, so the entry and its star or edit button share a row
+            const extras = [];
+
+            if (item.starrable) {
+                extras.push(star(option));
+            }
+
+            // an option the user defined can be changed in the application's own dialog
+            if (option.custom && item.editAction) {
+                extras.push(this._arrangeActionButton(item.editAction, "pen",
+                    this._i18n("webexpress.webui:edit", "Edit"), menu, option.id));
+            }
+
+            if (!extras.length) {
+                return chooser;
+            }
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "wx-quickbar-arrange-row" + (option.custom ? " wx-quickbar-arrange-custom" : "");
+            wrapper.append(chooser, ...extras);
+            return wrapper;
+        };
+
+        const header = (text) => {
+            const node = document.createElement("h6");
+            node.className = "dropdown-header wx-quickbar-arrange-section";
+            node.textContent = text;
+            return node;
+        };
+
+        // the starred options first, under a section of their own, then the others under the
+        // sections the endpoint names, in the order the first of each appears
+        const fill = () => {
+            const needle = query.trim().toLocaleLowerCase();
+            const matches = (option) => !needle || option.label.toLocaleLowerCase().includes(needle);
+            const starred = item.starrable ? options.filter((option) => this._arrange.isStarred(facet, option.id)) : [];
+            const sections = [];
+
+            if (starred.length) {
+                sections.push({ label: this._i18n("webexpress.webui:quickbar.starred", "Starred"), options: starred });
+            }
+
+            for (const option of options) {
+                if (starred.includes(option)) {
+                    continue;
+                }
+
+                const label = option.section || null;
+                // the starred section has no key, so no option falls into it by its section
+                let section = sections.find((x) => x.key !== undefined && x.key === label);
+
+                if (!section) {
+                    section = { key: label, label, options: [] };
+                    sections.push(section);
+                }
+
+                section.options.push(option);
+            }
+
+            const nodes = [];
+
+            // the way back to none is no option a search looks for
+            if (!needle) {
+                nodes.push(entry(this._i18n("webexpress.webui:quickbar." + facet + ".none", "None"), null, !current, () => this._arrange.set(facet, null)));
+            }
+
+            for (const section of sections) {
+                const shown = section.options.filter(matches);
+
+                if (!shown.length) {
+                    continue;
+                }
+
+                if (section.label) {
+                    nodes.push(header(section.label));
+                }
+
+                nodes.push(...shown.map(row));
+            }
+
+            if (needle && nodes.length === 0) {
+                const empty = document.createElement("span");
+                empty.className = "dropdown-item-text text-body-secondary wx-quickbar-arrange-empty";
+                empty.textContent = this._i18n("webexpress.webui:quickbar.nomatch", "No matches");
+                nodes.push(empty);
+            }
+
+            list.replaceChildren(...nodes);
+        };
+
+        fill();
+
+        // the actions stay below the list, whatever the search narrowed it to
+        const actions = [];
+
+        if (item.addAction) {
+            const add = this._arrangeActionButton(item.addAction, "plus",
+                this._i18n("webexpress.webui:quickbar." + facet + ".add", "New…"), menu, null);
+            add.className = "dropdown-item wx-quickbar-arrange-add-entry";
+            add.appendChild(document.createTextNode(" " + this._i18n("webexpress.webui:quickbar." + facet + ".add", "New…")));
+            actions.push(add);
+        }
+
+        if (item.manageAction) {
+            // the dialog opens on the active option when it is one the user defined
+            const active = current ? options.find((option) => option.id === current.id) : null;
+            const label = this._i18n("webexpress.webui:quickbar." + facet + ".manage", "Manage…");
+            const manage = this._arrangeActionButton(item.manageAction, "gear", label, menu, active?.custom ? active.id : null);
+            manage.className = "dropdown-item wx-quickbar-arrange-manage-entry";
+            manage.appendChild(document.createTextNode(" " + label));
+            actions.push(manage);
+        }
+
+        if (actions.length) {
+            const divider = document.createElement("div");
+            divider.className = "dropdown-divider";
+            menu.append(divider, ...actions);
+        }
+
+        // the switch lifts the arrangement and brings the last one back, so a user can
+        // return to the flat result and back again without opening the menu
+        if (item.toggle) {
+            const on = !!current;
+            const switcher = document.createElement("button");
+            switcher.type = "button";
+            switcher.className = webexpress.webui.QuickbarCtrl.CHIP_CLASS + " wx-quickbar-arrange-switch" + (on ? " active" : "");
+            switcher.setAttribute("role", "switch");
+            switcher.setAttribute("aria-checked", on ? "true" : "false");
+            switcher.title = this._i18n("webexpress.webui:quickbar." + facet + ".toggle", "On/off");
+            switcher.setAttribute("aria-label", switcher.title);
+            switcher.appendChild(webexpress.webui.Icon.create(on ? "toggle-on" : "toggle-off"));
+            switcher.addEventListener("click", () => this._arrange.toggle(facet));
+            wrap.appendChild(switcher);
         }
 
         webexpress.webui.NativeMenu.bind(toggle, menu);
@@ -295,6 +534,50 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
 
         wrap.appendChild(menu);
         container.appendChild(wrap);
+    }
+
+    /**
+     * Builds a button that runs an authored action of an arrange item - creating an option or
+     * changing the one it sits beside. The action attributes are copied from the prototype;
+     * the id of the option is appended to the action uri and repeated as an attribute, so the
+     * application's dialog knows which option it opens on.
+     * @param {object} action - The captured action attributes.
+     * @param {string} icon - The icon of the button.
+     * @param {string} label - The accessible label.
+     * @param {HTMLElement} menu - The menu the button sits in, closed when it runs.
+     * @param {string|null} optionId - The option the action addresses, or null.
+     * @returns {HTMLElement} The button.
+     */
+    _arrangeActionButton(action, icon, label, menu, optionId) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "wx-quickbar-arrange-action btn btn-sm";
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.appendChild(webexpress.webui.Icon.create(icon));
+
+        for (const [key, value] of Object.entries(action)) {
+            button.dataset[key] = value;
+        }
+
+        if (optionId && action.wxPrimaryUri) {
+            const separator = action.wxPrimaryUri.indexOf("?") >= 0 ? "&" : "?";
+            button.dataset.wxPrimaryUri = `${action.wxPrimaryUri}${separator}id=${encodeURIComponent(optionId)}`;
+            button.dataset.wxOption = optionId;
+        }
+
+        // the menu closes before the action's own handler opens the dialog. the click must not
+        // be stopped here: a browser runs the capturing and the bubbling listeners of the
+        // target in two passes, and a stop in the first skips the second - the one that runs
+        // the action. the button sits beside the entry it edits, not in it, so the click
+        // chooses no option on its way up
+        button.addEventListener("click", () => {
+            webexpress.webui.NativeMenu.hide(menu);
+        }, true);
+
+        webexpress.webui.Controller._registerWxEvents(button);
+
+        return button;
     }
 
     /**

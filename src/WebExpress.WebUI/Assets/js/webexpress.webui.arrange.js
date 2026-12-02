@@ -23,6 +23,14 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
         this.scope = scope;
         this._options = { sort: new Map(), group: new Map(), hierarchy: new Map() };
         this._state = { sort: null, group: null, hierarchy: null };
+        // the option a bar activates on the first visit, before the user chose anything
+        this._defaults = { sort: null, group: null, hierarchy: null };
+        // the option chosen last, which a toggle brings back after lifting the facet
+        this._last = { sort: null, group: null, hierarchy: null };
+        // the facets the user decided - none included - which a default no longer overrides
+        this._chosen = new Set();
+        // the options the user starred per facet, read from the storage on first use
+        this._starred = null;
         this._storageKey = scope ? `wx_quickbar:${scope}` : "wx_quickbar";
         this._saveTimer = null;
         this._debounceTime = 300;
@@ -68,6 +76,74 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
                 known.set(String(option.id), this._normalize(facet, option));
             }
         }
+    }
+
+    /**
+     * Drops options of a facet a bar no longer offers, for example a hierarchy the user
+     * deleted. An active option that is dropped is lifted.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     * @param {Array<string>} ids - The ids of the options to drop.
+     */
+    removeOptions(facet, ids) {
+        const known = this._options[facet];
+
+        if (!known || !Array.isArray(ids)) {
+            return;
+        }
+
+        for (const id of ids) {
+            known.delete(String(id));
+        }
+
+        if (this._state[facet] && !known.has(this._state[facet].id)) {
+            this.set(facet, null);
+        }
+    }
+
+    /**
+     * Names the option a facet takes on the first visit. It applies once the option is known
+     * and only while the user has not chosen for the facet; choosing none counts as a choice.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     * @param {string|null} id - The option id, or null for no default.
+     */
+    setDefault(facet, id) {
+        if (facet in this._defaults) {
+            this._defaults[facet] = id ? String(id) : null;
+        }
+    }
+
+    /**
+     * Switches a facet off, remembering its option, or on again with the option chosen last,
+     * else the default, else the first option offered.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     */
+    toggle(facet) {
+        const known = this._options[facet];
+
+        if (!known) {
+            return;
+        }
+
+        if (this._state[facet]) {
+            this.set(facet, null);
+            return;
+        }
+
+        const candidates = [this._last[facet], this._defaults[facet], known.keys().next().value];
+        const id = candidates.find((x) => x && known.has(x) && !known.get(x).adhoc);
+
+        if (id) {
+            this.set(facet, id);
+        }
+    }
+
+    /**
+     * Returns the option a toggle would bring back.
+     * @param {string} facet - The facet.
+     * @returns {string|null} The option id.
+     */
+    getLast(facet) {
+        return this._last[facet] ?? null;
     }
 
     /**
@@ -141,7 +217,19 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
                 : { id };
         }
 
+        // an explicit choice - none included - is remembered as one, so a default the bar
+        // names does not come back on the next visit; an ad-hoc header sort is not a choice
+        // of the bar and leaves the default of the facet alone
+        if (!(next && this._options[facet].get(next.id)?.adhoc)) {
+            this._chosen.add(facet);
+        }
+
+        if (next && !this._options[facet].get(next.id)?.adhoc) {
+            this._last[facet] = next.id;
+        }
+
         if (this._same(this._state[facet], next)) {
+            this._scheduleSave();
             return;
         }
 
@@ -168,17 +256,39 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
     init() {
         const saved = this._readState();
         const changed = [];
+        const last = saved.last && typeof saved.last === "object" ? saved.last : {};
 
         for (const facet of ArrangeRegistry.FACETS) {
+            if (typeof last[facet] === "string" && !this._last[facet]) {
+                this._last[facet] = last[facet];
+            }
+
+            // a facet the user switched off is stored as null: a decision, not an absence
+            if (Object.prototype.hasOwnProperty.call(saved, facet)) {
+                this._chosen.add(facet);
+            }
+
             const entry = saved[facet];
             const id = typeof entry === "string" ? entry : entry && typeof entry.id === "string" ? entry.id : null;
             const option = id ? this._options[facet].get(id) : null;
 
             if (!option || option.adhoc) {
+                // without a decision of the user the bar's default applies, once it is offered
+                const fallback = this._defaults[facet];
+
+                if (!this._chosen.has(facet) && !this._state[facet] && fallback && this._options[facet].has(fallback)) {
+                    this._state[facet] = facet === "sort"
+                        ? { id: fallback, dir: this._options.sort.get(fallback).dir }
+                        : { id: fallback };
+                    this._last[facet] = this._last[facet] || fallback;
+                    changed.push(facet);
+                }
+
                 continue;
             }
 
             const next = facet === "sort" ? { id, dir: this._direction(entry.dir ?? option.dir) } : { id };
+            this._last[facet] = this._last[facet] || id;
 
             if (!this._same(this._state[facet], next)) {
                 this._state[facet] = next;
@@ -213,7 +323,17 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
         };
 
         const onChange = (event) => {
-            if ((event.detail?.scope || "") === registry.scope && setters[event.detail.facet]) {
+            if ((event.detail?.scope || "") !== registry.scope || !setters[event.detail.facet]) {
+                return;
+            }
+
+            // a refresh keeps the choice, so the setter would find nothing to change; the
+            // control re-queries instead
+            const instance = event.detail.refresh && element.isConnected !== false ? resolve() : null;
+
+            if (instance && typeof instance.load === "function") {
+                instance.load();
+            } else {
                 apply(event.detail.facet);
             }
         };
@@ -230,6 +350,67 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
     }
 
     /**
+     * Answers whether the user starred an option.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     * @param {string} id - The option id.
+     * @returns {boolean} True when the option is starred.
+     */
+    isStarred(facet, id) {
+        return this._starredOf(facet).has(String(id));
+    }
+
+    /**
+     * Returns the ids of the options the user starred, in the order they were starred. An id
+     * the bar no longer offers stays remembered and is simply not listed.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     * @returns {Array<string>} The ids.
+     */
+    getStarred(facet) {
+        return Array.from(this._starredOf(facet));
+    }
+
+    /**
+     * Stars an option or takes its star away, and remembers the choice across visits. A star
+     * changes how a menu lists the option, not the arrangement, so no change is announced.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     * @param {string} id - The option id.
+     * @returns {boolean} Whether the option is starred now.
+     */
+    toggleStar(facet, id) {
+        const starred = this._starredOf(facet);
+        const key = String(id);
+
+        if (starred.has(key)) {
+            starred.delete(key);
+        } else {
+            starred.add(key);
+        }
+
+        this._scheduleSave();
+
+        return starred.has(key);
+    }
+
+    /**
+     * Returns the starred ids of a facet, reading every facet's from the storage once.
+     * @param {string} facet - The facet.
+     * @returns {Set<string>} The starred ids.
+     */
+    _starredOf(facet) {
+        if (!this._starred) {
+            const saved = this._readState().starred;
+            this._starred = {};
+
+            for (const name of ArrangeRegistry.FACETS) {
+                const ids = saved && Array.isArray(saved[name]) ? saved[name] : [];
+                this._starred[name] = new Set(ids.filter((x) => typeof x === "string"));
+            }
+        }
+
+        return this._starred[facet] || new Set();
+    }
+
+    /**
      * Normalizes an option so the facets read the same shape whatever the source.
      * @param {string} facet - The facet.
      * @param {object} option - The option as authored.
@@ -242,7 +423,11 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
             icon: option.icon || null,
             field: option.field || (facet === "hierarchy" ? null : String(option.id)),
             dir: facet === "sort" ? this._direction(option.dir) : undefined,
-            parent: facet === "hierarchy" ? option.parent || option.field || null : undefined
+            parent: facet === "hierarchy" ? option.parent || option.field || null : undefined,
+            // an option the user defined, which the bar offers to edit
+            custom: option.custom === true || option.custom === "true",
+            // the heading the option is listed under in a menu, or null
+            section: option.section || null
         };
     }
 
@@ -266,13 +451,30 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
     }
 
     /**
+     * Announces a facet again although its choice is unchanged, so every reader re-queries:
+     * the chosen option kept its id while the server changed what it stands for (a stored
+     * hierarchy path that was edited). The event carries <c>refresh: true</c>; a quickbar
+     * re-queries its ViewState as on any change, and a control that follows the scope loads
+     * anew instead of calling its setter.
+     * @param {string} facet - "sort", "group" or "hierarchy".
+     */
+    refresh(facet) {
+        if (!this._options[facet]) {
+            return;
+        }
+
+        this._notify(facet, true);
+    }
+
+    /**
      * Announces the change of one facet. The full arrangement travels along, so a reader
      * that re-queries a server can send every facet at once.
      * @param {string} facet - The facet that changed.
+     * @param {boolean} [refresh] - Whether the choice is unchanged and only to be applied anew.
      */
-    _notify(facet) {
+    _notify(facet, refresh = false) {
         document.dispatchEvent(new CustomEvent(webexpress.webui.Event.CHANGE_ARRANGE_EVENT, {
-            detail: { scope: this.scope, facet, arrange: this.getState() },
+            detail: { scope: this.scope, facet, arrange: this.getState(), refresh },
             bubbles: true
         }));
     }
@@ -291,13 +493,40 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
      */
     _persistState() {
         const state = {};
+        const last = {};
 
         for (const facet of ArrangeRegistry.FACETS) {
             const active = this._state[facet];
 
             if (active && !this._options[facet].get(active.id)?.adhoc) {
                 state[facet] = active;
+            } else if (this._chosen.has(facet) && !active) {
+                // switched off by the user: kept as a decision so no default returns
+                state[facet] = null;
             }
+
+            if (this._last[facet]) {
+                last[facet] = this._last[facet];
+            }
+        }
+
+        if (Object.keys(last).length) {
+            state.last = last;
+        }
+
+        // the stars are read before they are written, so a save never drops them
+        const starred = {};
+
+        for (const facet of ArrangeRegistry.FACETS) {
+            const ids = Array.from(this._starredOf(facet));
+
+            if (ids.length) {
+                starred[facet] = ids;
+            }
+        }
+
+        if (Object.keys(starred).length) {
+            state.starred = starred;
         }
 
         webexpress.webui.LocalStorage.setJson(this._storageKey, state);

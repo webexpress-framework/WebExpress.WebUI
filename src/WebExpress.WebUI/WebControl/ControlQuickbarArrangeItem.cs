@@ -36,6 +36,54 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlContext, IIcon> Icon { get; set; }
 
         /// <summary>
+        /// Gets or sets the action that creates a new option, typically an <c>ActionModal</c>
+        /// opening the application's own editor. The client offers it as the last entry of the
+        /// chip's menu. What an option means is the application's business, so the framework
+        /// ships no editor for it.
+        /// </summary>
+        public Func<IRenderControlContext, IAction> AddAction { get; set; }
+
+        /// <summary>
+        /// Gets or sets the action that changes an option the user defined. The client offers it
+        /// beside every option the endpoint marks as <c>custom</c>, appending <c>?id=</c> with
+        /// the option's id to the action uri, so the dialog knows which option it opens on.
+        /// </summary>
+        public Func<IRenderControlContext, IAction> EditAction { get; set; }
+
+        /// <summary>
+        /// Gets or sets the action that manages the options the user defines, typically an
+        /// <c>ActionModal</c> opening the application's own dialog. The client offers it as the
+        /// last entry of the chip's menu; while an option the endpoint marks as <c>custom</c> is
+        /// active, it appends <c>?id=</c> with that option's id, so the dialog opens on it.
+        /// </summary>
+        public Func<IRenderControlContext, IAction> ManageAction { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the chip's menu carries a search field narrowing its options by
+        /// their label.
+        /// </summary>
+        public Func<IRenderControlContext, bool> Searchable { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the options can be starred. Starred options are listed first,
+        /// in a section of their own; the stars are remembered by the browser with the rest of
+        /// the arrangement of the scope.
+        /// </summary>
+        public Func<IRenderControlContext, bool> Starrable { get; set; }
+
+        /// <summary>
+        /// Gets or sets the id of the option that is active on the first visit, before the user
+        /// chose anything. A choice the user made - none included - always wins over it.
+        /// </summary>
+        public Func<IRenderControlContext, string> Default { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the chip carries a switch that lifts the arrangement in one click
+        /// and brings back the option chosen last (or the default) in the next.
+        /// </summary>
+        public Func<IRenderControlContext, bool> Toggle { get; set; }
+
+        /// <summary>
         /// Returns the options of the item.
         /// </summary>
         public IEnumerable<TOption> Options => _options;
@@ -84,11 +132,50 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-text", I18N.Translate(renderContext, Text?.Invoke(renderContext)))
                 .AddUserAttribute("data-icon", (icon as Icon)?.Class)
                 .AddUserAttribute("data-image", (icon as ImageIcon)?.Uri?.ToString())
+                .AddUserAttribute("data-default", Default?.Invoke(renderContext))
+                .AddUserAttribute("data-toggle", Toggle?.Invoke(renderContext) == true ? "true" : null)
+                .AddUserAttribute("data-searchable", Searchable?.Invoke(renderContext) == true ? "true" : null)
+                .AddUserAttribute("data-starrable", Starrable?.Invoke(renderContext) == true ? "true" : null)
                 .Add(_options.Select(x => x.Render(renderContext)));
+
+            foreach (var prototype in new[]
+            {
+                RenderAction(AddAction?.Invoke(renderContext), "wx-quickbar-arrange-add"),
+                RenderAction(EditAction?.Invoke(renderContext), "wx-quickbar-arrange-edit"),
+                RenderAction(ManageAction?.Invoke(renderContext), "wx-quickbar-arrange-manage")
+            }.Where(x => x is not null))
+            {
+                html.Add(prototype);
+            }
 
             ApplyAttributes(html, renderContext);
 
             return html;
+        }
+
+        /// <summary>
+        /// Renders a hidden prototype carrying an authored action. The menu entries that run it
+        /// exist only on the client, so the client copies the action attributes from here.
+        /// </summary>
+        /// <param name="action">The action, or null.</param>
+        /// <param name="css">The class that tells the client which action it is.</param>
+        /// <returns>The prototype, or null without an action.</returns>
+        private static IHtmlNode RenderAction(IAction action, string css)
+        {
+            if (action is null)
+            {
+                return null;
+            }
+
+            var prototype = new HtmlElementTextContentDiv()
+            {
+                Class = css,
+                Style = "display:none"
+            };
+
+            action.ApplyUserAttributes(prototype, TypeAction.Primary);
+
+            return prototype;
         }
 
         /// <summary>
