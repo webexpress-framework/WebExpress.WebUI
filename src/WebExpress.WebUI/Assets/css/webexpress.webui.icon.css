@@ -801,6 +801,11 @@
     mask-image: url("../icons/info.svg");
 }
 
+.wx-icon-light-inheritance {
+    -webkit-mask-image: url("../icons/inheritance.svg");
+    mask-image: url("../icons/inheritance.svg");
+}
+
 .wx-icon-light-integration-concept {
     -webkit-mask-image: url("../icons/integration-concept.svg");
     mask-image: url("../icons/integration-concept.svg");
