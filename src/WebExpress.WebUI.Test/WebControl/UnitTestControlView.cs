@@ -55,6 +55,42 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
+        /// Tests the switch target property of the view control.
+        /// </summary>
+        [Theory]
+        [InlineData(null, @"<div class=""wx-webui-view""></div>")]
+        [InlineData("", @"<div class=""wx-webui-view""></div>")]
+        [InlineData(SlotTarget.TabToolbar, @"<div class=""wx-webui-view"" data-switch-target=""slot:tab-toolbar""></div>")]
+        [InlineData("#tools", @"<div class=""wx-webui-view"" data-switch-target=""#tools""></div>")]
+        public void SwitchTarget(string target, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlView()
+            {
+                SwitchTarget = _ => target
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
+        /// Tests the targets the slot target helper builds.
+        /// </summary>
+        [Fact]
+        public void SlotTargets()
+        {
+            Assert.Equal("slot:tab-toolbar", SlotTarget.TabToolbar);
+            Assert.Equal("slot:page-tools", SlotTarget.Named("page-tools"));
+            Assert.Equal("#tools", SlotTarget.Element("tools"));
+        }
+
+        /// <summary>
         /// Tests adding a item to the view control.
         /// </summary>
         [Fact]

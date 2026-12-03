@@ -1,0 +1,21 @@
+/* a contribution follows the visibility of its source; the attribute wins over the
+   display a contributed node declares for itself */
+.wx-slot-item[hidden] {
+    display: none !important;
+}
+
+.wx-slot-item {
+    display: flex;
+    align-items: center;
+}
+
+/* a slot that is only a landing area takes no room while nothing is shown in it */
+.wx-slot {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.wx-slot:not([data-wx-slot-occupied]) {
+    display: none;
+}

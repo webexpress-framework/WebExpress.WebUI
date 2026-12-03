@@ -52,6 +52,7 @@ This section documents the JavaScript UI controllers and components of `WebExpre
 - [Selection](selection.md)
 - [Sidebar](sidebar.md)
 - [Sla](sla.md)
+- [Slot](slot.md)
 - [SmartEdit](smartedit.md)
 - [SmartView](smartview.md)
 - [Spreadsheet](spreadsheet.md)

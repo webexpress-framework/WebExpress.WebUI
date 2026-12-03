@@ -67,6 +67,7 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/css/webexpress.webui.group.css")]
     [Asset("/assets/css/webexpress.webui.steps.css")]
     [Asset("/assets/css/webexpress.webui.smartedit.css")]
+    [Asset("/assets/css/webexpress.webui.slot.css")]
     [Asset("/assets/css/webexpress.webui.smartview.css")]
     [Asset("/assets/css/webexpress.webui.split.css")]
     [Asset("/assets/css/webexpress.webui.spreadsheet.css")]

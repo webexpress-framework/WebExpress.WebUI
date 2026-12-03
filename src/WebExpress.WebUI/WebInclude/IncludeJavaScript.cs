@@ -13,6 +13,7 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/js/webexpress.webui.js")]
     [Asset("/assets/js/webexpress.webui.renderer.js")]
     [Asset("/assets/js/webexpress.webui.state.js")]
+    [Asset("/assets/js/webexpress.webui.slot.js")]
     [Asset("/assets/js/webexpress.webui.arrange.js")]
     [Asset("/assets/js/webexpress.webui.dragdrop.js")]
     [Asset("/assets/js/webexpress.webui.cookie.banner.js")]

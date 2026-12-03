@@ -40,6 +40,15 @@ namespace WebExpress.WebUI.WebControl
         public System.Func<IRenderControlContext, TypeLayoutView> Layout { get; set; } = _ => TypeLayoutView.Default;
 
         /// <summary>
+        /// Gets or sets where the switch of the views is placed: null keeps it in the first
+        /// row of the view; a target of <see cref="SlotTarget"/> places it there in the
+        /// browser, for example <see cref="SlotTarget.TabToolbar"/> into the header of the
+        /// enclosing tab, where it is shown while the view is. A target that does not exist
+        /// leaves the switch in the view.
+        /// </summary>
+        public System.Func<IRenderControlContext, string> SwitchTarget { get; set; }
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="id">The id of the control.</param>
@@ -166,6 +175,7 @@ namespace WebExpress.WebUI.WebControl
         {
             var classes = Classes.ToList();
             var layout = Layout?.Invoke(renderContext) ?? TypeLayoutView.Default;
+            var switchTarget = SwitchTarget?.Invoke(renderContext);
             var role = Role?.Invoke(renderContext);
             var fragmentManager = WebEx.ComponentHub.FragmentManager;
             var applicationContext = renderContext?.PageContext?.ApplicationContext;
@@ -229,6 +239,7 @@ namespace WebExpress.WebUI.WebControl
                 Role = role
             }
                 .AddUserAttribute("data-layout", layout == TypeLayoutView.Default ? null : layout.ToValue())
+                .AddUserAttribute("data-switch-target", string.IsNullOrWhiteSpace(switchTarget) ? null : switchTarget)
                 .Add(headerPreferences.Select(x => x.Render(renderContext, visualTree)))
                 .Add(headerPrimary.Select(x => x.Render(renderContext, visualTree)))
                 .Add(_headers.Select(x => x.Render(renderContext, visualTree)))

@@ -6,6 +6,9 @@
  * - togglegroup: the shared presentation switch (webexpress.webui.ViewSwitcher)
  *                alone, so it looks and behaves the same as on every other
  *                surface that offers several views of one subject.
+ * data-switch-target places the toolbar with the switch elsewhere instead of in the
+ * first row of the view, for example slot:tab-toolbar into the header of the enclosing
+ * tab (webexpress.webui.Slot); it is shown there while the view is.
  *
  * The following events are triggered:
  * - webexpress.webui.Event.CHANGE_VISIBILITY_EVENT
@@ -24,6 +27,11 @@ webexpress.webui.ViewCtrl = class extends webexpress.webui.Ctrl {
 
     // the shared presentation switch (togglegroup layout only)
     _switcher = null;
+
+    // the target the toolbar with the switch is placed into, and the handle of the
+    // placed toolbar (webexpress.webui.Slot)
+    _switchTarget = "";
+    _switchSlot = null;
 
     // mutation observers for header/footer
     _headerObserver = null;
@@ -65,9 +73,17 @@ webexpress.webui.ViewCtrl = class extends webexpress.webui.Ctrl {
         const rawLayout = (element.dataset.layout || "default").trim().toLowerCase();
         this._layout = rawLayout === "togglegroup" ? "togglegroup" : "default";
 
+        // where the switch is placed: its own row (empty), or a target such as the
+        // header of the enclosing tab (slot:tab-toolbar), see webexpress.webui.Slot
+        this._switchTarget = (element.dataset.switchTarget || "").trim();
+
         this._parseViews(element);
         this._buildLayout(element);
         this._initSubViews();
+
+        // a target rendered by a control created after this one is looked up once more
+        // before the first view is shown
+        const placed = this._placeSwitch();
 
         // determine initial view: saved state > first view
         let initialIndex = 0;
@@ -81,6 +97,9 @@ webexpress.webui.ViewCtrl = class extends webexpress.webui.Ctrl {
 
         // use requestAnimationFrame to ensure dom is ready before switching
         requestAnimationFrame(() => {
+            if (!placed && this._views.toolbar) {
+                this._placeSwitch();
+            }
             if (this._viewsConfig.length > 0) {
                 if (initialIndex >= this._viewsConfig.length) {
                     initialIndex = 0;
@@ -94,6 +113,10 @@ webexpress.webui.ViewCtrl = class extends webexpress.webui.Ctrl {
      * Cleanup resources when controller is destroyed.
      */
     dispose() {
+        if (this._switchSlot) {
+            this._switchSlot.release();
+            this._switchSlot = null;
+        }
         if (this._headerObserver) {
             this._headerObserver.disconnect();
             this._headerObserver = null;
@@ -266,6 +289,27 @@ webexpress.webui.ViewCtrl = class extends webexpress.webui.Ctrl {
         host.appendChild(tb);
 
         this._views.toolbar = tb;
+    }
+
+    /**
+     * Places the toolbar with the switch into the switch target, where one is given and
+     * exists. The toolbar is moved, so the switch keeps its listeners; it is shown while
+     * this view is, so the header of a tab shows the switch of the active pane only.
+     * Without a target, or while it does not exist, the toolbar stays the first row of
+     * the view.
+     * @returns {boolean} True when the toolbar stands in the target.
+     */
+    _placeSwitch() {
+        if (this._switchSlot) {
+            return true;
+        }
+        if (this._switchTarget === "" || !this._views.toolbar || !webexpress.webui.Slot) {
+            return false;
+        }
+
+        this._switchSlot = webexpress.webui.Slot.contribute(this._element, this._switchTarget, this._views.toolbar);
+
+        return this._switchSlot !== null;
     }
 
     /**

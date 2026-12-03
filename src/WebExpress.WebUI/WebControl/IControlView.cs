@@ -32,6 +32,12 @@ namespace WebExpress.WebUI.WebControl
         Func<IRenderControlContext, TypeLayoutView> Layout { get; set; }
 
         /// <summary>
+        /// Return or specifies where the switch of the views is placed: null keeps it in
+        /// the view, a target of <see cref="SlotTarget"/> places it there in the browser.
+        /// </summary>
+        Func<IRenderControlContext, string> SwitchTarget { get; set; }
+
+        /// <summary>
         /// Adds one or more headers to the view control.
         /// </summary>
         /// <param name="headers">The headers to add.</param>
