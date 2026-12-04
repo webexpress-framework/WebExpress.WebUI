@@ -94,5 +94,27 @@ namespace WebExpress.WebUI.Test.WebControl
             Assert.Equal("greeting.txt", uploaded.Value);
             Assert.DoesNotContain("wx-validation-alert", html);
         }
+
+        /// <summary>
+        /// The form items handed to the constructor are rendered with the file field. They
+        /// were accepted and then dropped, so a caller's extra fields never reached the form.
+        /// </summary>
+        [Fact]
+        public void ConstructorItemsAreRendered()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var remark = new ControlFormItemInputText("remark") { Name = _ => "remark" };
+            var control = new ControlModalFormFileUpload("upload", remark) { Name = _ => "upload" };
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+
+            // act
+            var html = control.Render(context, visualTree).ToString();
+
+            // validation
+            Assert.Contains("name=\"remark\"", html);
+            Assert.Contains("name=\"file\"", html);
+        }
     }
 }

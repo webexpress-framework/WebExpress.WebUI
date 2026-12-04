@@ -340,7 +340,7 @@ namespace WebExpress.WebUI.WebPdf
                 for (var x = 0; x < width; x++)
                 {
                     var index = y * width + x;
-                    var a = 255;
+                    int a;
 
                     if (colorType == 3)
                     {
