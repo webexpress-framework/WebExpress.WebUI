@@ -231,6 +231,8 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
     "overflow.submenu": "Untermenü",
 
     "split.toggle": "Seitenbereich ein- oder ausblenden",
+    "split.collapse": "Seitenbereich einklappen",
+    "split.expand": "Seitenbereich aufklappen",
     "split.separator": "Bereiche verschieben",
     "toolbar.label": "Werkzeugleiste",
     "toolbar.combo": "Auswahl",

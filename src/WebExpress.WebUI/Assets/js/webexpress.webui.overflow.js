@@ -705,11 +705,18 @@ webexpress.webui.OverflowCtrl = class extends webexpress.webui.MenuCtrl {
             tempShown = true;
         }
 
+        // a container that stacks its items (a toolbar in the rail of a reduced sidebar) runs
+        // out of room downwards, not sideways: its items are as wide as the container by
+        // design, which the sideways checks below would take for an overflow and so fold
+        // even a single tool into the more menu
+        const vertical = this._isVertical();
         const moreWidth = this._moreButton.getBoundingClientRect().width;
-        const classicalOverflow = container.scrollWidth > container.clientWidth + 0.5;
+        const classicalOverflow = vertical
+            ? container.scrollHeight > container.clientHeight + 0.5
+            : container.scrollWidth > container.clientWidth + 0.5;
 
         let geometricOverlap = false;
-        const lastVisibleEl = this._getLastVisibleNonForceItemElement();
+        const lastVisibleEl = vertical ? null : this._getLastVisibleNonForceItemElement();
         if (lastVisibleEl) {
             const lastRect = lastVisibleEl.getBoundingClientRect();
             const containerRect = container.getBoundingClientRect();
@@ -732,6 +739,19 @@ webexpress.webui.OverflowCtrl = class extends webexpress.webui.MenuCtrl {
         }
 
         return need;
+    }
+
+    /**
+     * Determines whether the container stacks its items one above the other.
+     * @returns {boolean} True when the container is a column.
+     */
+    _isVertical() {
+        if (typeof getComputedStyle !== "function") {
+            return false;
+        }
+
+        const direction = String(getComputedStyle(this._element).flexDirection || "");
+        return direction.startsWith("column");
     }
 
     /**

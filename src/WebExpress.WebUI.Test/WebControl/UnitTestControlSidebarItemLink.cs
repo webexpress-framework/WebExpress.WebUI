@@ -470,6 +470,7 @@ namespace WebExpress.WebUI.Test.WebControl
         [Theory]
         [InlineData(TypeSidebarMode.Default, @"<div class=""wx-sidebar-link""></div>")]
         [InlineData(TypeSidebarMode.Hide, @"<div class=""wx-sidebar-link"" data-mode=""hide""></div>")]
+        [InlineData(TypeSidebarMode.Icon, @"<div class=""wx-sidebar-link"" data-mode=""icon""></div>")]
         public void Mode(TypeSidebarMode mode, string expected)
         {
             // arrange

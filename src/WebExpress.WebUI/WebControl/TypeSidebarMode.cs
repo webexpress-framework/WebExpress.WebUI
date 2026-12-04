@@ -14,7 +14,15 @@ namespace WebExpress.WebUI.WebControl
         /// <summary>
         /// Hide sidebar mode.
         /// </summary>
-        Hide
+        Hide,
+
+        /// <summary>
+        /// The entry stays in the reduced sidebar (the rail) as its icon alone, named by a
+        /// tooltip, so a reader can still reach it without opening the sidebar. Meant for the
+        /// few entries that navigate between the main areas of a page; an entry without an
+        /// icon shows the first letter of its label.
+        /// </summary>
+        Icon
     }
 
     /// <summary>
@@ -32,6 +40,7 @@ namespace WebExpress.WebUI.WebControl
             return layout switch
             {
                 TypeSidebarMode.Hide => "hide",
+                TypeSidebarMode.Icon => "icon",
                 _ => string.Empty,
             };
         }

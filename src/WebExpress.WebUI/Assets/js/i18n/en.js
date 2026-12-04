@@ -232,6 +232,8 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
 
     "split.separator": "Resize panes",
     "split.toggle": "Show or hide the side pane",
+    "split.collapse": "Collapse the side pane",
+    "split.expand": "Expand the side pane",
     "toolbar.label": "Toolbar",
     "toolbar.combo": "Selection",
     "sidebar.toggle": "Toggle sidebar",
