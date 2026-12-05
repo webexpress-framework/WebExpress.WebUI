@@ -61,3 +61,4 @@ A contribution is shown while its source has a box: once the source or one of it
 ## Users
 
 - [View](view.md): `data-switch-target` places the toolbar with the switch (`ControlView.SwitchTarget`).
+- [Kanban](kanban.md) and the dashboard: `data-menu-target` places the board `…` menu (`ControlDataKanban.MenuTarget`, `ControlDataDashboard.MenuTarget`), behind the view switch.

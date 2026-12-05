@@ -73,6 +73,11 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
     // the delete confirmation; owned dialog outside the host, created on first use
     _confirm = null;
 
+    // where the board "…" menu is placed (data-menu-target: slot:<name> or a selector),
+    // and the handle of its contribution while it stands there
+    _menuTarget = "";
+    _menuSlot = null;
+
     /**
      * Initializes the kanban control.
      * @param {HTMLElement} element - The root element for the kanban board.
@@ -108,6 +113,9 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
         element.addEventListener(webexpress.webui.Event.DROP_CHECK_EVENT, (e) => this._onDropCheck(e));
         element.addEventListener(webexpress.webui.Event.DROP_EVENT, (e) => this._onDrop(e));
 
+        // the board "…" menu may stand elsewhere, for example in the header of the tab
+        this._menuTarget = (element.dataset.menuTarget || "").trim();
+
         this._parseStaticConfig();
         this.render();
     }
@@ -117,6 +125,8 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
      * with the host element.
      */
     destroy() {
+        this._menuSlot?.release();
+        this._menuSlot = null;
         this._confirm?.destroy();
         this._confirm = null;
         super.destroy();
@@ -399,9 +409,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
         // the board "…" menu (settings / add column / add swimlane) sits above the
         // columns; it is skipped for boards that offer none of these affordances
         const menuBar = this._buildBoardMenu();
-        if (menuBar) {
-            el.appendChild(menuBar);
-        }
+        this._placeBoardMenu(menuBar);
 
         // pin a shared column template on the host element so the header row and
         // every swimlane row use identical column tracks. without this each row
@@ -670,6 +678,53 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
+     * Places the board "…" menu: into its target where one is named and exists, so the
+     * row above the columns is dropped and the menu is shown while the board is; else
+     * as the first row of the board. A target that is built after the board (the header
+     * of the enclosing tab) is tried once more on the next frame, with the row held back
+     * meanwhile, so a menu that moves does not first take a row of its own.
+     * @param {HTMLElement|null} bar - The menu bar, or null when no menu is offered.
+     */
+    _placeBoardMenu(bar) {
+        if (this._menuSlot) {
+            this._menuSlot.release();
+            this._menuSlot = null;
+        }
+        if (!bar) {
+            return;
+        }
+
+        this._element.appendChild(bar);
+        if (this._menuTarget === "" || !webexpress.webui.Slot) {
+            return;
+        }
+
+        const place = () => {
+            this._menuSlot = webexpress.webui.Slot.contribute(this._element, this._menuTarget, bar, { order: 1 });
+            return this._menuSlot !== null;
+        };
+
+        if (!place()) {
+            bar.classList.add("wx-board-menu-pending");
+            requestAnimationFrame(() => {
+                if (bar.parentNode === this._element && !place()) {
+                    bar.classList.remove("wx-board-menu-pending");
+                }
+            });
+        }
+    }
+
+    /**
+     * Returns the first "…" trigger of the board, the board menu's included wherever it
+     * stands, to take the focus when the trigger that opened a dialog is gone.
+     * @returns {HTMLElement|null} The trigger, or null.
+     */
+    _firstMenuButton() {
+        return this._menuSlot?.element.querySelector(".wx-kanban-menu-btn")
+            || this._element.querySelector(".wx-kanban-menu-btn");
+    }
+
+    /**
      * Builds the "…" trigger shared by the board, column and swimlane menus.
      * @param {string} label - The accessible name and tooltip of the trigger.
      * @returns {HTMLButtonElement} The trigger button.
@@ -803,7 +858,11 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
      * Closes every open board, column or swimlane dropdown of this board.
      */
     _closeAllMenus() {
-        const menus = this._element.querySelectorAll(".wx-kanban-menu > .dropdown-menu");
+        const menus = Array.from(this._element.querySelectorAll(".wx-kanban-menu > .dropdown-menu"));
+        // the board menu may stand outside the board, in its slot
+        if (this._menuSlot) {
+            menus.push(...this._menuSlot.element.querySelectorAll(".wx-kanban-menu > .dropdown-menu"));
+        }
         for (let i = 0; i < menus.length; i++) {
             webexpress.webui.NativeMenu.hide(menus[i]);
         }
@@ -1485,7 +1544,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
                 confirmLabel: this._i18n("webexpress.webui:kanban.column.delete.confirm", "Delete"),
                 // the trigger that opened the menu is gone with the column, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
-                fallbackFocus: () => this._element.querySelector(".wx-kanban-menu-btn")
+                fallbackFocus: () => this._firstMenuButton()
             }
         );
         if (accepted) {
@@ -1892,7 +1951,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
                 confirmLabel: this._i18n("webexpress.webui:kanban.swimlane.delete.confirm", "Delete"),
                 // the trigger that opened the menu is gone with the lane, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
-                fallbackFocus: () => this._element.querySelector(".wx-kanban-menu-btn")
+                fallbackFocus: () => this._firstMenuButton()
             }
         );
         if (accepted) {
