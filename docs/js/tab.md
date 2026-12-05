@@ -57,6 +57,10 @@ The toolbar content uses the same item types as the [`ToolbarCtrl`](toolbar.md).
 
 Refer to [toolbar.md](toolbar.md) for full documentation on item types and `data-` attribute configuration.
 
+On the server the toolbar is filled from the fragments of the sections `SectionTabToolbarPreferences`, `SectionTabToolbarPrimary` and `SectionTabToolbarSecondary`, by `ControlTab` and by the REST tab control `ControlDataTab` of WebExpress.WebApp alike.
+
+Behind the toolbar the header holds the slot `tab-toolbar`, which controls inside the panes fill in the browser (see [Slot](slot.md)); a contribution is shown while its pane is the active one. A view places its switch there with `data-switch-target="slot:tab-toolbar"`. The tab control is a slot scope (`data-wx-slot-scope`), so a control in a nested tab reaches the innermost header.
+
 ```html
 <div id="myTabs" class="wx-webui-tab">
     <!-- Toolbar -->

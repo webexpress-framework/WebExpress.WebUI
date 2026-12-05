@@ -17,6 +17,9 @@
 webexpress.webui.GraphViewerCtrl = class extends webexpress.webui.StateCtrl {
     static ICON_SIZE = 28;
 
+    // the space between the icon and the label of a node
+    static ICON_GAP = 8;
+
     // an image icon is drawn a little smaller than a glyph, whose box carries padding
     static IMAGE_SIZE = 22;
 
@@ -785,9 +788,17 @@ webexpress.webui.GraphViewerCtrl = class extends webexpress.webui.StateCtrl {
                 }, n.data.description),
                 n.data.state && this._renderNodeState(n, right, line)
             ];
+        } else if (hasIcon) {
+            // the label starts a fixed gap behind the icon; centred in the rest of the box
+            // it ran into the icon whenever the text was wider than the width estimate
+            Object.assign(labelProps, {
+                x: iconX + (n.data.image ? imgSize : iconBox) + webexpress.webui.GraphViewerCtrl.ICON_GAP,
+                y: n.y + 5,
+                "text-anchor": "start"
+            });
         } else {
             Object.assign(labelProps, {
-                x: hasIcon ? n.x + iconBox * 0.4 : n.x,
+                x: n.x,
                 y: n.y + 5,
                 "text-anchor": "middle"
             });
@@ -939,7 +950,6 @@ webexpress.webui.GraphViewerCtrl = class extends webexpress.webui.StateCtrl {
 
         return h("div", { key: "controls", class: "wx-graph-view-controls", ref: (el) => { this._viewControls = el; } },
             button("fit", "expand", this._i18n("webexpress.webui:graph.fit.view", "Fit to view"), () => this._fitToView()),
-            button("center", "crosshairs", this._i18n("webexpress.webui:graph.center.view", "Centre the view"), () => this._centerView()),
             button("in", "magnifying-glass-plus", this._i18n("webexpress.webui:graph.zoom.in", "Zoom in"), () => this._zoomAt(1.2)),
             button("out", "magnifying-glass-minus", this._i18n("webexpress.webui:graph.zoom.out", "Zoom out"), () => this._zoomAt(1 / 1.2)));
     }
@@ -986,30 +996,6 @@ webexpress.webui.GraphViewerCtrl = class extends webexpress.webui.StateCtrl {
     }
 
     // ------------------------------------------------------------------ view actions
-
-    /**
-     * Pans the view so the graph content sits in the middle of the canvas,
-     * leaving the zoom level untouched. Fitting changes the scale as well, which
-     * is not always wanted - a user who zoomed in deliberately only wants to
-     * find the content again.
-     */
-    _centerView() {
-        const bbox = this._computeContentBBox();
-        if (!bbox || !this._svg) {
-            return;
-        }
-        const rect = this._svg.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) {
-            return;
-        }
-
-        const cx = (bbox.minX + bbox.maxX) / 2;
-        const cy = (bbox.minY + bbox.maxY) / 2;
-        const scale = this._scale;
-
-        this._autoFit = false;
-        this._setView({ x: rect.width / 2 - cx * scale, y: rect.height / 2 - cy * scale });
-    }
 
     /**
      * Initiates the panning operation.
@@ -1389,7 +1375,7 @@ webexpress.webui.GraphViewerCtrl = class extends webexpress.webui.StateCtrl {
         const minH = 36;
         const paddingH = 14;
         const paddingV = 10;
-        const iconPad = data.image || data.icon ? 8 : 0;
+        const iconPad = data.image || data.icon ? webexpress.webui.GraphViewerCtrl.ICON_GAP : 0;
         const shape = (data.shape || "").toLowerCase();
 
         // a node that carries a description or a state needs room for a
@@ -1488,6 +1474,9 @@ webexpress.webui.GraphViewerCtrl = class extends webexpress.webui.StateCtrl {
             // well model a position as a whole number
             modelNode.x = Math.round(node.x - node.width / 2);
             modelNode.y = Math.round(node.y - node.height / 2);
+            // a node written back has a place of its own; left unmarked, the next rebuild of
+            // the simulation would lay it out again as if it had none
+            modelNode.hasPosition = true;
         }
         return modelNode || null;
     }

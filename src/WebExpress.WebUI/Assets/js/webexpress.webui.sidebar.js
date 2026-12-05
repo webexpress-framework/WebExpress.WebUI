@@ -1,11 +1,15 @@
 /**
  * Sidebar controller for responsive sidebars using WX-prefixed classes and CSS anchors for overlays.
  * Element types: .wx-sidebar-link, .wx-sidebar-separator, .wx-sidebar-header, .wx-sidebar-panel, .wx-sidebar-icon.
- * Compact mode is controlled via data-mode: "hide" or "overlay".
+ * Compact mode is controlled via data-mode: "hide", "overlay" or, for links, "icon"
+ * (the link stays in the rail as its icon, named by a tooltip).
  *
- * When collapsed to its rail, hovering the sidebar reveals the full content as
- * an offcanvas flyout until the pointer leaves. The first active item is scrolled
- * into view (expanding its ancestor groups) so the current location stays visible.
+ * When collapsed to its rail, resting the pointer on the sidebar reveals the full
+ * content as an offcanvas flyout until the pointer leaves. The flyout opens and
+ * closes with a short delay, so a pointer that only crosses the rail does not make
+ * it flicker, and it stays shut while the pointer rests on an icon of the rail,
+ * which is a destination of its own. The first active item is scrolled into view
+ * (expanding its ancestor groups) so the current location stays visible.
  *
  * The following events are triggered:
  * - webexpress.webui.Event.REMOVE_EVENT
@@ -16,9 +20,24 @@
  */
 webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
     static _nextGroupId = 0;
+
+    /**
+     * The time in milliseconds the pointer has to rest on the rail before the flyout opens.
+     */
+    static HOVER_OPEN_DELAY = 300;
+
+    /**
+     * The time in milliseconds the flyout stays open after the pointer has left it, so a
+     * pointer that overshoots the edge for a moment does not close it.
+     */
+    static HOVER_CLOSE_DELAY = 250;
+
     _items = [];
     _resizeObserver = null;
     _hoverExpanded = false;
+    _hoverOpenTimer = null;
+    _hoverCloseTimer = null;
+    _pointerOnRailEntry = false;
 
     /**
      * Initializes the sidebar control, parses content, and sets up layout.
@@ -448,7 +467,7 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         const link = document.createElement("a");
         link.className = "wx-link";
         if (item.link) {
-            link.href = item.link;
+            webexpress.webui.Url.link(link, item.link);
         }
         if (item.target) {
             link.target = item.target;
@@ -456,6 +475,8 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         if (item.tooltip) {
             link.title = item.tooltip;
         }
+        // the rail names the link by a tooltip when its label is folded away
+        item.anchor = link;
 
         // icon container
         const iconSpan = document.createElement("span");
@@ -471,6 +492,10 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
             img.src = item.iconImg;
             img.alt = "";
             iconSpan.appendChild(img);
+        } else if (item.label) {
+            // a link without an icon shows its first letter in the rail, so it still has a face
+            // there; the stylesheet draws the letter only while the label is folded away
+            iconSpan.dataset.initial = String(item.label).trim().charAt(0).toUpperCase();
         }
         link.appendChild(iconSpan);
 
@@ -583,6 +608,17 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
             caret.setAttribute("aria-expanded", expanded ? "true" : "false");
         });
         row.prepend(caret);
+
+        // a group that leads nowhere of its own opens with its whole row, not only with the caret
+        const leadsSomewhere = item.link || Object.values(item.primaryAction || {}).some(Boolean);
+        if (!leadsSomewhere) {
+            row.querySelector(":scope > .wx-link")?.addEventListener("click", (e) => {
+                // like the caret: opening a group is no choice of destination, the flyout stays
+                e.preventDefault();
+                e.stopPropagation();
+                caret.click();
+            });
+        }
 
         const childrenWrap = document.createElement("div");
         childrenWrap.className = "wx-sidebar-children";
@@ -861,6 +897,12 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
                     }
                     el.style.display = "";
                 }
+            } else if (item.type === "item") {
+                // a link in icon mode stays in the rail as its icon; every other link leaves it
+                const rail = reduced && mode === "icon";
+                el.style.display = reduced && !rail ? "none" : "";
+                el.classList.toggle("wx-sidebar-rail", rail);
+                this._applyRailName(item, rail);
             } else {
                 if (reduced && mode === "hide") {
                     el.style.display = "none";
@@ -872,17 +914,41 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
     }
 
     /**
-     * Wires the hover flyout: while the sidebar is reduced to its rail, entering
-     * the item area with the pointer reveals the full content as an overlay, and
-     * leaving the sidebar collapses it back to the rail. Opening is bound to the
-     * item area alone so hovering the footer toolbar (a sibling of the wrapper)
-     * never triggers the flyout; closing stays on the whole element so moving
-     * between the items and the toolbar within an open flyout keeps it open
-     * until the pointer leaves the sidebar entirely. The listeners live for the
-     * controller's whole lifetime and consult the reduced state at event time,
-     * so they stay correct across breakpoint changes. The whole flyout is
-     * opt-out through data-hover-expanded, so no listeners are wired when it is
-     * disabled.
+     * Names a link of the rail by a tooltip: its label is folded away there, so the pointer
+     * needs the word the expanded row shows. A tooltip of the link's own wins and stays.
+     * @param {Object} item - The item descriptor.
+     * @param {boolean} rail - Whether the link is shown as an icon of the rail.
+     */
+    _applyRailName(item, rail) {
+        const anchor = item.anchor;
+        if (!anchor || item.tooltip) {
+            return;
+        }
+
+        if (rail && item.label) {
+            anchor.title = item.label;
+        } else {
+            anchor.removeAttribute("title");
+        }
+    }
+
+    /**
+     * Wires the hover flyout: while the sidebar is reduced to its rail, resting
+     * the pointer on the item area reveals the full content as an overlay, and
+     * leaving the sidebar collapses it back to the rail. Both happen after a
+     * short delay (HOVER_OPEN_DELAY, HOVER_CLOSE_DELAY), so a pointer on its way
+     * to the content does not open the flyout and one that overshoots its edge
+     * for a moment does not close it. Opening is bound to the item area alone
+     * so hovering the footer toolbar (a sibling of the wrapper) never triggers
+     * the flyout; closing stays on the whole element so moving between the
+     * items and the toolbar within an open flyout keeps it open until the
+     * pointer leaves the sidebar entirely. An icon of the rail is a destination
+     * of its own: resting on it shows its name and leaves the flyout shut, and a
+     * press anywhere cancels a pending open, so a click on the rail lands where
+     * it was aimed. The listeners live for the controller's whole lifetime and
+     * consult the reduced state at event time, so they stay correct across
+     * breakpoint changes. The whole flyout is opt-out through
+     * data-hover-expanded, so no listeners are wired when it is disabled.
      */
     _setupHoverFlyout() {
         if (!this._hoverExpandEnabled) {
@@ -890,23 +956,100 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         }
 
         this._sidebarWrapper.addEventListener("mouseenter", () => {
-            if (this._isReduced) {
-                this._openFlyout();
+            this._cancelFlyoutClose();
+            this._scheduleFlyoutOpen();
+        });
+        this._sidebarWrapper.addEventListener("mouseover", (e) => {
+            const target = e.target && typeof e.target.closest === "function" ? e.target : null;
+            this._pointerOnRailEntry = !!(target && target.closest(".wx-sidebar-rail"));
+            if (this._pointerOnRailEntry) {
+                this._cancelFlyoutOpen();
+            } else {
+                this._scheduleFlyoutOpen();
             }
         });
+        this._element.addEventListener("mouseenter", () => {
+            this._cancelFlyoutClose();
+        });
         this._element.addEventListener("mouseleave", () => {
-            this._closeFlyout();
+            this._cancelFlyoutOpen();
+            this._pointerOnRailEntry = false;
+            this._scheduleFlyoutClose();
+        });
+        this._element.addEventListener("pointerdown", () => {
+            this._cancelFlyoutOpen();
         });
 
         // choosing a navigation entry dismisses the flyout so it does not linger
         // over the content after the user has picked a destination; the caret,
         // the "..." menu and the remove button sit outside the link and so keep
-        // the flyout open for continued interaction
+        // the flyout open for continued interaction. The split toggle widens the
+        // sidebar for good, which leaves no reason for the overlay either
         this._element.addEventListener("click", (e) => {
-            if (this._hoverExpanded && e.target.closest(".wx-link")) {
+            const target = e.target && typeof e.target.closest === "function" ? e.target : null;
+            if (this._hoverExpanded && target && target.closest(".wx-link, [data-wx-primary-action='split']")) {
                 this._closeFlyout();
             }
         });
+
+        // escape puts the overlay away from the keyboard
+        this._element.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && this._hoverExpanded) {
+                this._closeFlyout();
+            }
+        });
+    }
+
+    /**
+     * Opens the flyout once the pointer has rested on the rail for the open delay. Nothing
+     * is scheduled while the sidebar is expanded, while the flyout is already open or while
+     * an open is pending, so a pointer moving across the rail does not restart the wait.
+     */
+    _scheduleFlyoutOpen() {
+        if (!this._isReduced || this._hoverExpanded || this._hoverOpenTimer || this._pointerOnRailEntry) {
+            return;
+        }
+
+        this._hoverOpenTimer = setTimeout(() => {
+            this._hoverOpenTimer = null;
+            if (this._isReduced && !this._pointerOnRailEntry) {
+                this._openFlyout();
+            }
+        }, webexpress.webui.SidebarCtrl.HOVER_OPEN_DELAY);
+    }
+
+    /**
+     * Drops a pending open of the flyout.
+     */
+    _cancelFlyoutOpen() {
+        if (this._hoverOpenTimer) {
+            clearTimeout(this._hoverOpenTimer);
+            this._hoverOpenTimer = null;
+        }
+    }
+
+    /**
+     * Closes the open flyout after the close delay, unless the pointer comes back first.
+     */
+    _scheduleFlyoutClose() {
+        if (!this._hoverExpanded || this._hoverCloseTimer) {
+            return;
+        }
+
+        this._hoverCloseTimer = setTimeout(() => {
+            this._hoverCloseTimer = null;
+            this._closeFlyout();
+        }, webexpress.webui.SidebarCtrl.HOVER_CLOSE_DELAY);
+    }
+
+    /**
+     * Drops a pending close of the flyout.
+     */
+    _cancelFlyoutClose() {
+        if (this._hoverCloseTimer) {
+            clearTimeout(this._hoverCloseTimer);
+            this._hoverCloseTimer = null;
+        }
     }
 
     /**
@@ -916,6 +1059,7 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
      * flow is unchanged) and works regardless of how the sidebar is embedded.
      */
     _openFlyout() {
+        this._cancelFlyoutOpen();
         if (this._hoverExpanded) {
             return;
         }
@@ -933,10 +1077,15 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
     }
 
     /**
-     * Closes the hover flyout and returns the sidebar to its reduced rail,
-     * clearing the pinned position so it flows back into its layout slot.
+     * Closes the hover flyout and returns the sidebar to its layout slot,
+     * clearing the pinned position. The slot may have been widened while the
+     * flyout covered it (the split toggle inside the flyout expands the pane),
+     * and the resize handling skips every measurement during the flyout, so the
+     * reduced state is measured afresh here rather than restored blindly.
      */
     _closeFlyout() {
+        this._cancelFlyoutOpen();
+        this._cancelFlyoutClose();
         if (!this._hoverExpanded) {
             return;
         }
@@ -946,6 +1095,16 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         this._element.style.top = "";
         this._element.style.left = "";
         this._element.style.height = "";
+
+        if (!this._manualOverride) {
+            const reduced = this._element.offsetWidth < this._breakpoint;
+            if (reduced !== this._isReduced) {
+                this._isReduced = reduced;
+                this._updateView();
+                this._dispatch(webexpress.webui.Event.BREAKPOINT_CHANGE_EVENT, { reduced: this._isReduced });
+                return;
+            }
+        }
 
         this._applyItemVisibility(this._isReduced);
     }
@@ -1086,6 +1245,8 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
      * Cleans up resources.
      */
     destroy() {
+        this._cancelFlyoutOpen();
+        this._cancelFlyoutClose();
         if (this._resizeObserver) {
             this._resizeObserver.disconnect();
         }

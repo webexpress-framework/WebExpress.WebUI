@@ -368,3 +368,29 @@
     flex-shrink: 0;
     visibility: hidden;
 }
+
+/* the header of a group a quickbar split the items into */
+.wx-list-group {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.5rem;
+    font-weight: 600;
+    list-style: none;
+    background-color: var(--wx-tertiary-bg, var(--wx-body-bg));
+    border-bottom: 1px solid var(--wx-border-color);
+}
+
+.wx-list-group-count {
+    padding: 0 0.4em;
+    font-size: 0.75em;
+    font-weight: 400;
+    border-radius: 1em;
+    color: var(--wx-secondary-color);
+    background-color: var(--wx-secondary-bg, transparent);
+}
+
+/* an item that does not match but leads to one that does */
+.wx-list-item-context {
+    opacity: 0.55;
+}

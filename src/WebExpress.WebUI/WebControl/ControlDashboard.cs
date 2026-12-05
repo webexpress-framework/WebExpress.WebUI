@@ -46,6 +46,13 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlContext, int?> HeadingLevel { get; set; }
 
         /// <summary>
+        /// Gets or sets the binding of the board to other controls: a <see cref="BindSearch"/>
+        /// and a <see cref="BindQuickbar"/> hand their query to the widgets whose type is
+        /// registered as queryable, which draw themselves again when it changes.
+        /// </summary>
+        public Func<IRenderControlContext, IBinding> Bind { get; set; }
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="id">The id of the control.</param>
@@ -166,6 +173,8 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-heading-level", HeadingLevel?.Invoke(renderContext)?.ToString())
                 .Add(columns.Select(x => x.Render(renderContext, visualTree)))
                 .Add(widgets.Select(x => x.Render(renderContext, visualTree)));
+
+            Bind?.Invoke(renderContext)?.ApplyUserAttributes(html);
 
             return html;
         }

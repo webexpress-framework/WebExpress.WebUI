@@ -41,6 +41,8 @@ webexpress.webui.TabCtrl = class extends webexpress.webui.StateCtrl {
         this._layout = element.dataset.layout || "default";
         this._storageKey = element.dataset.persistKey || (element.id ? `wx-tab:${element.id}` : null);
         element.classList.add("wx-tab-container");
+        // the slots of the header serve the panes of this control, not those of an outer one
+        element.setAttribute("data-wx-slot-scope", "");
 
         for (const pane of authored.panes) {
             this._panes.set(pane.id, pane);
@@ -290,17 +292,26 @@ webexpress.webui.TabCtrl = class extends webexpress.webui.StateCtrl {
     }
 
     /**
-     * Describes the tools beside the tab list: the authored toolbar.
+     * Describes the tools beside the tab list: the authored toolbar, which the server
+     * fills from the toolbar sections, and behind it the slot tab-toolbar, which controls
+     * inside the panes fill in the browser (webexpress.webui.Slot). The slot keeps its
+     * children, because they are placed there by others and must survive a render.
      * @param {object} state The current state.
      * @returns {Array<object>} The tool items.
      */
     _renderTools(state) {
-        if (this._toolbarElement === null) {
-            return [];
-        }
+        const h = webexpress.webui.h;
 
-        return [webexpress.webui.h("div", { key: "toolbar", class: "wx-tab-tools-item d-flex align-items-center" },
-            webexpress.webui.Renderer.adopt(this._toolbarElement))];
+        return [
+            this._toolbarElement !== null && h("div", { key: "toolbar", class: "wx-tab-tools-item d-flex align-items-center" },
+                webexpress.webui.Renderer.adopt(this._toolbarElement)),
+            h("div", {
+                key: "slot",
+                class: "wx-tab-tools-item wx-slot",
+                dataset: { wxSlot: "tab-toolbar" },
+                keep: true
+            })
+        ];
     }
 
     /**

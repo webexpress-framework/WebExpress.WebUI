@@ -111,6 +111,7 @@ namespace WebExpress.WebUI.WebControl
         {
             Add(Prologue);
             Add(File);
+            Add(content ?? []);
             Add(Epilogue);
             AddSecondaryButton(SubmitButton);
 

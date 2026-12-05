@@ -43,7 +43,6 @@ namespace WebExpress.WebUI.WebPdf
         private static readonly PdfColor BorderColor = new(206, 212, 218);
         private static readonly PdfColor QuoteBarColor = new(173, 181, 189);
         private static readonly PdfColor CodeBackground = new(246, 248, 250);
-        private static readonly PdfColor InlineCodeBackground = new(240, 242, 245);
         private static readonly PdfColor HeaderBackground = new(241, 243, 245);
         private static readonly PdfColor StripeBackground = new(248, 249, 250);
 
@@ -1304,7 +1303,6 @@ namespace WebExpress.WebUI.WebPdf
                 if (line.Items.Count > 0 && line.Width + spaceWidth + wordWidth > width)
                 {
                     Finish(false);
-                    spaceWidth = 0;
                 }
 
                 if (space is not null && line.Items.Count > 0)

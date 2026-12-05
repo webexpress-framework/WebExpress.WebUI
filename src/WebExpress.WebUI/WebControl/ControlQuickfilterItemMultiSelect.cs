@@ -15,7 +15,7 @@ namespace WebExpress.WebUI.WebControl
     /// once (author the options without an exclusive group), the menu stays open
     /// while values are picked, and the toggle shows the number of active options.
     /// </summary>
-    public class ControlQuickfilterItemMultiSelect : IControlQuickfilterItem
+    public class ControlQuickfilterItemMultiSelect : IControlQuickbarItem
     {
         private readonly List<ControlQuickfilterItemDropdownItem> _items = [];
 

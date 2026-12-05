@@ -35,6 +35,17 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
     // base leaves it empty so a standalone board offers nothing until told
     _availableWidgets = [];
 
+    // where the board "…" menu is placed (data-menu-target: slot:<name> or a selector),
+    // and the handle of its contribution while it stands there
+    _menuTarget = "";
+    _menuSlot = null;
+
+    // the query a bound search box (search bind) and quickbar (quickbar bind) apply to
+    // the queryable widgets; filters stay null until the quickbar names them, and are
+    // read from the registry of the board's scope until then. the revision counts the
+    // changes, so a widget can tell a repeated query from the one it already shows
+    _query = { search: "", searchType: "basic", filters: null, revision: 0 };
+
     /**
      * Initializes the dashboard control.
      * @param {HTMLElement} element - The root element for the dashboard.
@@ -58,6 +69,9 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
         // the outline level of the column titles; the widget titles sit one level below
         this._headingLevel = Math.min(6, Math.max(1, parseInt(element.dataset.headingLevel, 10) || 5));
 
+        // the board "…" menu may stand elsewhere, for example in the header of the tab
+        this._menuTarget = (element.dataset.menuTarget || "").trim();
+
         this._parseStaticConfig();
         this.render();
     }
@@ -67,11 +81,99 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
      * on the document body and do not go away with the host element.
      */
     destroy() {
+        this._menuSlot?.release();
+        this._menuSlot = null;
         this._confirm?.destroy();
         this._confirm = null;
         this._settingsDialog?.destroy();
         this._settingsDialog = null;
         super.destroy();
+    }
+
+    /**
+     * Gets the query the queryable widgets of the board apply: the term of the bound
+     * search box and the active filters of the bound quickbar.
+     * @returns {{search: string, searchType: string, filters: string[], revision: number}} A copy of the query.
+     */
+    get query() {
+        const filters = this._query.filters
+            ?? webexpress.webui.FilterRegistry?.forElement(this._element)?.getActiveFilters?.()
+            ?? [];
+
+        return {
+            search: this._query.search,
+            searchType: this._query.searchType,
+            filters: [...filters].sort(),
+            revision: this._query.revision
+        };
+    }
+
+    /**
+     * Applies the term of a bound search box (search bind) to the queryable widgets.
+     * @param {string} term - The search term or expression.
+     * @param {string} [type="basic"] - "basic" for a plain term, "wql" for an expression.
+     */
+    search(term, type = "basic") {
+        this._query = {
+            ...this._query,
+            search: term == null ? "" : String(term),
+            searchType: type === "wql" ? "wql" : "basic",
+            revision: this._query.revision + 1
+        };
+        this._refreshQueryable();
+    }
+
+    /**
+     * Applies the active filters of a bound quickbar (quickbar bind) to the queryable
+     * widgets. A repeated selection is applied as well: the definition of a selected
+     * filter may have changed.
+     * @param {string|string[]} filters - The active filter ids, as an array or comma separated.
+     */
+    filter(filters) {
+        const list = Array.isArray(filters) ? filters : String(filters ?? "").split(",");
+
+        this._query = {
+            ...this._query,
+            filters: list.map((id) => String(id).trim()).filter(Boolean),
+            revision: this._query.revision + 1
+        };
+        this._refreshQueryable();
+    }
+
+    /**
+     * Tells whether a widget applies the board's query, as its registered type declares
+     * through queryable (true, or a function of the widget).
+     * @param {object} widgetData - The widget.
+     * @returns {boolean} True when the widget follows the search and the quickbar.
+     */
+    _isQueryable(widgetData) {
+        const queryable = webexpress.webui.DashboardWidgets.get(widgetData?.id)?.queryable;
+
+        return typeof queryable === "function" ? queryable(widgetData) === true : queryable === true;
+    }
+
+    /**
+     * Draws the bodies of the queryable widgets again for the current query; the rest of
+     * the board, its other widgets and an open rename stay as they are.
+     */
+    _refreshQueryable() {
+        const query = this.query;
+        const cards = new Map(Array.from(this._element.querySelectorAll(".wx-dashboard-widget-card"))
+            .map((card) => [card.dataset.instanceId, card]));
+
+        for (const column of this._columns) {
+            for (const widget of column.widgets || []) {
+                const definition = webexpress.webui.DashboardWidgets.get(widget.id);
+                const body = cards.get(String(widget.instanceId))?.querySelector(":scope > .card-body");
+
+                if (!body || typeof definition?.render !== "function" || !this._isQueryable(widget)) {
+                    continue;
+                }
+
+                body.replaceChildren();
+                definition.render(body, widget, query);
+            }
+        }
     }
 
     /**
@@ -239,9 +341,7 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
         // the board "…" menu shares the tab-add look and feel and gathers the
         // add-column and add-widget affordances above the columns
         const menuBar = this._buildBoardMenu();
-        if (menuBar) {
-            el.appendChild(menuBar);
-        }
+        this._placeBoardMenu(menuBar);
 
         const row = document.createElement("div");
         row.className = "wx-dashboard-row";
@@ -343,6 +443,11 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
         }
 
         el.appendChild(row);
+
+        // a board holding a widget that follows the search and the quickbar says so, so a
+        // page can show its query surface only while there is something it would narrow
+        el.classList.toggle("wx-dashboard-queryable",
+            this._columns.some((column) => (column.widgets || []).some((widget) => this._isQueryable(widget))));
     }
 
     /**
@@ -448,6 +553,53 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
+     * Places the board "…" menu: into its target where one is named and exists, so the
+     * row above the columns is dropped and the menu is shown while the board is; else
+     * as the first row of the board. A target that is built after the board (the header
+     * of the enclosing tab) is tried once more on the next frame, with the row held back
+     * meanwhile, so a menu that moves does not first take a row of its own.
+     * @param {HTMLElement|null} bar - The menu bar, or null when no menu is offered.
+     */
+    _placeBoardMenu(bar) {
+        if (this._menuSlot) {
+            this._menuSlot.release();
+            this._menuSlot = null;
+        }
+        if (!bar) {
+            return;
+        }
+
+        this._element.appendChild(bar);
+        if (this._menuTarget === "" || !webexpress.webui.Slot) {
+            return;
+        }
+
+        const place = () => {
+            this._menuSlot = webexpress.webui.Slot.contribute(this._element, this._menuTarget, bar, { order: 1 });
+            return this._menuSlot !== null;
+        };
+
+        if (!place()) {
+            bar.classList.add("wx-board-menu-pending");
+            requestAnimationFrame(() => {
+                if (bar.parentNode === this._element && !place()) {
+                    bar.classList.remove("wx-board-menu-pending");
+                }
+            });
+        }
+    }
+
+    /**
+     * Returns the first "…" trigger of the board, the board menu's included wherever it
+     * stands, to take the focus when the trigger that opened a dialog is gone.
+     * @returns {HTMLElement|null} The trigger, or null.
+     */
+    _firstMenuButton() {
+        return this._menuSlot?.element.querySelector(".wx-dashboard-menu-btn")
+            || this._element.querySelector(".wx-dashboard-menu-btn");
+    }
+
+    /**
      * Builds the "…" trigger shared by the board, column and widget menus.
      * @param {string} label - The accessible name and tooltip of the trigger.
      * @returns {HTMLButtonElement} The trigger button.
@@ -542,7 +694,11 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
      * Closes every open board, column or widget dropdown of this dashboard.
      */
     _closeAllMenus() {
-        const menus = this._element.querySelectorAll(".wx-dashboard-menu > .dropdown-menu");
+        const menus = Array.from(this._element.querySelectorAll(".wx-dashboard-menu > .dropdown-menu"));
+        // the board menu may stand outside the board, in its slot
+        if (this._menuSlot) {
+            menus.push(...this._menuSlot.element.querySelectorAll(".wx-dashboard-menu > .dropdown-menu"));
+        }
         for (let i = 0; i < menus.length; i++) {
             webexpress.webui.NativeMenu.hide(menus[i]);
         }
@@ -1279,7 +1435,7 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
                 confirmLabel: this._i18n("webexpress.webui:dashboard.column.delete.confirm", "Delete"),
                 // the trigger that opened the menu is gone with the column, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
-                fallbackFocus: () => this._element.querySelector(".wx-dashboard-menu-btn")
+                fallbackFocus: () => this._firstMenuButton()
             }
         );
         if (accepted) {
@@ -1464,8 +1620,14 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
         const body = document.createElement("div");
         body.className = "card-body overflow-auto";
 
+        if (this._isQueryable(widgetData)) {
+            cardEl.classList.add("wx-dashboard-widget-queryable");
+        }
+
         if (typeof registeredWidget.render === "function") {
-            registeredWidget.render(body, widgetData);
+            // the query is what a bound search box and quickbar ask for; a widget that does
+            // not declare itself queryable may ignore it
+            registeredWidget.render(body, widgetData, this.query);
         } else if (widgetData.content) {
             // moving the nodes out of the previous card keeps their control instances:
             // the controller only tears down what is still in the discarded subtree
@@ -1473,7 +1635,8 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
                 body.appendChild(node);
             }
         } else if (widgetData.html) {
-            body.innerHTML = widgetData.html;
+            // the html arrives as data an application wrote from user input
+            body.innerHTML = webexpress.webui.Html.sanitize(widgetData.html);
         } else {
             body.textContent = this._i18n("webexpress.webui:dashboard.widget.unavailable", "Widget content not available.");
         }
@@ -1587,7 +1750,7 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
                 confirmLabel: this._i18n("webexpress.webui:dashboard.widget.remove.confirm", "Remove"),
                 // the trigger that opened the menu is gone with the widget, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
-                fallbackFocus: () => this._element.querySelector(".wx-dashboard-menu-btn")
+                fallbackFocus: () => this._firstMenuButton()
             }
         );
         if (accepted) {

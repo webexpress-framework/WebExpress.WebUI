@@ -15,6 +15,72 @@
     overflow-x: hidden;
 }
 
+/* the pane that holds the rail never scrolls sideways: the rail is as narrow as it is on
+   purpose, and a scrollbar under it would eat the little room it has */
+.wx-side-pane:has(> .wx-sidebar-reduced) {
+    overflow-x: hidden;
+}
+
+/* a link of the rail (data-mode "icon"): the icon alone, centred, named by its tooltip. The
+   label stays readable to assistive technology, only the eye loses it; the trailing parts of
+   the row and the subtree of a group wait for the expanded sidebar */
+.wx-sidebar .wx-sidebar-rail > .wx-sidebar-link,
+.wx-sidebar .wx-sidebar-link.wx-sidebar-rail {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.wx-sidebar .wx-sidebar-rail .wx-link {
+    flex: 0 0 auto;
+    justify-content: center;
+}
+
+.wx-sidebar .wx-sidebar-rail .wx-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.wx-sidebar .wx-sidebar-rail :is(.wx-sidebar-badge, .wx-sidebar-options, .wx-sidebar-caret, .wx-sidebar-bullet, .wx-button-close),
+.wx-sidebar .wx-sidebar-group.wx-sidebar-rail > .wx-sidebar-children {
+    display: none;
+}
+
+.wx-sidebar .wx-sidebar-rail .wx-icon-container {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25em;
+    font-size: 1.15em;
+}
+
+/* the first letter stands in for an icon the link does not have */
+.wx-sidebar .wx-sidebar-rail .wx-icon-container[data-initial]::before {
+    content: attr(data-initial);
+    font-weight: 600;
+    line-height: 1;
+}
+
+/* the footer of the rail: its tools stand one above the other, each in full view, so a
+   single tool is never folded into an overflow menu of its own. The flyout lays the
+   toolbar out in a row again, as the expanded sidebar does */
+.wx-sidebar.wx-sidebar-reduced:not(.wx-sidebar-flyout) > .wx-toolbar {
+    padding-inline: 0;
+}
+
+.wx-sidebar.wx-sidebar-reduced:not(.wx-sidebar-flyout) > .wx-toolbar > .wx-overflow {
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+}
+
+.wx-sidebar.wx-sidebar-reduced:not(.wx-sidebar-flyout) > .wx-toolbar > .wx-overflow > * {
+    max-width: 100%;
+}
+
 /* offcanvas flyout: while the sidebar is reduced to its rail, hovering reveals
    the full content as an overlay. the controller lifts the element into a fixed
    box pinned over the rail (top/left/height set inline), so the rail keeps its
@@ -91,6 +157,22 @@
     justify-content: space-between;
     gap: clamp(0.2em, 0.3vw, 0.5em);
     font-size: clamp(0.75em, 0.9vw, 1em);
+    position: relative;
+}
+
+/* the whole row is the link: the padding, the bullet and the badge lie outside the anchor,
+   and a click there would land on the row and go nowhere. Only the hit area is stretched,
+   the anchor's own box and so the layout of the row stay as they are */
+.wx-sidebar .wx-sidebar-link > .wx-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+/* the controls of a row keep their own click above the stretched link */
+.wx-sidebar .wx-sidebar-link > :is(.btn, .wx-sidebar-options) {
+    position: relative;
+    z-index: 1;
 }
 
 .wx-sidebar .wx-sidebar-link:hover {
@@ -192,11 +274,6 @@
 .wx-sidebar > .wx-toolbar {
     background: none;
     padding: 0;
-}
-
-.wx-sidebar.wx-sidebar-reduced > .wx-toolbar > .wx-overflow {
-    flex-direction: column;
-    align-items: flex-start;
 }
 
 .wx-sidebar .hide {

@@ -148,6 +148,8 @@ The `ScrumSprintCtrl` class extends the agile toolset with a detailed dashboard 
 Beyond pure data presentation, the sprint dashboard offers advanced visual aids for monitoring team performance.
 
 Automatic burndown chart: Generates a responsive SVG line chart from the supplied actual and target values.
+Measured points: When `burndown.points` is supplied (`{ day, remaining, key?, title?, at?, now? }`, `day` a fraction of sprint days since the start), the actual line is drawn as steps through them and every completed item is a dot of its own with its key, title and moment as tooltip; the point marked `now` is today. Without points the daily `actual` values are drawn.
+Live figures: The card reads itself again, keeping the current figures on screen, whenever a `KanbanCtrl` or `ScrumBacklogCtrl` on the page announces a stored change (`webexpress.webui.Event.SAVED_EVENT`); bursts are gathered into one read. `ScrumTeamCtrl` follows the same announcements.
 Trend analysis: Automatically derives textual trend indicators ("on track", "behind", "ahead") based on the deviation from the ideal line.
 Capacity warnings: Automatically colors the progress bars when the committed story points exceed the team capacity.
 
@@ -215,4 +217,4 @@ document.body.appendChild(div);
 
 It is recommended to use `ScrumBacklogCtrl` as the primary planning tool, while `ScrumSprintCtrl` should be placed on dedicated dashboard or daily-scrum views.
 For offline scenarios or automated tests, use the static data injection via `<script type="application/json">` to eliminate network dependencies.
-Combining both components on an overview page ideally requires synchronized data handling in the background so that changes in the backlog are reflected immediately in the sprint dashboard.
+Combining both components on an overview page needs no wiring: the board and the backlog announce every stored change with `SAVED_EVENT`, and the sprint dashboard and the team row read themselves again.

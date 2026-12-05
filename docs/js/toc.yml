@@ -88,8 +88,8 @@
   href: password.md
 - name: Phone
   href: phone.md
-- name: Quickfilter
-  href: quickfilter.md
+- name: Quickbar
+  href: quickbar.md
 - name: Rating
   href: rating.md
 - name: Responsive
@@ -108,6 +108,8 @@
   href: sla.md
 - name: Slider
   href: slider.md
+- name: Slot
+  href: slot.md
 - name: SmartEdit
   href: smartedit.md
 - name: SmartView

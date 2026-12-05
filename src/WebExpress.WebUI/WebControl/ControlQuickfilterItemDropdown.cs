@@ -16,7 +16,7 @@ namespace WebExpress.WebUI.WebControl
     /// Grouping the options exclusively turns the dropdown into a single-choice
     /// filter, which keeps a long list of related filters compact.
     /// </summary>
-    public class ControlQuickfilterItemDropdown : IControlQuickfilterItem
+    public class ControlQuickfilterItemDropdown : IControlQuickbarItem
     {
         private readonly List<ControlQuickfilterItemDropdownItem> _items = [];
 

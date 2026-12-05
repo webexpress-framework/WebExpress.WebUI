@@ -1487,18 +1487,34 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
      * Adds a new node at the center of the current viewport.
      */
     _addNode() {
-        this._saveStateToHistory();
-        const center = this._viewportCenter();
-        const newNode = {
+        this.addNode({
             id: "n-" + Date.now() + this._idSuffix(),
             label: this._i18n("webexpress.webui:graph.new.node", "New Node"),
-            x: center.x,
-            y: center.y,
+        });
+    }
+
+    /**
+     * Inserts a node using its supplied identity and the normal undo and change lifecycle.
+     * @param {object} node The node definition with a unique identifier.
+     * @returns {boolean} Whether the node was inserted.
+     */
+    addNode(node) {
+        if (!node?.id || this._model.nodes.some(item => item.id === node.id)) {
+            return false;
+        }
+        this._saveStateToHistory();
+        const center = this._viewportCenter();
+        // whole numbers, as every later write-back to the model rounds and would nudge the node
+        const newNode = {
+            x: Math.round(center.x),
+            y: Math.round(center.y),
+            hasPosition: true,
             layout: "label-inside",
             shape: "rect",
             backgroundColor: "#ffffff",
             foregroundColor: "#000000",
-            uri: ""
+            uri: "",
+            ...node
         };
         this._model.nodes.push(newNode);
         this._deselectAll();
@@ -1509,6 +1525,7 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
         this.render();
         this._updateToolbarState();
         this._emitChangeSafe();
+        return true;
     }
 
     /**
@@ -2049,6 +2066,22 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
     _buildPhysics() {
         super._buildPhysics();
         this._physicsEnabled = false;
+
+        // a node without a stored position is placed once, where the user then sees it; the
+        // place is kept in the model, as every edit rebuilds the simulation from there and
+        // would otherwise lay such nodes out anew
+        for (const node of this._nodes) {
+            if (!node.hasPosition) {
+                // the model keeps whole numbers, so the node is shown where the model puts it
+                const modelNode = this._syncModelPosition(node);
+                if (modelNode) {
+                    node.x = modelNode.x + node.width / 2;
+                    node.y = modelNode.y + node.height / 2;
+                }
+                node.hasPosition = true;
+            }
+        }
+        this._updateGeometry();
         return false;
     }
 

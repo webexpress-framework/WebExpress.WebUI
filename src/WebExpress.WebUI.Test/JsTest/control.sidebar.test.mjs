@@ -170,6 +170,35 @@ test("wx-webui-sidebar marks the root rows of a section that holds a group", () 
     assert.equal(host.querySelectorAll(".wx-sidebar-bullet").length, 2, "the root leaf and the nested child are both marked");
 });
 
+test("wx-webui-sidebar opens a group without a target of its own from its whole row", () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    host.appendChild(group(rt, "branch", [link(rt, "child", null)]));
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const node = host.querySelector(".wx-sidebar-group");
+    node.querySelector(".wx-sidebar-link > a.wx-link").click();
+    assert.ok(node.classList.contains("wx-expanded"), "a click on the label opens the group");
+    assert.equal(node.querySelector(".wx-sidebar-caret").getAttribute("aria-expanded"), "true", "the caret reports the open group");
+});
+
+test("wx-webui-sidebar leaves a group with a target of its own to navigate on a row click", () => {
+    const rt = loadSidebar();
+    const branch = group(rt, "branch", [link(rt, "child", null)]);
+    branch.dataset.uri = "/branch";
+    const host = rt.document.createElement("div");
+    host.appendChild(branch);
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const node = host.querySelector(".wx-sidebar-group");
+    node.querySelector(".wx-sidebar-link > a.wx-link").click();
+    assert.ok(!node.classList.contains("wx-expanded"), "only the caret opens a group that is a destination itself");
+});
+
 test("wx-webui-sidebar keeps the marker inside the section that owns the tree", () => {
     const rt = loadSidebar();
     const host = rt.document.createElement("div");
@@ -218,7 +247,33 @@ test("wx-webui-sidebar draws the bullet with the dot of the icon set, the glyph 
     assert.equal(host.querySelector(".wx-sidebar-bullet").getAttribute("aria-hidden"), "true", "and it says nothing to a reader");
 });
 
-test("wx-webui-sidebar reveals a flyout while reduced and hides it on mouse-leave", () => {
+/**
+ * Waits until the hover delays of the sidebar have run out.
+ * @param {object} rt - The loaded runtime.
+ * @param {string} which - "open" or "close".
+ * @returns {Promise<void>} Resolves after the delay.
+ */
+function afterHoverDelay(rt, which) {
+    const delay = which === "open"
+        ? rt.wx.SidebarCtrl.HOVER_OPEN_DELAY
+        : rt.wx.SidebarCtrl.HOVER_CLOSE_DELAY;
+    return new Promise(resolve => setTimeout(resolve, delay + 20));
+}
+
+/**
+ * Dispatches a mouseover whose target is the given element, as the browser does when the
+ * pointer moves onto it.
+ * @param {object} rt - The loaded runtime.
+ * @param {object} listener - The element the listener sits on.
+ * @param {object} target - The element under the pointer.
+ */
+function mouseOver(rt, listener, target) {
+    const event = new rt.sandbox.Event("mouseover");
+    event.target = target;
+    listener.dispatchEvent(event);
+}
+
+test("wx-webui-sidebar reveals a flyout once the pointer rests on the rail and hides it after leaving", async () => {
     const rt = loadSidebar();
     const host = rt.document.createElement("div");
     host.appendChild(link(rt, "home", null));
@@ -230,13 +285,53 @@ test("wx-webui-sidebar reveals a flyout while reduced and hides it on mouse-leav
 
     const wrapper = host.querySelector(".wx-sidebar-wrapper");
     wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
-    assert.ok(host.classList.contains("wx-sidebar-flyout"), "hovering the item area opens the flyout");
+    assert.ok(!host.classList.contains("wx-sidebar-flyout"), "a pointer only crossing the rail opens nothing yet");
+
+    await afterHoverDelay(rt, "open");
+    assert.ok(host.classList.contains("wx-sidebar-flyout"), "resting on the item area opens the flyout");
 
     host.dispatchEvent(new rt.sandbox.Event("mouseleave"));
+    assert.ok(host.classList.contains("wx-sidebar-flyout"), "a pointer overshooting the edge for a moment keeps it open");
+
+    await afterHoverDelay(rt, "close");
     assert.ok(!host.classList.contains("wx-sidebar-flyout"), "leaving closes the flyout");
 });
 
-test("wx-webui-sidebar does not open a flyout when the footer toolbar is hovered", () => {
+test("wx-webui-sidebar keeps the flyout shut for a pointer that leaves before the delay", async () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    host.appendChild(link(rt, "home", null));
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const wrapper = host.querySelector(".wx-sidebar-wrapper");
+    wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    host.dispatchEvent(new rt.sandbox.Event("mouseleave"));
+
+    await afterHoverDelay(rt, "open");
+    assert.ok(!host.classList.contains("wx-sidebar-flyout"), "the pending open is dropped on leave");
+});
+
+test("wx-webui-sidebar keeps the flyout open when the pointer comes back in time", async () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    host.appendChild(link(rt, "home", null));
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const wrapper = host.querySelector(".wx-sidebar-wrapper");
+    wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    await afterHoverDelay(rt, "open");
+
+    host.dispatchEvent(new rt.sandbox.Event("mouseleave"));
+    host.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    await afterHoverDelay(rt, "close");
+    assert.ok(host.classList.contains("wx-sidebar-flyout"), "coming back cancels the close");
+});
+
+test("wx-webui-sidebar does not open a flyout when the footer toolbar is hovered", async () => {
     const rt = loadSidebar();
     const host = rt.document.createElement("div");
     host.appendChild(link(rt, "home", null));
@@ -247,10 +342,11 @@ test("wx-webui-sidebar does not open a flyout when the footer toolbar is hovered
     // the footer toolbar is a sibling of the item area, so entering the sidebar
     // element outside the wrapper must not reveal the flyout
     host.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    await afterHoverDelay(rt, "open");
     assert.ok(!host.classList.contains("wx-sidebar-flyout"), "hovering the sidebar chrome does not open the flyout");
 });
 
-test("wx-webui-sidebar does not open a flyout when expanded", () => {
+test("wx-webui-sidebar does not open a flyout when expanded", async () => {
     const rt = loadSidebar();
     const host = rt.document.createElement("div");
     host.appendChild(link(rt, "home", null));
@@ -261,10 +357,11 @@ test("wx-webui-sidebar does not open a flyout when expanded", () => {
 
     const wrapper = host.querySelector(".wx-sidebar-wrapper");
     wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    await afterHoverDelay(rt, "open");
     assert.ok(!host.classList.contains("wx-sidebar-flyout"), "an expanded sidebar has no hover flyout");
 });
 
-test("wx-webui-sidebar closes the flyout when a navigation link inside it is clicked", () => {
+test("wx-webui-sidebar closes the flyout on escape", async () => {
     const rt = loadSidebar();
     const host = rt.document.createElement("div");
     host.appendChild(link(rt, "home", null));
@@ -274,6 +371,104 @@ test("wx-webui-sidebar closes the flyout when a navigation link inside it is cli
 
     const wrapper = host.querySelector(".wx-sidebar-wrapper");
     wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    await afterHoverDelay(rt, "open");
+    assert.ok(host.classList.contains("wx-sidebar-flyout"), "the flyout is open");
+
+    const escape = new rt.sandbox.Event("keydown");
+    escape.key = "Escape";
+    host.dispatchEvent(escape);
+    assert.ok(!host.classList.contains("wx-sidebar-flyout"), "escape puts the flyout away");
+});
+
+test("wx-webui-sidebar keeps a link in icon mode in the rail, named by a tooltip", () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    const kind = link(rt, "Issues", null);
+    kind.dataset.mode = "icon";
+    kind.dataset.icon = "wx-icon-issues";
+    host.appendChild(kind);
+    host.appendChild(link(rt, "Recent", null));
+    rt.document.body.appendChild(host);
+
+    const ctrl = new rt.wx.SidebarCtrl(host);
+
+    const rows = host.querySelectorAll(".wx-sidebar-link");
+    const issues = rows.find(r => r.querySelector(".wx-label").textContent === "Issues");
+    const recent = rows.find(r => r.querySelector(".wx-label").textContent === "Recent");
+
+    assert.notEqual(issues.style.display, "none", "the icon link stays in the rail");
+    assert.ok(issues.classList.contains("wx-sidebar-rail"), "and is drawn as an icon of the rail");
+    assert.equal(issues.querySelector("a.wx-link").title, "Issues", "its tooltip names it while the label is folded away");
+    assert.equal(recent.style.display, "none", "a link of the default mode leaves the rail");
+
+    ctrl.expand();
+    assert.ok(!issues.classList.contains("wx-sidebar-rail"), "the expanded sidebar draws the full row");
+    assert.ok(!issues.querySelector("a.wx-link").hasAttribute("title"), "and the label names it again");
+    assert.notEqual(recent.style.display, "none", "the other links come back");
+});
+
+test("wx-webui-sidebar gives a rail link without an icon its first letter", () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    const plain = link(rt, "polls", null);
+    plain.dataset.mode = "icon";
+    host.appendChild(plain);
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    assert.equal(host.querySelector(".wx-icon-container").dataset.initial, "P", "the initial stands in for the icon");
+});
+
+test("wx-webui-sidebar leaves the flyout shut while the pointer rests on an icon of the rail", async () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    const kind = link(rt, "Issues", null);
+    kind.dataset.mode = "icon";
+    kind.dataset.icon = "wx-icon-issues";
+    host.appendChild(kind);
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const wrapper = host.querySelector(".wx-sidebar-wrapper");
+    const anchor = host.querySelector("a.wx-link");
+    wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    mouseOver(rt, wrapper, anchor);
+    await afterHoverDelay(rt, "open");
+    assert.ok(!host.classList.contains("wx-sidebar-flyout"), "an icon of the rail is a destination, not a way into the flyout");
+
+    mouseOver(rt, wrapper, wrapper);
+    await afterHoverDelay(rt, "open");
+    assert.ok(host.classList.contains("wx-sidebar-flyout"), "the free space of the rail opens it");
+});
+
+test("wx-webui-sidebar drops a pending flyout when the rail is pressed", async () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    host.appendChild(link(rt, "home", null));
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const wrapper = host.querySelector(".wx-sidebar-wrapper");
+    wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    host.dispatchEvent(new rt.sandbox.Event("pointerdown"));
+    await afterHoverDelay(rt, "open");
+    assert.ok(!host.classList.contains("wx-sidebar-flyout"), "a click lands where it was aimed");
+});
+
+test("wx-webui-sidebar closes the flyout when a navigation link inside it is clicked", async () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    host.appendChild(link(rt, "home", null));
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const wrapper = host.querySelector(".wx-sidebar-wrapper");
+    wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    await afterHoverDelay(rt, "open");
     assert.ok(host.classList.contains("wx-sidebar-flyout"), "the flyout is open");
 
     // simulate the click bubbling from the anchor up to the sidebar listener
@@ -284,7 +479,7 @@ test("wx-webui-sidebar closes the flyout when a navigation link inside it is cli
     assert.ok(!host.classList.contains("wx-sidebar-flyout"), "choosing a link dismisses the flyout");
 });
 
-test("wx-webui-sidebar honors data-hover-expanded=false by suppressing the flyout", () => {
+test("wx-webui-sidebar honors data-hover-expanded=false by suppressing the flyout", async () => {
     const rt = loadSidebar();
     const host = rt.document.createElement("div");
     host.setAttribute("data-hover-expanded", "false");
@@ -295,6 +490,7 @@ test("wx-webui-sidebar honors data-hover-expanded=false by suppressing the flyou
 
     const wrapper = host.querySelector(".wx-sidebar-wrapper");
     wrapper.dispatchEvent(new rt.sandbox.Event("mouseenter"));
+    await afterHoverDelay(rt, "open");
     assert.ok(!host.classList.contains("wx-sidebar-flyout"), "the flyout stays closed when hover-expand is disabled");
 });
 

@@ -41,11 +41,12 @@ The initialization is handled declaratively through the HTML structure. The host
 
 ### Host Element
 
-The host element requires no specific attributes. The optional `data-layout` attribute selects the layout used to render the switcher:
+The host element requires no specific attributes. The optional `data-layout` attribute selects the layout used to render the switcher, `data-switch-target` where it is placed:
 
-|Attribute      |Values                       |Description
-|---------------|-----------------------------|------------------------------------------------------------------------
-|`data-layout`  |`default`, `togglegroup`     |Controls how view switching is rendered. Defaults to `default`.
+|Attribute            |Values                         |Description
+|---------------------|-------------------------------|------------------------------------------------------------------------
+|`data-layout`        |`default`, `togglegroup`       |Controls how view switching is rendered. Defaults to `default`.
+|`data-switch-target` |`slot:<name>`, a css selector  |Places the toolbar with the switch into that target instead of the first row of the view, for example `slot:tab-toolbar` into the header of the enclosing tab, where it is shown while the view is (see [Slot](slot.md)). Without a target, or when it does not exist, the toolbar stays in the view. Server side: `ControlView.SwitchTarget`, for example `SlotTarget.TabToolbar`.
 
 ### Child Elements
 

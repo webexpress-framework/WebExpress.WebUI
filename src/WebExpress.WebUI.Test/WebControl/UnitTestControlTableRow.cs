@@ -173,5 +173,30 @@ namespace WebExpress.WebUI.Test.WebControl
 
             AssertExtensions.EqualWithPlaceholders(@"<div class=""wx-table-row""><div class=""wx-table-row""></div></div>", html);
         }
+
+        /// <summary>
+        /// Tests that a row carries the fields that arrange it, and that a row without fields
+        /// carries no attribute for them.
+        /// </summary>
+        [Fact]
+        public void Fields()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var row = new ControlTableRow("t2");
+            row.Fields["parent"] = "t1";
+
+            // act
+            var html = row.Render(context, visualTree).ToString();
+            var plain = new ControlTableRow("t3").Render(context, visualTree).ToString();
+
+            // validation
+            Assert.Contains("data-wx-fields=", html);
+            Assert.Contains("parent", html);
+            Assert.Contains("t1", html);
+            Assert.DoesNotContain("data-wx-fields", plain);
+        }
     }
 }

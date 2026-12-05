@@ -102,6 +102,28 @@
     overflow-y: auto;
 }
 
+/* The detail body hands its height on to a filling region of the page it loads,
+   the way the shell hands its own down to the region (webexpress.webapp.css). The
+   shell's chain ends at this region, so without this a loaded page holding a
+   master-detail, a table or an editor that fills lands on its viewport fallback,
+   and the body scrolls around a region that scrolls itself: two scrollbars, three
+   with a master-detail nested in the detail of another.
+
+   The chain starts anew in every detail body and ends at the next filling region
+   below it, which is what the scope limit says: a nested master-detail keeps its
+   split rather than becoming a column, and its own detail body hands down in turn.
+   The guards are the shell's: nothing hidden is revealed, and no inactive tab pane
+   is laid out beside the active one. */
+@scope (.wx-master-detail .wx-detail-body) to (.wx-master-detail-fill, .wx-fill) {
+    :scope:has(.wx-master-detail-fill, .wx-fill),
+    :has(.wx-master-detail-fill, .wx-fill):not([hidden]):not(.tab-pane:not(.active)) {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+}
+
 /* Swapping the detail from one item to the next. The frame keeps the previous
    detail on screen until the next one is ready, so the two exchange in one step
    and only the arrival is animated - a short rise into place that reads as a
@@ -140,6 +162,24 @@
     min-height: 2.125rem;
     padding: 0.125rem 0.5rem;
     background-color: transparent;
+}
+
+/* The loading indicator is the one the table shows: a thin striped bar across
+   the top. It keeps its height while hidden, so the detail below does not jump
+   each time a load starts or ends. */
+.wx-master-detail .wx-detail-progress {
+    flex: 0 0 auto;
+    height: 0.25rem;
+    border-radius: 0;
+    visibility: hidden;
+}
+
+.wx-master-detail .wx-detail-progress .progress-bar {
+    width: 100%;
+}
+
+.wx-master-detail.wx-md-loading .wx-detail-progress {
+    visibility: visible;
 }
 
 /* A detail that may not be closed has nothing to put in the bar outside the

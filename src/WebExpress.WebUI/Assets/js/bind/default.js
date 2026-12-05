@@ -176,17 +176,39 @@
         }
     });
 
-    // filter bind - reacts to global CHANGE_FILTER_EVENT and forwards active filters to the bound control
-    webexpress.webui.Binds.register("filter", {
+    // quickbar bind - makes the bound control follow the quickbar of its scope: the active
+    // filters through filter(), the sort, grouping and hierarchy through their setters
+    webexpress.webui.Binds.register("quickbar", {
         bind(element, controller) {
-            document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, () => {
+            const registry = webexpress.webui.FilterRegistry.forElement(element);
+            const unfollow = webexpress.webui.ArrangeRegistry.follow(element, () => controller.getInstanceByElement(element));
+            const apply = () => {
+                if (!element.isConnected) {
+                    return;
+                }
                 const instance = controller.getInstanceByElement(element);
                 if (typeof instance?.filter === "function") {
-                    instance.filter(webexpress.webui.FilterRegistry.getActiveFilters());
+                    instance.filter(registry.getActiveFilters());
                 } else {
                     element.dispatchEvent(new Event("change", { bubbles: true }));
                 }
+            };
+            const onChange = (event) => {
+                // a search box announces the same event type without an active filter list
+                if (Array.isArray(event.detail?.activeFilters) && (event.detail.scope || "") === registry.scope) {
+                    apply();
+                }
+            };
+            document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, onChange);
+            // the listener lives on the document, so it would outlive a bound element that is
+            // rebuilt with its view or frame; the controller runs this once the element is gone
+            (element._wxCleanup = element._wxCleanup || []).push(() => {
+                document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, onChange);
+                unfollow();
             });
+            if (registry.scope && registry.getActiveFilters().length) {
+                queueMicrotask(apply);
+            }
         }
     });
 

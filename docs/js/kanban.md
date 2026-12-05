@@ -34,6 +34,7 @@ The board is parsed from the static DOM. The host carries the column and board f
 | `data-configurable-board`| When `"true"`, the board `…` menu offers **Settings** (the WQL filter).                  | `data-configurable-board="true"`
 | `data-configurable-swimlane`| When `"true"`, the swimlane `…` menu offers **Settings** (the swimlane WQL filter).   | `data-configurable-swimlane="true"`
 | `data-filter`           | The initial WQL filter shown in the settings dialog (REST boards seed it from the server).| `data-filter="priority = 'high'"`
+| `data-menu-target`      | Places the board `…` menu into that target instead of a row above the columns, for example `slot:tab-toolbar` into the header of the enclosing tab, where it is shown while the board is (see [Slot](slot.md)). Without a target, or when it does not exist, the menu keeps its row. Server side: `ControlDataKanban.MenuTarget`. | `data-menu-target="slot:tab-toolbar"`
 
 A column, a swimlane and a card each accept an optional `data-badge` (with `data-badge-color` for a system color class or `data-badge-style` for an inline color) that renders a small trailing badge in the header, mirroring the tab header badge.
 

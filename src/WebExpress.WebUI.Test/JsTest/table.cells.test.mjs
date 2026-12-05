@@ -136,7 +136,8 @@ test("wx-webui-table keeps a markup cell as markup, sorts it by its text and kee
     assert.ok(String(cell.class).includes("extra"), "unlike a panel, the cell keeps its classes");
 
     ctrl.orderRows(Object.assign(ctrl._columns[0], { sort: "asc" }));
-    assert.deepEqual(ctrl._rows.map((r) => r.cells[0].text), ["Emma", "Grace", "Steve"]);
+    assert.deepEqual(ctrl._visibleRowsFlat().map((r) => r.cells[0].text), ["Emma", "Grace", "Steve"]);
+    assert.deepEqual(ctrl._rows.map((r) => r.cells[0].text), ["Steve", "Emma", "Grace"], "the rows keep their source order, so lifting the sort restores it");
 });
 
 test("wx-webui-table sorts a cell panel by its text rather than its markup", () => {
@@ -161,7 +162,7 @@ test("wx-webui-table sorts a cell panel by its text rather than its markup", () 
     const ctrl = new rt.wx.TableCtrl(element);
     ctrl.orderRows(Object.assign(ctrl._columns[0], { sort: "asc" }));
 
-    assert.deepEqual(ctrl._rows.map((r) => r.cells[0].text), ["Emma", "Grace", "Steve"]);
+    assert.deepEqual(ctrl._visibleRowsFlat().map((r) => r.cells[0].text), ["Emma", "Grace", "Steve"]);
 });
 
 test("wx-webui-table passes a row option on with its label and full action payload", () => {

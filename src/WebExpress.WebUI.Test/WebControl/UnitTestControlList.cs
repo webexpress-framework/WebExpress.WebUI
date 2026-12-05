@@ -154,5 +154,30 @@ namespace WebExpress.WebUI.Test.WebControl
             Assert.Contains(@"data-title=""Characters""", html);
             Assert.Contains(@"data-sortable=""true""", html);
         }
+
+        /// <summary>
+        /// Tests that a list item carries the fields that arrange it, and that an item without
+        /// fields carries no attribute for them.
+        /// </summary>
+        [Fact]
+        public void ItemFields()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var item = new ControlListItem("t2");
+            item.Fields["owner"] = "anna";
+
+            // act
+            var html = item.Render(context, visualTree).ToString();
+            var plain = new ControlListItem("t3").Render(context, visualTree).ToString();
+
+            // validation
+            Assert.Contains("data-wx-fields=", html);
+            Assert.Contains("owner", html);
+            Assert.Contains("anna", html);
+            Assert.DoesNotContain("data-wx-fields", plain);
+        }
     }
 }

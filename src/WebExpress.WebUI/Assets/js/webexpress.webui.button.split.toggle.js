@@ -16,6 +16,8 @@ webexpress.webui.ButtonSplitToggleCtrl = class extends webexpress.webui.ButtonCt
         this._iconExpand = element.dataset.iconExpand || "angles-right";
         this._imageCollapse = element.dataset.imageCollapse || null;
         this._imageExpand = element.dataset.imageExpand || null;
+        // a hover text of the author's own wins over the one that follows the state
+        this._title = element.dataset.title || null;
 
         // initial collapsed state: expanded (false)
         this._collapsed = false;
@@ -72,6 +74,11 @@ webexpress.webui.ButtonSplitToggleCtrl = class extends webexpress.webui.ButtonCt
             this._element.setAttribute("aria-label", this._i18n("webexpress.webui:split.toggle", "Show or hide the side pane"));
         }
         this._element.setAttribute("aria-expanded", this._collapsed ? "false" : "true");
+
+        // the hover text says what a click does next, so the arrows need no guessing
+        this._element.title = this._title || (this._collapsed
+            ? this._i18n("webexpress.webui:split.expand", "Expand the side pane")
+            : this._i18n("webexpress.webui:split.collapse", "Collapse the side pane"));
     }
 
     /**

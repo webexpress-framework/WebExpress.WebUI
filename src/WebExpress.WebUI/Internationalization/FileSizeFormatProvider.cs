@@ -101,13 +101,16 @@ namespace WebExpress.WebUI.Internationalization
                 suffix = " B";
             }
 
-            var precision = format.Substring(2);
-            if (string.IsNullOrEmpty(precision))
+            // the digits after the prefix give the decimals; plain "fs" keeps the one decimal
+            // every existing caller was written against
+            if (!int.TryParse(format.AsSpan(fileSizeFormat.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var precision))
             {
-                precision = "2";
+                precision = 1;
             }
 
-            return string.Format("{0} {1}", size.ToString("#,0.0", Culture), suffix);
+            var pattern = precision > 0 ? "#,0." + new string('0', precision) : "#,0";
+
+            return string.Format("{0} {1}", size.ToString(pattern, Culture), suffix);
         }
 
         /// <summary>

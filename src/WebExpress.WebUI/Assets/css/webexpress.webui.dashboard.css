@@ -44,6 +44,18 @@
     margin-bottom: 0.75rem;
 }
 
+/* a menu on its way to its target (data-menu-target) takes no row meanwhile */
+.wx-dashboard-toolbar.wx-board-menu-pending {
+    display: none;
+}
+
+/* placed in a slot, for example the header of the tab, the menu is one tool among
+   the others there and keeps no row spacing of its own */
+.wx-slot-item > .wx-dashboard-toolbar {
+    position: static;
+    margin: 0;
+}
+
 /* the "…" menu container; its dropdown is a native popover anchored to the
    trigger, so the container only sizes the trigger */
 .wx-dashboard-menu {

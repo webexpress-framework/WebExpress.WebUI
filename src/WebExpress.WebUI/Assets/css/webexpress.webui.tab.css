@@ -41,8 +41,18 @@
     flex: 0 0 auto;
 }
 
-.wx-tab-tools:empty {
+/* the slot tab-toolbar is always rendered; while nothing is shown in it the tools
+   count as empty */
+.wx-tab-tools:empty,
+.wx-tab-tools:not(:has(> :not(.wx-slot:not([data-wx-slot-occupied])))) {
     display: none;
+}
+
+/* the switch of a view placed into the tab header sits on the line of the tabs, without
+   the padding and the rule of the row it brings from the view */
+.wx-tab-tools .wx-slot > .wx-slot-item > .wx-view-toolbar {
+    padding: 0 0.25rem;
+    border-bottom: 0;
 }
 
 /* a toolbar taller than the tabs stretches the list, but not the tabs in it; bordered
