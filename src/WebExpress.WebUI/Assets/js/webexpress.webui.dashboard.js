@@ -40,6 +40,12 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
     _menuTarget = "";
     _menuSlot = null;
 
+    // the query a bound search box (search bind) and quickbar (quickbar bind) apply to
+    // the queryable widgets; filters stay null until the quickbar names them, and are
+    // read from the registry of the board's scope until then. the revision counts the
+    // changes, so a widget can tell a repeated query from the one it already shows
+    _query = { search: "", searchType: "basic", filters: null, revision: 0 };
+
     /**
      * Initializes the dashboard control.
      * @param {HTMLElement} element - The root element for the dashboard.
@@ -82,6 +88,92 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
         this._settingsDialog?.destroy();
         this._settingsDialog = null;
         super.destroy();
+    }
+
+    /**
+     * Gets the query the queryable widgets of the board apply: the term of the bound
+     * search box and the active filters of the bound quickbar.
+     * @returns {{search: string, searchType: string, filters: string[], revision: number}} A copy of the query.
+     */
+    get query() {
+        const filters = this._query.filters
+            ?? webexpress.webui.FilterRegistry?.forElement(this._element)?.getActiveFilters?.()
+            ?? [];
+
+        return {
+            search: this._query.search,
+            searchType: this._query.searchType,
+            filters: [...filters].sort(),
+            revision: this._query.revision
+        };
+    }
+
+    /**
+     * Applies the term of a bound search box (search bind) to the queryable widgets.
+     * @param {string} term - The search term or expression.
+     * @param {string} [type="basic"] - "basic" for a plain term, "wql" for an expression.
+     */
+    search(term, type = "basic") {
+        this._query = {
+            ...this._query,
+            search: term == null ? "" : String(term),
+            searchType: type === "wql" ? "wql" : "basic",
+            revision: this._query.revision + 1
+        };
+        this._refreshQueryable();
+    }
+
+    /**
+     * Applies the active filters of a bound quickbar (quickbar bind) to the queryable
+     * widgets. A repeated selection is applied as well: the definition of a selected
+     * filter may have changed.
+     * @param {string|string[]} filters - The active filter ids, as an array or comma separated.
+     */
+    filter(filters) {
+        const list = Array.isArray(filters) ? filters : String(filters ?? "").split(",");
+
+        this._query = {
+            ...this._query,
+            filters: list.map((id) => String(id).trim()).filter(Boolean),
+            revision: this._query.revision + 1
+        };
+        this._refreshQueryable();
+    }
+
+    /**
+     * Tells whether a widget applies the board's query, as its registered type declares
+     * through queryable (true, or a function of the widget).
+     * @param {object} widgetData - The widget.
+     * @returns {boolean} True when the widget follows the search and the quickbar.
+     */
+    _isQueryable(widgetData) {
+        const queryable = webexpress.webui.DashboardWidgets.get(widgetData?.id)?.queryable;
+
+        return typeof queryable === "function" ? queryable(widgetData) === true : queryable === true;
+    }
+
+    /**
+     * Draws the bodies of the queryable widgets again for the current query; the rest of
+     * the board, its other widgets and an open rename stay as they are.
+     */
+    _refreshQueryable() {
+        const query = this.query;
+        const cards = new Map(Array.from(this._element.querySelectorAll(".wx-dashboard-widget-card"))
+            .map((card) => [card.dataset.instanceId, card]));
+
+        for (const column of this._columns) {
+            for (const widget of column.widgets || []) {
+                const definition = webexpress.webui.DashboardWidgets.get(widget.id);
+                const body = cards.get(String(widget.instanceId))?.querySelector(":scope > .card-body");
+
+                if (!body || typeof definition?.render !== "function" || !this._isQueryable(widget)) {
+                    continue;
+                }
+
+                body.replaceChildren();
+                definition.render(body, widget, query);
+            }
+        }
     }
 
     /**
@@ -351,6 +443,11 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
         }
 
         el.appendChild(row);
+
+        // a board holding a widget that follows the search and the quickbar says so, so a
+        // page can show its query surface only while there is something it would narrow
+        el.classList.toggle("wx-dashboard-queryable",
+            this._columns.some((column) => (column.widgets || []).some((widget) => this._isQueryable(widget))));
     }
 
     /**
@@ -1523,8 +1620,14 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
         const body = document.createElement("div");
         body.className = "card-body overflow-auto";
 
+        if (this._isQueryable(widgetData)) {
+            cardEl.classList.add("wx-dashboard-widget-queryable");
+        }
+
         if (typeof registeredWidget.render === "function") {
-            registeredWidget.render(body, widgetData);
+            // the query is what a bound search box and quickbar ask for; a widget that does
+            // not declare itself queryable may ignore it
+            registeredWidget.render(body, widgetData, this.query);
         } else if (widgetData.content) {
             // moving the nodes out of the previous card keeps their control instances:
             // the controller only tears down what is still in the discarded subtree

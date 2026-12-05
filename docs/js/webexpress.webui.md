@@ -606,7 +606,8 @@ The `DashboardWidgets` singleton manages dashboard widget definitions. The `Dash
 |`removable`    |`false` hides the **Delete** entry for this type (default `true`).
 |`configurable` |`false` hides the **Settings** entry for this type (default `true`).
 |`settings`     |Optional array of settings fields appended to the settings dialog after the shared name and color.
-|`render`       |`function(container, data)` that builds the widget body. `data.title` / `data.color` carry the name and accent, `data.params` the persisted settings.
+|`queryable`    |`true` (or a function of the widget returning `true`) when the widget follows the search box and the quickbar bound to the board; see *Query* below.
+|`render`       |`function(container, data, query)` that builds the widget body. `data.title` / `data.color` carry the name and accent, `data.params` the persisted settings, `query` the board's current query.
 
 Each `settings` field is `{ key, label, type, default? }` with `type` one of `text`, `number` (`min` / `max` / `step`), `select` (`options: [{ value, label }]`), `checkbox` or `color`. Edited values are written back into the widget's `params` as strings.
 
@@ -619,6 +620,29 @@ webexpress.webui.DashboardWidgets.register("widget_scrum_velocity", {
     ],
     render: function (container, data) {
         // data.params.maxSprints, data.title, data.color …
+    }
+});
+```
+
+### Query
+
+A board takes the term of a search box and the selection of a quickbar through the standard binds (`BindSearch`, `BindQuickbar`): `DashboardCtrl` offers `search(term, type)` and `filter(filters)` and keeps the result as its `query`:
+
+|Field        |Description
+|-------------|--------------------------------------------------------------
+|`search`     |The term or expression of the search box, `""` when empty.
+|`searchType` |`basic` for a plain term, `wql` for an expression.
+|`filters`    |The active quickfilter ids, sorted. Until the quickbar names them, they are read from the filter registry of the board's scope.
+|`revision`   |Counts the changes; a repeated selection (the definition of an active filter changed) has a new revision.
+
+Every renderer receives the query as its third argument. When it changes, the board empties the bodies of the **queryable** widgets and calls their `render` again; other widgets and the rest of the board stay. The board carries the class `wx-dashboard-queryable` while it holds a queryable widget and each such card `wx-dashboard-widget-queryable`, so a page can show its query surface only while there is something it would narrow (`.host:not(:has(.wx-dashboard-queryable)) .search { display: none; }`). What the query means is the widget's business: it typically sends it along when it asks the server for its content.
+
+```javascript
+webexpress.webui.DashboardWidgets.register("widget_open_tickets", {
+    title: "Open tickets",
+    queryable: true,
+    render: function (container, data, query) {
+        // ask the server for the tickets matching query.search / query.filters
     }
 });
 ```

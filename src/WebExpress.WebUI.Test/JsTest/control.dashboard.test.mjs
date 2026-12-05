@@ -608,3 +608,88 @@ test("a new column takes an average width and the others keep their proportions"
     assert.equal(ctrl._columns.map((c) => c.size).join(","), "0.5fr,1.5fr,1fr",
         "a percentage would have left the new column a sliver of the row");
 });
+
+/**
+ * Builds a board with one queryable and one plain widget whose renderers record
+ * every call, the way an application registers widgets that follow a bound
+ * search box and quickbar.
+ * @returns {object} The runtime, the host, the control and the recorded calls.
+ */
+function queryBoard() {
+    const rt = runtime();
+    const calls = { queried: [], plain: 0 };
+
+    rt.wx.DashboardWidgets.register("test_queried", {
+        queryable: true,
+        render(body, data, query) {
+            calls.queried.push(query);
+            body.textContent = "q:" + (query?.search ?? "");
+        }
+    });
+    rt.wx.DashboardWidgets.register("test_plain", {
+        render(body) {
+            calls.plain++;
+            body.textContent = "plain";
+        }
+    });
+
+    const host = rt.createElement("div");
+    host.dataset.columns = "a,b";
+
+    for (const [column, type] of [["0", "test_queried"], ["1", "test_plain"]]) {
+        const widget = rt.createElement("div");
+        widget.className = "wx-dashboard-widget";
+        widget.dataset.column = column;
+        widget.dataset.widget = type;
+        host.appendChild(widget);
+    }
+
+    rt.document.body.appendChild(host);
+    const ctrl = new rt.wx.DashboardCtrl(host);
+
+    return { ...rt, host, ctrl, calls };
+}
+
+test("a board marks itself and its queryable widgets, and hands every renderer the query", () => {
+    const { host, calls } = queryBoard();
+
+    assert.ok(host.classList.contains("wx-dashboard-queryable"), "the page can show its query surface");
+    const cards = host.querySelectorAll(".wx-dashboard-widget-card");
+    assert.ok(cards[0].classList.contains("wx-dashboard-widget-queryable"));
+    assert.ok(!cards[1].classList.contains("wx-dashboard-widget-queryable"));
+    assert.equal(calls.queried.length, 1);
+    assert.equal(calls.queried[0].search, "");
+    assert.equal(calls.queried[0].searchType, "basic");
+    assert.deepEqual([...calls.queried[0].filters], []);
+});
+
+test("a search and a filter redraw the queryable widgets only, each with a new revision", () => {
+    const { host, ctrl, calls } = queryBoard();
+    const plainBody = host.querySelectorAll(".wx-dashboard-widget-card .card-body")[1];
+
+    ctrl.search("mail", "wql");
+    ctrl.filter("qf_mine, qf_starred");
+    ctrl.filter(["qf_starred", "qf_mine"]);
+
+    assert.equal(calls.queried.length, 4);
+    assert.equal(calls.plain, 1, "a widget that does not follow the query is left alone");
+    assert.equal(plainBody.textContent, "plain");
+    const [, searched, filtered, repeated] = calls.queried;
+    assert.equal(searched.search, "mail");
+    assert.equal(searched.searchType, "wql");
+    assert.deepEqual([...filtered.filters], ["qf_mine", "qf_starred"]);
+    assert.deepEqual([...repeated.filters], [...filtered.filters], "a repeated selection reaches the widget");
+    assert.ok(repeated.revision > filtered.revision && filtered.revision > searched.revision);
+    assert.equal(host.querySelector(".wx-dashboard-widget-queryable .card-body").textContent, "q:mail");
+});
+
+test("a board without a queryable widget does not ask for a query surface", () => {
+    const rt = runtime();
+    const host = rt.createElement("div");
+    host.dataset.columns = "a";
+    rt.document.body.appendChild(host);
+
+    new rt.wx.DashboardCtrl(host);
+
+    assert.ok(!host.classList.contains("wx-dashboard-queryable"));
+});
