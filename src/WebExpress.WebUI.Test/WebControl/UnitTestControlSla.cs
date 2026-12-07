@@ -466,13 +466,13 @@ namespace WebExpress.WebUI.Test.WebControl
         /// only when it was given one, so panels without a key share theirs.
         /// </summary>
         [Fact]
-        public void StorageKey()
+        public void PersistKey()
         {
             // arrange
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var context = UnitTestControlFixture.CreateRenderContextMock();
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var own = new ControlSla("own", CreateControl("a")) { StorageKey = _ => "dashboard.sla" };
+            var own = new ControlSla("own", CreateControl("a")) { PersistKey = _ => "dashboard.sla" };
             var shared = new ControlSla("shared", CreateControl("b"));
 
             // act
@@ -480,8 +480,8 @@ namespace WebExpress.WebUI.Test.WebControl
             var sharedHtml = shared.Render(context, visualTree).ToString();
 
             // validation
-            Assert.Contains(@"data-storage-key=""dashboard.sla""", ownHtml);
-            Assert.DoesNotContain("data-storage-key", sharedHtml);
+            Assert.Contains(@"data-persist-key=""dashboard.sla""", ownHtml);
+            Assert.DoesNotContain("data-persist-key", sharedHtml);
         }
     }
 }

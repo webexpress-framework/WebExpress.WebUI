@@ -173,3 +173,17 @@ test("the folded state is remembered for the next panel", () => {
     assert.ok(next.ctrl.collapsed, "the reader's choice follows to the next panel");
     assert.ok(next.host.classList.contains("wx-sla-group-collapsed"));
 });
+
+test("a panel with a persist key of its own folds alone", () => {
+    const runtime = load();
+    const own = build(runtime, ["fulfilled"]);
+
+    // the stub keeps dataset apart from the attributes; the browser reads data-persist-key here
+    own.host.dataset.persistKey = "dashboard.sla";
+    own.ctrl.collapsed = true;
+
+    const shared = build(runtime, ["fulfilled"]);
+
+    assert.ok(!shared.ctrl.collapsed, "the shared key was left alone");
+    assert.equal(runtime.wx.LocalStorage.getJson("dashboard.sla"), true, "the choice is kept under the own key");
+});

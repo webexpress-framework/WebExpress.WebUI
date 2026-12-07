@@ -548,13 +548,13 @@ webexpress.webui.SlaGroupCtrl = class extends webexpress.webui.Ctrl {
 
     /**
      * Returns the key the folded state of a panel is remembered under: the one named by
-     * data-storage-key, else the shared key, so the choice follows the reader to every
+     * data-persist-key, else the shared key, so the choice follows the reader to every
      * panel (the host id is generated per page and would forget it).
      * @param {HTMLElement} element - The host element.
      * @returns {string} The storage key.
      */
     static _storageKey(element) {
-        const own = element && element.dataset ? element.dataset.storageKey : null;
+        const own = element && element.dataset ? element.dataset.persistKey : null;
         return own || webexpress.webui.SlaGroupCtrl.STORAGE_KEY;
     }
 

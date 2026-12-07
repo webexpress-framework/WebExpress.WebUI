@@ -53,7 +53,7 @@ The status is **decided in a fixed order**: a manually settled cycle wins over e
 | `ShowActions`      | `bool`                  | Whether the pause, resume and settle buttons are rendered. Defaults to `true`.
 | `Live`             | `bool`                  | Whether the client keeps the widget running. Defaults to `true`; switched off, the widget stays exactly as the server rendered it.
 | `ShowSummary`      | `bool`                  | Whether the panel shows the summary of the agreements it frames. Defaults to `true`; it has no meaning for a single agreement. The client shows the summary in the folded line only - see [Folding the panel](#folding-the-panel).
-| `StorageKey`       | `string`                | The key the browser remembers the folded state of the panel under, written as `data-storage-key`. Panels without one share a single key; it has no meaning for a single agreement. See [Folding the panel](#folding-the-panel).
+| `PersistKey`       | `string`                | The key the browser remembers the folded state of the panel under, written as `data-persist-key`. Panels without one share a single key; it has no meaning for a single agreement. See [Folding the panel](#folding-the-panel).
 
 Every property is a function of the render context, so the values are read per request rather than captured once at construction time.
 
@@ -139,13 +139,13 @@ Open, the panel drops the summary: the tiles below the heading already show ever
    folded    Promises of the Sea Monkey        1 violated, 2 fulfilled  ‹
 ```
 
-The choice is remembered in the browser. Panels without a `StorageKey` share the key `webexpress.webui.sla.group.collapsed`, so a reader who folded one finds every panel folded on the next page; a panel whose state should be its own names a key of its own:
+The choice is remembered in the browser. Panels without a `PersistKey` share the key `webexpress.webui.sla.group.collapsed`, so a reader who folded one finds every panel folded on the next page; a panel whose state should be its own names a key of its own:
 
 ```csharp
 new ControlSla("nightWatch", firstResponse, resolution)
 {
     Label = _ => "Night watch",
-    StorageKey = _ => "dashboard.sla.nightwatch"
+    PersistKey = _ => "dashboard.sla.nightwatch"
 };
 ```
 

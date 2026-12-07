@@ -66,7 +66,7 @@ namespace WebExpress.WebUI.WebControl
         /// its own names a key of its own. It has no meaning for a single
         /// agreement.
         /// </summary>
-        public Func<IRenderControlContext, string> StorageKey { get; set; }
+        public Func<IRenderControlContext, string> PersistKey { get; set; }
 
         /// <summary>
         /// The format the timestamps are written in. It carries no zone offset
@@ -272,7 +272,7 @@ namespace WebExpress.WebUI.WebControl
             };
 
             html.AddUserAttribute("aria-label", label);
-            html.AddUserAttribute("data-storage-key", StorageKey?.Invoke(renderContext));
+            html.AddUserAttribute("data-persist-key", PersistKey?.Invoke(renderContext));
 
             html.Add(RenderPanelHeader(label, evaluations, showSummary));
             html.Add(!string.IsNullOrWhiteSpace(description)
