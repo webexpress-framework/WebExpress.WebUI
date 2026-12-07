@@ -702,6 +702,8 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
     "sla.fulfill": "SLA manuell erfüllen",
     "sla.cycle": "Zyklus {0} von {1}",
     "sla.cycle.open": "Zyklus {0}",
+    "sla.group.collapse": "Vereinbarungen auf eine Zeile einklappen",
+    "sla.group.expand": "Vereinbarungsdetails anzeigen",
     "sla.overrun": "{0} überfällig",
     "sla.unit.day": "T",
     "sla.unit.hour": "Std.",

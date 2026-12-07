@@ -51,3 +51,12 @@ test("the panel gives up its own inset when a section already stepped it in", ()
     assert.match(declarations, /padding-right:\s*0/);
     assert.match(cssRule(".wx-sla-group"), /padding:\s*0\.85rem 1rem/, "standalone it keeps the inset");
 });
+
+test("an open panel leaves the summary to the tiles and shows it only folded", () => {
+    // the summary condenses the tiles; while they are in view it repeats them, so it only
+    // stands in for them in the folded line - and only where the client can fold at all
+    const open = cssRule(".wx-sla-group-foldable:not(.wx-sla-group-collapsed) > .wx-sla-group-header > .wx-sla-summary");
+
+    assert.match(open, /display:\s*none/);
+    assert.doesNotMatch(cssRule(".wx-sla-summary"), /display:\s*none/, "without the client the summary stays");
+});

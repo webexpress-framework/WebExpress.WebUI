@@ -702,6 +702,8 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
     "sla.fulfill": "Mark the agreement as fulfilled",
     "sla.cycle": "Cycle {0} of {1}",
     "sla.cycle.open": "Cycle {0}",
+    "sla.group.collapse": "Fold agreements into one line",
+    "sla.group.expand": "Show agreement details",
     "sla.overrun": "{0} overdue",
     "sla.unit.day": "d",
     "sla.unit.hour": "h",

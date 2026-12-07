@@ -52,7 +52,8 @@ The status is **decided in a fixed order**: a manually settled cycle wins over e
 | `ActionUri`        | `IUri`                  | The endpoint a requested transition is posted to. Without it the actions raise their events only.
 | `ShowActions`      | `bool`                  | Whether the pause, resume and settle buttons are rendered. Defaults to `true`.
 | `Live`             | `bool`                  | Whether the client keeps the widget running. Defaults to `true`; switched off, the widget stays exactly as the server rendered it.
-| `ShowSummary`      | `bool`                  | Whether the panel shows the summary of the agreements it frames. Defaults to `true`; it has no meaning for a single agreement.
+| `ShowSummary`      | `bool`                  | Whether the panel shows the summary of the agreements it frames. Defaults to `true`; it has no meaning for a single agreement. The client shows the summary in the folded line only - see [Folding the panel](#folding-the-panel).
+| `StorageKey`       | `string`                | The key the browser remembers the folded state of the panel under, written as `data-storage-key`. Panels without one share a single key; it has no meaning for a single agreement. See [Folding the panel](#folding-the-panel).
 
 Every property is a function of the render context, so the values are read per request rather than captured once at construction time.
 
@@ -112,14 +113,41 @@ The panel gives up its own horizontal inset when it is the body of a `ControlSec
 
 The panel takes the colour of its **worst** agreement, because one that showed the best of them would hide what it exists to surface. `paused` only wins when *every* agreement is paused: a single stopped clock among running ones says nothing about the set.
 
-| Element                | Description
-|------------------------|------------------------------------------------------------------
-| `.wx-sla-group`        | The panel. Carries the aggregated status class and the `wx-webui-sla-group` marker.
-| `.wx-sla-group-header` | The heading and the summary.
-| `.wx-sla-summary`      | The count per status, with the empty ones left out and the ones that need attention first. Kept current by the client.
-| `.wx-sla-group-items`  | The tiles, indented under the panel's edge and separated by a hairline.
+| Element                   | Description
+|---------------------------|------------------------------------------------------------------
+| `.wx-sla-group`           | The panel. Carries the aggregated status class and the `wx-webui-sla-group` marker.
+| `.wx-sla-group-header`    | The heading, the summary and the chevron.
+| `.wx-sla-summary`         | The count per status, with the empty ones left out and the ones that need attention first. Kept current by the client; shown only while the panel is folded.
+| `.wx-sla-group-items`     | The tiles, indented under the panel's edge and separated by a hairline.
+| `.wx-sla-group-toggle`    | The chevron at the end of the header that folds the panel. Added by the client.
+| `.wx-sla-group-foldable`  | Set by the client on a panel it can fold. Open, such a panel hides the summary.
+| `.wx-sla-group-collapsed` | The folded panel: only the header line stays.
 
 Both the summary and the colour are computed on the server from the same evaluation the tiles render, and the client recomputes them whenever a tile reports a status change or a cycle rollover - so the panel can never disagree with what is shown underneath it.
+
+#### Folding the panel
+
+The panel **folds into its header line**. The client adds a chevron at the end of the header; folded, the description and the tiles are hidden and only the heading, the summary and the chevron stay - so a panel in a narrow sidebar takes a single line and still answers whether anything is wrong. The tiles keep counting while folded, so the summary in that line stays current, and because it is the only status left there it carries the colour of the worst agreement.
+
+Open, the panel drops the summary: the tiles below the heading already show every status, and a count above them only repeats what is in view. The summary is the folded line's stand-in for the tiles. A panel the client never took over - no JavaScript - has no chevron and keeps its summary, because there it is the one line that condenses the tiles.
+
+```
+   open      Promises of the Sea Monkey                            ˅
+             ┃ Answer the governor's summons      VIOLATED
+             ┃ ...
+
+   folded    Promises of the Sea Monkey        1 violated, 2 fulfilled  ‹
+```
+
+The choice is remembered in the browser. Panels without a `StorageKey` share the key `webexpress.webui.sla.group.collapsed`, so a reader who folded one finds every panel folded on the next page; a panel whose state should be its own names a key of its own:
+
+```csharp
+new ControlSla("nightWatch", firstResponse, resolution)
+{
+    Label = _ => "Night watch",
+    StorageKey = _ => "dashboard.sla.nightwatch"
+};
+```
 
 ### FragmentControlSla
 
@@ -227,6 +255,7 @@ Every event is dispatched on the host element and bubbles, so a dashboard can li
 | `webexpress.webui.sla.action`            | `SLA_ACTION_EVENT`           | `action`, `status`, `cycle`, `remaining`
 | `webexpress.webui.sla.cycle`             | `SLA_CYCLE_EVENT`            | `cycle`, `cycles`
 | `webexpress.webui.data.error`            | `DATA_ERROR_EVENT`           | `action`, `error` - raised when a transition could not be persisted
+| `webexpress.webui.change.visibility`     | `CHANGE_VISIBILITY_EVENT`    | `collapsed` - raised by the panel when it is folded or opened
 
 A status change is reported **once per change**, not once per tick.
 
@@ -324,6 +353,10 @@ sla.apply({ elapsed: 11520, paused: false, cycle: 3 });
 
 // advance to the current moment and render, which the timer does every second
 sla.update();
+
+// fold the panel into its header line, or open it again; the choice is remembered
+const panel = webexpress.webui.Controller.getInstanceByElement(document.querySelector("#sla-panel"));
+panel.collapsed = true;
 ```
 
 ## Accessibility
@@ -335,6 +368,7 @@ sla.update();
 - The transition buttons carry an icon only and are therefore always given an `aria-label` and a `title`. A transition that would do nothing is disabled rather than dropped, so the row keeps its shape as the agreement moves between the states.
 - The status is carried by the coloured left edge **and** by the text of the badge, so the tile stays readable for a visitor who cannot separate the colours.
 - The meter transition is dropped under `prefers-reduced-motion`.
+- The chevron that folds the panel is a button with an `aria-label`, a `title` and `aria-expanded`, so a screen reader announces whether the agreements below the heading are shown.
 
 ## Use Case Example
 

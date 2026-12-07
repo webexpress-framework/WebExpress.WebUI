@@ -60,6 +60,15 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlContext, bool> ShowSummary { get; set; } = _ => true;
 
         /// <summary>
+        /// Gets or sets the key the browser remembers the folded state of the
+        /// panel under. Panels without one share a single key, so a reader who
+        /// folded one finds every panel folded; a panel whose state should be
+        /// its own names a key of its own. It has no meaning for a single
+        /// agreement.
+        /// </summary>
+        public Func<IRenderControlContext, string> StorageKey { get; set; }
+
+        /// <summary>
         /// The format the timestamps are written in. It carries no zone offset
         /// and is read back as local time, exactly like the schedule control -
         /// converting to UTC here would shift every deadline for every visitor
@@ -263,6 +272,7 @@ namespace WebExpress.WebUI.WebControl
             };
 
             html.AddUserAttribute("aria-label", label);
+            html.AddUserAttribute("data-storage-key", StorageKey?.Invoke(renderContext));
 
             html.Add(RenderPanelHeader(label, evaluations, showSummary));
             html.Add(!string.IsNullOrWhiteSpace(description)

@@ -460,5 +460,28 @@ namespace WebExpress.WebUI.Test.WebControl
             // validation
             Assert.DoesNotContain("wx-sla-summary", html);
         }
+
+        /// <summary>
+        /// Tests that a panel names the key its folded state is remembered under
+        /// only when it was given one, so panels without a key share theirs.
+        /// </summary>
+        [Fact]
+        public void StorageKey()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var own = new ControlSla("own", CreateControl("a")) { StorageKey = _ => "dashboard.sla" };
+            var shared = new ControlSla("shared", CreateControl("b"));
+
+            // act
+            var ownHtml = own.Render(context, visualTree).ToString();
+            var sharedHtml = shared.Render(context, visualTree).ToString();
+
+            // validation
+            Assert.Contains(@"data-storage-key=""dashboard.sla""", ownHtml);
+            Assert.DoesNotContain("data-storage-key", sharedHtml);
+        }
     }
 }

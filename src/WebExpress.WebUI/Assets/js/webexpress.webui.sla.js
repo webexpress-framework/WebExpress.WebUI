@@ -542,6 +542,36 @@ webexpress.webui.SlaGroupCtrl = class extends webexpress.webui.Ctrl {
     static ORDER = ["violated", "at-risk", "paused", "fulfilled"];
 
     /**
+     * The key the folded state is remembered under in the browser.
+     */
+    static STORAGE_KEY = "webexpress.webui.sla.group.collapsed";
+
+    /**
+     * Returns the key the folded state of a panel is remembered under: the one named by
+     * data-storage-key, else the shared key, so the choice follows the reader to every
+     * panel (the host id is generated per page and would forget it).
+     * @param {HTMLElement} element - The host element.
+     * @returns {string} The storage key.
+     */
+    static _storageKey(element) {
+        const own = element && element.dataset ? element.dataset.storageKey : null;
+        return own || webexpress.webui.SlaGroupCtrl.STORAGE_KEY;
+    }
+
+    /**
+     * Reads the folded state the reader chose last time.
+     * @param {HTMLElement} element - The host element.
+     * @returns {boolean} True when the panel was folded.
+     */
+    static _readCollapsed(element) {
+        try {
+            return webexpress.webui.LocalStorage?.getJson(webexpress.webui.SlaGroupCtrl._storageKey(element)) === true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    /**
      * Constructor
      * @param {HTMLElement} element The host element.
      */
@@ -550,11 +580,91 @@ webexpress.webui.SlaGroupCtrl = class extends webexpress.webui.Ctrl {
 
         this._summary = element.querySelector(".wx-sla-summary");
         this._onChange = () => this.render();
+        this._collapsed = webexpress.webui.SlaGroupCtrl._readCollapsed(element);
+        this._toggle = this._buildToggle();
+        this._header().appendChild(this._toggle);
+        // only a panel that can fold drops the summary while open; without the client the
+        // summary is the one line that condenses the tiles
+        element.classList.add("wx-sla-group-foldable");
 
         element.addEventListener(webexpress.webui.Event.SLA_STATUS_CHANGE_EVENT, this._onChange);
         element.addEventListener(webexpress.webui.Event.SLA_CYCLE_EVENT, this._onChange);
 
+        this._applyCollapsed();
         this.render();
+    }
+
+    /**
+     * Indicates whether the panel is folded into its header line.
+     * @returns {boolean}
+     */
+    get collapsed() {
+        return this._collapsed;
+    }
+
+    /**
+     * Folds the panel into its header line or opens it again, and remembers the choice.
+     * The tiles keep counting while folded, so the summary in the line stays current.
+     * @param {boolean} value - True to fold.
+     */
+    set collapsed(value) {
+        const collapsed = !!value;
+        if (collapsed === this._collapsed) {
+            return;
+        }
+
+        this._collapsed = collapsed;
+        this._applyCollapsed();
+        webexpress.webui.LocalStorage?.setJson(webexpress.webui.SlaGroupCtrl._storageKey(this._element), collapsed);
+        this._dispatch(webexpress.webui.Event.CHANGE_VISIBILITY_EVENT, { collapsed: collapsed });
+    }
+
+    /**
+     * Returns the header line the chevron sits in. A panel rendered without a label and
+     * without a summary has none, and folding it must still leave a way back.
+     * @returns {HTMLElement} The header.
+     */
+    _header() {
+        let header = this._element.querySelector(":scope > .wx-sla-group-header");
+
+        if (!header) {
+            header = document.createElement("div");
+            header.className = "wx-sla-group-header";
+            this._element.insertBefore(header, this._element.firstChild);
+        }
+
+        return header;
+    }
+
+    /**
+     * Builds the chevron that folds and opens the panel.
+     * @returns {HTMLButtonElement} The button.
+     */
+    _buildToggle() {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "wx-sla-group-toggle";
+        button.addEventListener("click", () => {
+            this.collapsed = !this.collapsed;
+        });
+
+        return button;
+    }
+
+    /**
+     * Writes the folded state into the host and the chevron.
+     */
+    _applyCollapsed() {
+        const collapsed = this._collapsed;
+        const label = collapsed
+            ? this._i18n("webexpress.webui:sla.group.expand", "Show agreement details")
+            : this._i18n("webexpress.webui:sla.group.collapse", "Fold agreements into one line");
+
+        this._element.classList.toggle("wx-sla-group-collapsed", collapsed);
+        this._toggle.title = label;
+        this._toggle.setAttribute("aria-label", label);
+        this._toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        this._toggle.replaceChildren(webexpress.webui.Icon.create(collapsed ? "chevron-left" : "chevron-down"));
     }
 
     /**

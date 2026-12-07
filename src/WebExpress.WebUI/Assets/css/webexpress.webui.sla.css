@@ -178,9 +178,9 @@
   /* the aggregated status is read by the summary rather than by an edge of its
      own: every tile already carries the colour of its own agreement, and a
      second accent spanning all of them repeats the worst one without saying
-     which agreement it belongs to */
-  --wx-sla-color: var(--wx-success, #198754);
-
+     which agreement it belongs to. the panel sets no colour of its own - the
+     status classes on it do, and a default here would sit later in the cascade
+     than they do and paint every summary green */
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -189,8 +189,7 @@
 
 .wx-sla-group-header {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
@@ -199,12 +198,79 @@
   font-weight: 600;
   font-size: 1.05rem;
   color: var(--wx-body-color, #212529);
+  min-width: 0;
 }
 
+/* the summary keeps to the right edge, next to the chevron, whether or not a
+   label precedes it */
 .wx-sla-summary {
+  margin-left: auto;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--wx-sla-color);
+  color: var(--wx-sla-color, var(--wx-success, #198754));
+}
+
+/* the chevron at the end of the header folds the panel into that one line */
+.wx-sla-group-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--wx-secondary-color, #6c757d);
+  cursor: pointer;
+}
+
+.wx-sla-group-toggle:only-child,
+.wx-sla-group-label + .wx-sla-group-toggle {
+  margin-left: auto;
+}
+
+/* open, the tiles below already say what the summary would condense; it is the
+   folded line's stand-in for them and only shows there */
+.wx-sla-group-foldable:not(.wx-sla-group-collapsed) > .wx-sla-group-header > .wx-sla-summary {
+  display: none;
+}
+
+.wx-sla-group-foldable:not(.wx-sla-group-collapsed) > .wx-sla-group-header > .wx-sla-group-toggle {
+  margin-left: auto;
+}
+
+.wx-sla-group-toggle:hover,
+.wx-sla-group-toggle:focus-visible {
+  background: var(--wx-tertiary-bg, #f0f1f3);
+  color: var(--wx-body-color, #212529);
+}
+
+/* folded, the panel is its header line: the name and the summary, which is what
+   a reader scanning the sidebar needs, while the tiles keep counting unseen */
+.wx-sla-group-collapsed {
+  gap: 0;
+}
+
+.wx-sla-group-collapsed > .wx-sla-group-description,
+.wx-sla-group-collapsed > .wx-sla-group-items {
+  display: none;
+}
+
+.wx-sla-group-collapsed > .wx-sla-group-header {
+  flex-wrap: nowrap;
+}
+
+.wx-sla-group-collapsed .wx-sla-group-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wx-sla-group-collapsed .wx-sla-summary {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .wx-sla-group-description {
