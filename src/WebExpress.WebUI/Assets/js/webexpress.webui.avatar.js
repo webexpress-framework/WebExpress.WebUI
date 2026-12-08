@@ -4,6 +4,23 @@
 webexpress.webui.AvatarCtrl = class extends webexpress.webui.Ctrl {
 
     /**
+     * Creates the read-only avatar of a person in a new host element, for controls that draw
+     * people themselves (a table cell, the read view of an inline edit).
+     * @param {object} person The person: { name, image, size }; size in pixels, 24 by default.
+     * @returns {HTMLElement} The host element, already taken over by an AvatarCtrl.
+     */
+    static create(person) {
+        const host = document.createElement("div");
+        host.dataset.name = person?.name ?? "";
+        if (person?.image) {
+            host.dataset.src = person.image;
+        }
+        host.dataset.size = String(person?.size ?? 24);
+        new webexpress.webui.AvatarCtrl(host);
+        return host;
+    }
+
+    /**
      * Initializes the read-only avatar control.
      * @param {HTMLElement} element The host element.
      */
@@ -136,9 +153,10 @@ webexpress.webui.AvatarCtrl = class extends webexpress.webui.Ctrl {
             setTimeout(() => this._hideCard(), 80);
         });
 
-        // reposition on viewport changes
-        window.addEventListener("resize", () => this._positionCard());
-        window.addEventListener("scroll", () => this._positionCard(), { passive: true });
+        // reposition on viewport changes; a hidden card has no place to keep, which matters
+        // where many avatars share a page (a table column of people)
+        window.addEventListener("resize", () => this._positionVisibleCard());
+        window.addEventListener("scroll", () => this._positionVisibleCard(), { passive: true });
 
         // handle image load/fail
         this._img.onload = () => {
@@ -219,6 +237,15 @@ webexpress.webui.AvatarCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
+     * Positions the hover card while it is shown.
+     */
+    _positionVisibleCard() {
+        if (this._card.classList.contains("show")) {
+            this._positionCard();
+        }
+    }
+
+    /**
      * Positions the hover card according to placement.
      */
     _positionCard() {
@@ -257,8 +284,18 @@ webexpress.webui.AvatarCtrl = class extends webexpress.webui.Ctrl {
      * @returns {string}
      */
     _deriveInitials(name) {
+        return webexpress.webui.AvatarCtrl.initials(name);
+    }
+
+    /**
+     * Derives the initials an avatar shows for a name: the first letters of its first and
+     * last word, the first two letters of a name of one word.
+     * @param {string} name The name.
+     * @returns {string} The initials, upper-cased; empty for an empty name.
+     */
+    static initials(name) {
         if (!name) return "";
-        const parts = name.trim().split(/\s+/).filter(Boolean);
+        const parts = String(name).trim().split(/\s+/).filter(Boolean);
         if (parts.length === 0) return "";
         if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
         return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();

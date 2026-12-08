@@ -344,6 +344,72 @@ webexpress.webui.TableTemplates.register("combo", (val, table, row, cell, name, 
     return container;
 });
 
+// Avatar renderer
+// A column of people: the cell value is the person's id, the options name the people
+// ({ value, text, image }). Read-only the cell is the person's avatar (AvatarCtrl: the picture
+// or the initials in a circle, the name beside it); editable it offers the people in the
+// selection input, each with the picture or the initials in a circle, and the read view of
+// the inline edit shows the avatar too.
+webexpress.webui.TableTemplates.register("avatar", (val, table, row, cell, name, opts) => {
+    opts = opts || {};
+
+    const editable = opts.editable === true || opts.editable === "true";
+
+    if ((val === null || val === undefined || val === "") && !editable) {
+        return "";
+    }
+
+    let options = [];
+    if (opts.options) {
+        try {
+            options = JSON.parse(opts.options);
+        } catch (e) {
+            // a malformed option list costs the names: the ids are shown instead
+        }
+    }
+
+    const container = document.createElement("div");
+
+    if (editable) {
+        const html = webexpress.webui.Html;
+        const editor = document.createElement("div");
+        editor.id = "wx_" + Math.random().toString(36).slice(2, 7);
+        const inputCtrl = new webexpress.webui.InputSelectionCtrl(editor);
+        // the empty entry of a list of people is no person; clearing the chip unassigns
+        inputCtrl.options = options
+            .filter((opt) => opt.value !== null && opt.value !== undefined && String(opt.value) !== "")
+            .map((opt) => ({
+                id: String(opt.value),
+                label: opt.text,
+                image: opt.image || null,
+                // a person without a picture is listed with the initials in the same circle
+                content: opt.image
+                    ? html.escape(opt.text)
+                    : "<span class=\"wx-avatar-selection-initials\">" + html.escape(webexpress.webui.AvatarCtrl.initials(opt.text)) + "</span>" + html.escape(opt.text)
+            }));
+        inputCtrl.multiSelect = false;
+        inputCtrl.value = val === null || val === undefined || val === "" ? [] : [String(val)];
+        editor._wx_controller = inputCtrl;
+        // the stylesheet draws the pictures of the list round; the read view of the smart edit
+        // shows the chosen person as an avatar
+        editor.classList.add("wx-avatar-selection");
+        editor.dataset.avatar = "true";
+
+        container.appendChild(editor);
+        webexpress.webui.TableTemplates.bindInlineEdit(container, row, name);
+        new webexpress.webui.SmartEditCtrl(container);
+    } else {
+        const valStr = String(val);
+        const match = options.find((o) => String(o.value) === valStr);
+        container.appendChild(webexpress.webui.AvatarCtrl.create({
+            name: match ? (match.text || match.label || valStr) : valStr,
+            image: match?.image || null
+        }));
+    }
+
+    return container;
+});
+
 // Text renderer
 // Registers a simple text renderer that shows a native input[type="text"] in edit mode
 // and a plain text node in read-only mode.

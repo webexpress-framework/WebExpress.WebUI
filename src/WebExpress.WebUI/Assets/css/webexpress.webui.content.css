@@ -61,10 +61,11 @@
     overflow-x: auto;
 }
 
-/* icons are left out: the page's content area carries .wx-content as well, and
-   this sheet loads after img.wx-icon, so the same specificity would draw every
-   icon of a control on the page at the size of its drawing */
-.wx-content img:not(.wx-icon) {
+/* the page's content area carries .wx-content as well, so this rule reaches every image of
+   every control on the page. It weighs no more than one class (:where), so any rule a control
+   gives its own images wins: an icon keeps the icon height, the picture of an avatar fills its
+   circle instead of keeping its own aspect ratio and turning the circle into an oval */
+.wx-content :where(img:not(.wx-icon)) {
     max-width: 100%;
     height: auto;
 }

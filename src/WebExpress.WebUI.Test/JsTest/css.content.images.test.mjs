@@ -28,9 +28,10 @@ const SHEETS = ["webexpress.webui.css", "webexpress.webui.content.css"];
 
 /**
  * Reads the rules whose subject is an image, in include order, ignoring comments and media
- * blocks. Only descendant selectors of classes are understood; any other selector is skipped,
- * since it cannot be judged here.
- * @returns {Array<object>} The rules as { order, selector, ancestors, classes, excluded, declarations }.
+ * blocks. Only descendant selectors of classes are understood, with a subject that may be
+ * wrapped in :where() (which then weighs nothing); any other selector is skipped, since it
+ * cannot be judged here.
+ * @returns {Array<object>} The rules as { order, selector, ancestors, classes, excluded, weightless, declarations }.
  */
 function readImageRules() {
     const rules = [];
@@ -49,7 +50,9 @@ function readImageRules() {
 
             for (const selector of match[1].split(",").map(x => x.trim()).filter(Boolean)) {
                 const parts = selector.split(/\s+/);
-                const subject = parts.pop().match(/^img((?:\.[\w-]+|:not\(\.[\w-]+\))*)$/);
+                const last = parts.pop();
+                const where = last.match(/^:where\((.+)\)$/);
+                const subject = (where ? where[1] : last).match(/^img((?:\.[\w-]+|:not\(\.[\w-]+\))*)$/);
 
                 if (!subject || !parts.every(x => /^(\.[\w-]+)+$/.test(x))) {
                     continue;
@@ -61,6 +64,7 @@ function readImageRules() {
                     ancestors: parts.flatMap(x => x.match(/[\w-]+/g)),
                     classes: [...subject[1].matchAll(/(?<!:not\()\.([\w-]+)/g)].map(x => x[1]),
                     excluded: [...subject[1].matchAll(/:not\(\.([\w-]+)\)/g)].map(x => x[1]),
+                    weightless: !!where,
                     declarations: declarations
                 });
             }
@@ -90,9 +94,10 @@ function resolve(classes, ancestors, property) {
             continue;
         }
 
-        // every rule here has one type selector, so the class count decides, then the order;
-        // the class inside :not() counts like any other
-        const weight = rule.ancestors.length + rule.classes.length + rule.excluded.length;
+        // the class count decides, then the order; the class inside :not() counts like any
+        // other, a subject inside :where() counts nothing, its type selector included
+        const weight = (rule.ancestors.length + (rule.weightless ? 0 : rule.classes.length + rule.excluded.length)) * 10
+            + (rule.weightless ? 0 : 1);
 
         if (!winner || weight > winner.weight || (weight === winner.weight && rule.order >= winner.rule.order)) {
             winner = { weight: weight, rule: rule };
@@ -122,4 +127,13 @@ test("a picture in the reading view still scales to the column", () => {
 
     assert.equal(height?.rule.declarations.height, "auto", "the picture keeps its aspect ratio");
     assert.equal(width?.rule.declarations["max-width"], "100%", "the picture never exceeds the column");
+});
+
+test("the picture of a control's avatar in the page content keeps the control's size", () => {
+    // .wx-profile img draws the portrait of ControlAvatar in a 2em circle; the reading view's
+    // height: auto used to outweigh it and turned a wide picture into an oval
+    const winner = resolve([], ["wx-content", "wx-profile"], "height");
+
+    assert.ok(winner, "a rule decides the height of the portrait");
+    assert.equal(winner.rule.declarations.height, "2em", `"${winner.rule.selector}" sizes the portrait`);
 });

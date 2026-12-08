@@ -95,6 +95,53 @@
     text-overflow: ellipsis;
 }
 
+/* an avatar in a table cell or in the read view of an inline edit (AvatarCtrl.create) reads
+   like the text around it: the name in the weight of the cell, the picture close to it */
+
+.wx-grid-cell .wx-avatar .wx-avatar-root,
+.wx-smart-edit .wx-avatar .wx-avatar-root {
+    gap: 0.5rem;
+}
+
+.wx-grid-cell .wx-avatar .wx-avatar-name,
+.wx-smart-edit .wx-avatar .wx-avatar-name {
+    font-weight: inherit;
+}
+
+/* a selection of people (the editor of an avatar table cell): every person in a circle of the
+   same size, the picture cut round or the initials on the avatar's neutral fill */
+
+.wx-avatar-selection img.wx-icon,
+.wx-avatar-selection .wx-avatar-selection-initials {
+    flex: 0 0 auto;
+    width: 1.5em;
+    min-width: 1.5em;
+    height: 1.5em;
+    margin-right: 0.5em;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+/* the table caps the height of its icons (.wx-table .wx-icon); a portrait capped below its
+   width would be an oval */
+.wx-avatar-selection img.wx-icon {
+    max-height: 1.5em;
+    object-fit: cover;
+}
+
+.wx-avatar-selection .wx-avatar-selection-initials {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #f2f2f2;
+    color: #666;
+    font-size: 0.65em;
+    width: calc(1.5em / 0.65);
+    min-width: calc(1.5em / 0.65);
+    height: calc(1.5em / 0.65);
+    font-weight: 600;
+}
+
 /* hover card */
 
 .wx-avatar .wx-avatar-card {

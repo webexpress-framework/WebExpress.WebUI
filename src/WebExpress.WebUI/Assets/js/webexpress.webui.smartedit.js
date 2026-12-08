@@ -596,6 +596,15 @@ webexpress.webui.SmartEditCtrl = class extends webexpress.webui.Ctrl {
             dnf.value = value;
             return container;
         } else if (this._isCtrl(ctrl, "InputSelectionCtrl")) {
+            // a selection of people (data-avatar) shows the chosen person as an avatar
+            const chosen = (Array.isArray(value) ? value : String(value || "").split(";")).filter((id) => id !== "");
+            if (this._editor.dataset.avatar === "true" && chosen.length === 1 && webexpress.webui.AvatarCtrl) {
+                const person = (ctrl.options || []).find((item) => String(item.id) === String(chosen[0]));
+                return webexpress.webui.AvatarCtrl.create({
+                    name: person?.label || chosen[0],
+                    image: person?.image || null
+                });
+            }
             const container = document.createElement("div");
             const selection = new webexpress.webui.SelectionCtrl(container);
             const ids = Array.isArray(value) ? value : String(value || "").split(";");
@@ -687,6 +696,8 @@ webexpress.webui.SmartEditCtrl = class extends webexpress.webui.Ctrl {
             return container;
         } else if (this._editor.tagName === "SELECT") {
             const ids = Array.isArray(value) ? value : String(value || "").split(";");
+
+
             const labels = ids.map((id) => {
                 const opt = Array.from(this._editor.options).find((o) => o.value === id);
                 return opt?.label || opt?.text || id;
