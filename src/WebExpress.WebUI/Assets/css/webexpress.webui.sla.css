@@ -187,24 +187,32 @@
   padding: 0.85rem 1rem;
 }
 
+/* two columns: the text takes whatever width the host leaves, the chevron keeps
+   its place at the right edge of the first line. the summary goes beneath the
+   label instead of competing with it for the line, so a long agreement name
+   neither pushes the chevron aside nor runs into the counts */
 .wx-sla-group-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  column-gap: 0.5rem;
+  row-gap: 0.1rem;
 }
 
 .wx-sla-group-label {
+  grid-column: 1;
   font-weight: 600;
   font-size: 1.05rem;
   color: var(--wx-body-color, #212529);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-/* the summary keeps to the right edge, next to the chevron, whether or not a
-   label precedes it */
+/* placed in the text column, the summary takes the next free row: beneath the
+   label, or the first line when the panel has no label */
 .wx-sla-summary {
-  margin-left: auto;
+  grid-column: 1;
+  min-width: 0;
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--wx-sla-color, var(--wx-success, #198754));
@@ -212,7 +220,9 @@
 
 /* the chevron at the end of the header folds the panel into that one line */
 .wx-sla-group-toggle {
-  flex: 0 0 auto;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -226,19 +236,10 @@
   cursor: pointer;
 }
 
-.wx-sla-group-toggle:only-child,
-.wx-sla-group-label + .wx-sla-group-toggle {
-  margin-left: auto;
-}
-
 /* open, the tiles below already say what the summary would condense; it is the
    folded line's stand-in for them and only shows there */
 .wx-sla-group-foldable:not(.wx-sla-group-collapsed) > .wx-sla-group-header > .wx-sla-summary {
   display: none;
-}
-
-.wx-sla-group-foldable:not(.wx-sla-group-collapsed) > .wx-sla-group-header > .wx-sla-group-toggle {
-  margin-left: auto;
 }
 
 .wx-sla-group-toggle:hover,
@@ -258,18 +259,11 @@
   display: none;
 }
 
-.wx-sla-group-collapsed > .wx-sla-group-header {
-  flex-wrap: nowrap;
-}
-
+/* folded, the name keeps to one line and ends in an ellipsis where the column
+   ends; the summary below it wraps rather than hide a count */
 .wx-sla-group-collapsed .wx-sla-group-label {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wx-sla-group-collapsed .wx-sla-summary {
-  flex: 0 0 auto;
   white-space: nowrap;
 }
 

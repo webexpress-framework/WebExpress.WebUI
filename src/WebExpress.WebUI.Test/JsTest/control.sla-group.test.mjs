@@ -60,3 +60,21 @@ test("an open panel leaves the summary to the tiles and shows it only folded", (
     assert.match(open, /display:\s*none/);
     assert.doesNotMatch(cssRule(".wx-sla-summary"), /display:\s*none/, "without the client the summary stays");
 });
+
+test("the chevron keeps the right edge while the text takes the rest and the summary goes beneath", () => {
+    // a long agreement name must neither push the chevron aside nor run into the counts:
+    // the text column shrinks, the chevron column does not, and the summary takes a row
+    // of its own in the text column
+    const header = cssRule(".wx-sla-group-header");
+
+    assert.match(header, /display:\s*grid/);
+    assert.match(header, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/);
+    assert.match(cssRule(".wx-sla-group-label"), /grid-column:\s*1/);
+    assert.match(cssRule(".wx-sla-summary"), /grid-column:\s*1/);
+    assert.doesNotMatch(cssRule(".wx-sla-summary"), /margin-left:\s*auto/, "the summary no longer competes for the line");
+
+    const toggle = cssRule(".wx-sla-group-toggle");
+
+    assert.match(toggle, /grid-column:\s*2/);
+    assert.match(toggle, /grid-row:\s*1/);
+});

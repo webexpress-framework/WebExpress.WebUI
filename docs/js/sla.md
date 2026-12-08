@@ -116,7 +116,7 @@ The panel takes the colour of its **worst** agreement, because one that showed t
 | Element                   | Description
 |---------------------------|------------------------------------------------------------------
 | `.wx-sla-group`           | The panel. Carries the aggregated status class and the `wx-webui-sla-group` marker.
-| `.wx-sla-group-header`    | The heading, the summary and the chevron.
+| `.wx-sla-group-header`    | The heading, the summary and the chevron. Two columns: the text takes the width that is left, the chevron stays at the right edge of the first line, and the summary sits beneath the heading.
 | `.wx-sla-summary`         | The count per status, with the empty ones left out and the ones that need attention first. Kept current by the client; shown only while the panel is folded.
 | `.wx-sla-group-items`     | The tiles, indented under the panel's edge and separated by a hairline.
 | `.wx-sla-group-toggle`    | The chevron at the end of the header that folds the panel. Added by the client.
@@ -127,7 +127,7 @@ Both the summary and the colour are computed on the server from the same evaluat
 
 #### Folding the panel
 
-The panel **folds into its header line**. The client adds a chevron at the end of the header; folded, the description and the tiles are hidden and only the heading, the summary and the chevron stay - so a panel in a narrow sidebar takes a single line and still answers whether anything is wrong. The tiles keep counting while folded, so the summary in that line stays current, and because it is the only status left there it carries the colour of the worst agreement.
+The panel **folds into its header line**. The client adds a chevron at the end of the header; folded, the description and the tiles are hidden and only the heading, the summary and the chevron stay - the heading on one line, cut with an ellipsis where the chevron's column begins, the summary beneath it - so a panel in a narrow sidebar takes a single line and still answers whether anything is wrong. The tiles keep counting while folded, so the summary in that line stays current, and because it is the only status left there it carries the colour of the worst agreement.
 
 Open, the panel drops the summary: the tiles below the heading already show every status, and a count above them only repeats what is in view. The summary is the folded line's stand-in for the tiles. A panel the client never took over - no JavaScript - has no chevron and keeps its summary, because there it is the one line that condenses the tiles.
 
