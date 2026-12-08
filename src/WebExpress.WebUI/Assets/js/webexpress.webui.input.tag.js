@@ -35,8 +35,10 @@ webexpress.webui.InputTagCtrl = class extends webexpress.webui.Ctrl {
         // extract and store placeholder text
         this._placeholderText = element.getAttribute("placeholder") || "";
 
-        // save tag array
+        // save tag array; a tag may bring its own color (value set as { value, color } items),
+        // which wins over the color of the control
         this._tags = initialTags;
+        this._colors = new Map();
 
         // build DOM structure
         element.classList.add("wx-tag");
@@ -91,9 +93,9 @@ webexpress.webui.InputTagCtrl = class extends webexpress.webui.Ctrl {
 
         // event: Remove last tag with backspace/delete if input is empty
         this._input.addEventListener("keydown", (event) => {
-            if ((event.key === "Backspace" || event.key === "Delete") && this._input.value === "") {
-                this._tags.pop();
-                this.render();
+            // through _removeTag, so the removal is announced and a derived control can persist it
+            if ((event.key === "Backspace" || event.key === "Delete") && this._input.value === "" && this._tags.length > 0) {
+                this._removeTag(this._tags[this._tags.length - 1]);
             }
         });
 
@@ -170,8 +172,17 @@ webexpress.webui.InputTagCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
+     * Returns the fill of a tag that brought its own color.
+     * @param {string} tag - The tag.
+     * @returns {string|null} The declaration, or null when the tag has no color of its own.
+     */
+    _tagFill(tag) {
+        return webexpress.webui.ContrastColor.fill(this._colors.get(tag));
+    }
+
+    /**
      * Renders tags as <li> with x-button before the input field and updates the hidden field.
-     * Each tag color is taken from the _color value, default is no color.
+     * A tag is painted in its own color, else in the color of the control, else in primary.
      */
     render() {
         // remove all tag elements
@@ -181,9 +192,12 @@ webexpress.webui.InputTagCtrl = class extends webexpress.webui.Ctrl {
         this._tags.forEach((tag, index) => {
             const tagElement = document.createElement("li");
             tagElement.textContent = tag.toLowerCase();
+            const fill = this._tagFill(tag);
 
             // set color if defined
-            if (this._colorCss) {
+            if (fill) {
+                webexpress.webui.ContrastColor.paint(tagElement, fill);
+            } else if (this._colorCss) {
                 tagElement.classList.add(this._colorCss);
             } else if (this._colorStyle) {
                 webexpress.webui.ContrastColor.paint(tagElement, this._colorStyle);
@@ -224,8 +238,9 @@ webexpress.webui.InputTagCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Sets the tags from a semicolon-separated string or array. Tags that differ from the
-     * current ones are announced; writing the current tags back is not.
+     * Sets the tags from a semicolon-separated string or array. An array may hold strings or
+     * objects naming the tag (value, tag, label or name) and optionally its color. Tags that
+     * differ from the current ones are announced; writing the current tags back is not.
      * @param {string|Array} value - Tags as semicolon-separated string or array.
      */
     set value(value) {
@@ -237,10 +252,15 @@ webexpress.webui.InputTagCtrl = class extends webexpress.webui.Ctrl {
                 .map(item => {
                     if (item == null) return null;
 
-                    // object with tag
+                    // object with tag and, possibly, its color
                     if (typeof item === "object") {
-                        const name = item.tag || item.label || item.name;
-                        return name ? String(name).trim() : null;
+                        const name = item.value || item.tag || item.label || item.name;
+                        if (!name) return null;
+                        const tag = String(name).trim();
+                        if (item.color) {
+                            this._colors.set(tag, item.color);
+                        }
+                        return tag;
                     }
 
                     // primitive string

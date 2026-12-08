@@ -3611,6 +3611,21 @@ webexpress.webui.ContrastColor = class {
     static setsColor(cssText) {
         return /(?:^|;)\s*color\s*:/i.test(String(cssText || ""));
     }
+
+    /**
+     * Turns a single color value that came as data (a tag's color from a REST answer) into the
+     * declaration that fills an element with it. Only a plain color is accepted - a hex value, a
+     * color name or an rgb/hsl function - so a value cannot carry further declarations along.
+     * @param {string} color The color value.
+     * @returns {string|null} The declaration, or null when the value is no plain color.
+     */
+    static fill(color) {
+        const value = String(color || "").trim();
+        if (!/^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/+-]+\))$/i.test(value)) {
+            return null;
+        }
+        return `background-color: ${value}`;
+    }
 };
 
 /**
