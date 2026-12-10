@@ -188,8 +188,11 @@
     /* keep unstyled by default; project styles may format this content */
 }
 
+/* a block like every other form input, so the help text that follows it in the form group
+   lands under the control instead of beside it; fit-content keeps the width of the crop area */
 .wx-upload-avatar {
-    display: inline-flex;
+    display: flex;
+    width: fit-content;
     flex-direction: column;
     gap: 0.75rem;
     max-width: 100%;
