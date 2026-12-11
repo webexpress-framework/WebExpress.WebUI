@@ -548,3 +548,28 @@ test("wx-webui-sidebar applies text and background colors to the row", () => {
     assert.ok(styledRow, "the inline background style lands on the row");
     assert.ok(styledRow.style.cssText.includes("#111111"), "the inline text style lands on the row");
 });
+
+test("wx-webui-sidebar draws the badge of a header after its text", () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    const marked = header(rt, "Development");
+    marked.dataset.badge = "abstract";
+    marked.dataset.badgeColor = "text-bg-secondary";
+    host.appendChild(marked);
+    host.appendChild(link(rt, "one", null));
+    host.appendChild(header(rt, "Plain"));
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const headers = host.querySelectorAll(".wx-sidebar-header");
+    assert.equal(headers.length, 2);
+
+    const badge = headers[0].querySelector(".wx-sidebar-header-badge");
+    assert.ok(badge, "the header carries the badge");
+    assert.equal(badge.textContent, "abstract");
+    assert.ok(badge.classList.contains("text-bg-secondary"), "the badge color lands on the pill");
+    assert.ok(headers[0].textContent.startsWith("Development"), "the text comes first");
+
+    assert.equal(headers[1].querySelector(".wx-sidebar-header-badge"), null, "a header without badge stays plain");
+});

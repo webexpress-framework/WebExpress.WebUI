@@ -121,11 +121,15 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
             };
 
             if (el.classList.contains("wx-sidebar-header")) {
-                items.push({
+                const header = {
                     ...commonProps,
                     type: "header",
-                    element: this._createHeaderElement(commonProps.label)
-                });
+                    badge: dataset.badge != null ? dataset.badge : null,
+                    badgeColor: dataset.badgeColor || null,
+                    badgeStyle: dataset.badgeStyle || null
+                };
+                header.element = this._createHeaderElement(header.label, header);
+                items.push(header);
             } else if (el.classList.contains("wx-sidebar-separator")) {
                 items.push({
                     ...commonProps,
@@ -268,14 +272,30 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
     }
 
     /**
-     * Creates a header DOM element.
+     * Creates a header DOM element. A badge, when the header carries one, follows the
+     * text as a small pill (for example a state of what the header names).
      * @param {string} text - The header text.
+     * @param {Object} [item] - The header descriptor, read for badge, badgeColor and badgeStyle.
      * @returns {HTMLElement} The created header element.
      */
-    _createHeaderElement(text) {
+    _createHeaderElement(text, item = null) {
         const header = document.createElement("div");
         header.className = "wx-sidebar-header";
         header.textContent = text;
+
+        if (item && item.badge != null && item.badge !== "") {
+            const badge = document.createElement("span");
+            badge.className = "wx-sidebar-header-badge badge";
+            if (item.badgeColor) {
+                badge.classList.add(...String(item.badgeColor).split(/\s+/).filter(Boolean));
+            }
+            if (item.badgeStyle) {
+                badge.style.cssText = item.badgeStyle;
+            }
+            badge.textContent = String(item.badge);
+            header.appendChild(badge);
+        }
+
         return header;
     }
 
@@ -378,7 +398,7 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
      */
     _buildItem(item, hierarchical = false) {
         switch (item.type) {
-            case "header": return this._createHeaderElement(item.label);
+            case "header": return this._createHeaderElement(item.label, item);
             case "divider": return this._createDividerElement();
             case "item": return this._buildItemElement(item, hierarchical);
             case "panel": return this._buildPanelElement(item);
