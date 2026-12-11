@@ -147,3 +147,37 @@ for (const type of ["date", "calendar"]) {
         assert.equal(render(rt, type, "", { editable: "false" }), "", "editable false reads as read-only");
     });
 }
+
+test("check shows a mark for every spelling of true", () => {
+    const rt = loadRuntime();
+
+    for (const value of ["True", "true", "1", true, 1, " TRUE "]) {
+        const node = render(rt, "check", value);
+        assert.equal(node.tagName, "SPAN", `${JSON.stringify(value)} renders the mark`);
+        assert.ok(node.classList.contains("wx-table-check"));
+        assert.equal(node.getAttribute("role"), "img");
+        assert.equal(node.getAttribute("aria-label"), "Yes", "without a table the label falls back to English");
+
+        const icon = node.firstChild;
+        assert.equal(icon.tagName, "I");
+        assert.ok(icon.classList.contains("wx-icon-light-check"), "the check icon of the active set");
+        assert.equal(icon.getAttribute("aria-hidden"), "true");
+    }
+});
+
+test("check leaves the cell empty for anything but true", () => {
+    const rt = loadRuntime();
+
+    for (const value of ["False", "false", "0", "", null, undefined, false, "yes"]) {
+        assert.equal(render(rt, "check", value), "", `${JSON.stringify(value)} stays empty`);
+    }
+});
+
+test("check labels the mark through the table's translation", () => {
+    const rt = loadRuntime();
+    const tmpl = rt.wx.TableTemplates.get("check");
+    const table = { _i18n: (key, fallback) => key === "webexpress.webui:check.true" ? "Ja" : fallback };
+
+    const node = tmpl.fn("True", table, { id: "row1" }, {}, "col", {});
+    assert.equal(node.getAttribute("aria-label"), "Ja");
+});

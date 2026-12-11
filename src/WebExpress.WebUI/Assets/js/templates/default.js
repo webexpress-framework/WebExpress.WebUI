@@ -698,6 +698,31 @@ webexpress.webui.TableTemplates.register("traffic-light", (val, table, row, cell
     return container;
 });
 
+// Check renderer: a check mark for a true value, an empty cell for anything else. The
+// value arrives as text ("True", "true", "1") or as a boolean, depending on the endpoint.
+webexpress.webui.TableTemplates.register("check", (val, table, row, cell, name, opts) => {
+    const text = String(val ?? "").trim().toLowerCase();
+
+    if (text !== "true" && text !== "1") {
+        return "";
+    }
+
+    const container = document.createElement("span");
+    container.className = "wx-table-check";
+    container.setAttribute("role", "img");
+    container.setAttribute("aria-label", typeof table?._i18n === "function"
+        ? table._i18n("webexpress.webui:check.true", "Yes")
+        : "Yes");
+
+    const icon = webexpress.webui.Icon.create(webexpress.webui.IconSet.resolve("check"));
+    if (icon) {
+        icon.setAttribute("aria-hidden", "true");
+        container.appendChild(icon);
+    }
+
+    return container;
+});
+
 // Editor renderer
 webexpress.webui.TableTemplates.register("editor", (val, table, row, cell, name, opts) => {
     opts = opts || {};

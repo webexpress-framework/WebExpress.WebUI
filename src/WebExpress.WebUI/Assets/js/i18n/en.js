@@ -75,6 +75,7 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
     "trafficlight.red": "Red",
     "trafficlight.yellow": "Yellow",
     "trafficlight.green": "Green",
+    "check.true": "Yes",
     "estimate": "Estimate",
     "fit": "Fit to view",
 
