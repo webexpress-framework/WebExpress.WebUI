@@ -32,6 +32,31 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
+        /// Tests the class property of the table row: further classes follow the row's own.
+        /// </summary>
+        [Theory]
+        [InlineData(null, @"<div class=""wx-table-row""></div>")]
+        [InlineData("", @"<div class=""wx-table-row""></div>")]
+        [InlineData("wx-plugin-inactive", @"<div class=""wx-table-row wx-plugin-inactive""></div>")]
+        [InlineData(" a b ", @"<div class=""wx-table-row a b""></div>")]
+        public void Class(string cssClass, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlTableRow()
+            {
+                Class = _ => cssClass
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
         /// Tests the color property of the table row.
         /// </summary>
         [Theory]

@@ -35,6 +35,9 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
     // the lower-cased term the rows are narrowed to; empty shows every row
     _searchTerm = "";
 
+    // the test the active quickfilters narrow the rows with; null shows every row
+    _filterTest = null;
+
     // interaction state
     _isResizing = false;
     _initialized = false;
@@ -103,6 +106,13 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
      * compares against, so nothing flashes for what the table was built with.
      */
     _open() {
+        // a table that filters its rows itself starts with what its quickbar already has
+        // active - restored from the last visit, or chosen before the table existed; a
+        // table that overrides filter() asks its server and is left to it
+        if (this._followsQuickbar() && this.filter === webexpress.webui.TableCtrl.prototype.filter) {
+            this._applyFilters(webexpress.webui.FilterRegistry.forElement(this._element).getActiveFilters());
+        }
+
         // the first render reads the state directly, a notification would only repeat it
         this._store.flush();
         this.mount();
@@ -673,8 +683,60 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         }
 
         this._searchTerm = normalized;
+        this._narrowed();
+    }
 
-        // a row the search hides cannot stay selected without the keyboard leaving it
+    /**
+     * Shows only the rows the active quickfilters admit. The quickbar bind calls it with the
+     * ids of the active filters - the WebUI bind as a list and with their definitions, the
+     * WebApp bind as a comma-separated list, the way the data controls send them to their
+     * endpoint; definitions not handed over are read from the filter registry of the
+     * table's scope. A definition naming a field and a value admits the rows whose field - a
+     * field of the row or a column - carries the value. Filters of one group are
+     * alternatives, groups narrow each other, and the search narrows further. The rows stay
+     * loaded, so lifting a filter needs no round trip.
+     * @param {Array<string>|string} [activeFilters=[]] - The ids of the active filters.
+     * @param {Array<Object>} [definitions] - Their definitions, as the filter registry holds them.
+     */
+    filter(activeFilters = [], definitions = undefined) {
+        if (this._applyFilters(activeFilters, definitions)) {
+            this._narrowed();
+        }
+    }
+
+    /**
+     * Takes the active quickfilters over without rendering.
+     * @param {Array<string>|string} activeFilters - The ids of the active filters.
+     * @param {Array<Object>} [definitions] - Their definitions; read from the registry when absent.
+     * @returns {boolean} True when the conditions changed.
+     */
+    _applyFilters(activeFilters, definitions) {
+        const ids = (Array.isArray(activeFilters) ? activeFilters : String(activeFilters ?? "").split(","))
+            .map((id) => String(id ?? "").trim())
+            .filter(Boolean);
+        const registry = Array.isArray(definitions) ? null : webexpress.webui.FilterRegistry.forElement(this._element);
+        const known = Array.isArray(definitions) ? definitions : ids.map((id) => registry.getFilterConfig(id)).filter(Boolean);
+        const conditions = known
+            .filter((definition) => definition && definition.field && definition.value != null)
+            .map((definition) => `${definition.group || definition.id}\u0000${definition.field}\u0000${definition.value}`)
+            .sort()
+            .join("\n");
+
+        if (conditions === (this._filterConditions || "")) {
+            return false;
+        }
+
+        this._filterConditions = conditions;
+        this._filterTest = webexpress.webui.FilterRegistry.predicate(known, (row, field) => this._arrangeValue(row, field));
+
+        return true;
+    }
+
+    /**
+     * Renders the rows anew after the search or the quickfilters changed what is shown.
+     */
+    _narrowed() {
+        // a row the narrowing hides cannot stay selected without the keyboard leaving it
         if (this.state.selected && !this._matchesSearch(this.state.selected)) {
             this.setState({ selected: null });
         }
@@ -683,17 +745,36 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
     }
 
     /**
-     * Checks whether a row is shown under the current search term. A tree row stays when one
-     * of its descendants matches, so a match keeps its place in the hierarchy.
+     * Tells whether the search or a quickfilter narrows the rows.
+     * @returns {boolean} True when not every row is shown.
+     */
+    _isNarrowed() {
+        return !!this._searchTerm || !!this._filterTest;
+    }
+
+    /**
+     * Checks whether a row is shown under the current search term and quickfilters. A tree
+     * row stays when one of its descendants matches, so a match keeps its place in the
+     * hierarchy.
      * @param {Object} row - The row.
      * @returns {boolean} True when the row is shown.
      */
     _matchesSearch(row) {
-        if (!this._searchTerm) {
+        if (!this._isNarrowed()) {
             return true;
         }
 
-        return this._cellsMatchSearch(row) || (row.children || []).some((child) => this._matchesSearch(child));
+        return this._rowMatches(row) || (row.children || []).some((child) => this._matchesSearch(child));
+    }
+
+    /**
+     * Checks whether a row itself, regardless of its children, passes the search and the
+     * quickfilters.
+     * @param {Object} row - The row.
+     * @returns {boolean} True when the row matches.
+     */
+    _rowMatches(row) {
+        return (!this._searchTerm || this._cellsMatchSearch(row)) && (!this._filterTest || this._filterTest(row));
     }
 
     /**
@@ -1121,8 +1202,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         };
         walk(state.rows, 0);
 
-        // an empty body under a term reads as a broken table rather than as no match
-        if (this._searchTerm && nodes.length === 0 && state.rows.length > 0) {
+        // an empty body under a term or a filter reads as a broken table rather than as no match
+        if (this._isNarrowed() && nodes.length === 0 && state.rows.length > 0) {
             nodes.push(webexpress.webui.h("div", { key: "__search-empty", class: "wx-table-search-empty", role: "row" },
                 webexpress.webui.h("span", { role: "cell" }, this._i18n("webexpress.webui:table.search.empty", "No matches"))));
         }
@@ -1708,7 +1789,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             nodes = arrange.hierarchy(all, {
                 idOf: (row) => this._getRowKey(row),
                 parentsOf: (row) => valueOf(row, spec.hierarchy.parent),
-                matches: this._searchTerm ? (row) => this._cellsMatchSearch(row) : null
+                matches: this._isNarrowed() ? (row) => this._rowMatches(row) : null
             });
         } else {
             nodes = arrange.nodes(state.rows, (row) => row.children);
@@ -1820,7 +1901,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         if (view.groups) {
             for (const group of view.groups) {
                 // a group none of whose rows survive the search is left out with its header
-                if (this._searchTerm && !group.rows.some((row) => this._matchesSearch(row))) {
+                if (this._isNarrowed() && !group.rows.some((row) => this._matchesSearch(row))) {
                     continue;
                 }
                 nodes.push(this._renderGroupHeader(group));
@@ -1832,7 +1913,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             walk(view.roots, 0);
         }
 
-        if (this._searchTerm && nodes.length === 0 && state.rows.length > 0) {
+        if (this._isNarrowed() && nodes.length === 0 && state.rows.length > 0) {
             nodes.push(webexpress.webui.h("div", { key: "__search-empty", class: "wx-table-search-empty", role: "row" },
                 webexpress.webui.h("span", { role: "cell" }, this._i18n("webexpress.webui:table.search.empty", "No matches"))));
         }

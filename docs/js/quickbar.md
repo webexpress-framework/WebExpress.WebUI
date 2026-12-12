@@ -54,7 +54,7 @@ Within the host element, you can define static filter buttons. These are element
 
 ### Data Binding
 
-A table or list follows the bar of its scope through `data-wx-bind="quickbar"` (`BindQuickbar` in C#). The bind calls the control's `filter(ids)` when the filters change and `setSort(option)`, `setGroup(option)` and `setHierarchy(option)` when the arrangement changes; an arrangement that is already chosen is applied right after the control is constructed. The bar needs no source attribute, because both registries announce on the document with the scope in `detail.scope`.
+A table or list follows the bar of its scope through `data-wx-bind="quickbar"` (`BindQuickbar` in C#). The bind calls the control's `filter(ids, definitions)` when the filters change - the ids for a control that sends them to a server, the definitions for one that evaluates a filter's `field` and `value` itself (`ActionFilter.Field`/`Value`; see [table](table.md#filtering-the-rows)) and `setSort(option)`, `setGroup(option)` and `setHierarchy(option)` when the arrangement changes; an arrangement that is already chosen is applied right after the control is constructed. The bar needs no source attribute, because both registries announce on the document with the scope in `detail.scope`.
 
 A client-side table or list (`wx-webui-table`, `wx-webui-list`) arranges its rows itself and keeps them in their source order, so lifting a sort, grouping or hierarchy restores what was authored. A REST table or list (`wx-webapp-table`, `wx-webapp-list`) sends the arrangement to its endpoint as `o`/`d`, `g` and `h` and draws the result as the server arranged it, because a page holds only part of the result.
 

@@ -47,6 +47,12 @@ namespace WebExpress.WebUI.WebControl
         public IDictionary<string, string> Fields { get; } = new Dictionary<string, string>();
 
         /// <summary>
+        /// Gets or sets further CSS classes of the row, separated by spaces, which the table
+        /// keeps on the rendered row - a state a stylesheet tells rows apart by.
+        /// </summary>
+        public Func<IRenderControlContext, string> Class { get; set; }
+
+        /// <summary>
         /// Returns the cells.
         /// </summary>
         public IEnumerable<IControlTableCell> Cells => _cells;
@@ -229,7 +235,7 @@ namespace WebExpress.WebUI.WebControl
             var html = new HtmlElementTextContentDiv()
             {
                 Id = Id,
-                Class = "wx-table-row"
+                Class = string.Join(" ", new[] { "wx-table-row", Class?.Invoke(renderContext)?.Trim() }.Where(x => !string.IsNullOrEmpty(x)))
             }
                 .AddUserAttribute("data-color", (Color?.Invoke(renderContext) ?? TypeColorTable.Default).ToClass())
                 .AddUserAttribute("data-collapsed", expandState == TypeExpandState.Collapsed ? "true" : null)

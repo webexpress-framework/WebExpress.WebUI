@@ -116,6 +116,41 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
+        /// Tests a button whose filter names a field and a value, the condition a control that
+        /// holds its rows itself evaluates; a value without a field is not written.
+        /// </summary>
+        [Fact]
+        public void AddButtonWithFilterCondition()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlQuickbar(null);
+
+            // act
+            control.Add(new ControlQuickfilterItemButton("active")
+            {
+                Text = _ => "Active",
+                PrimaryAction = _ => new ActionFilter() { Group = "state", Exclusive = true, Field = "state", Value = "Active" }
+            },
+            new ControlQuickfilterItemButton("loose")
+            {
+                Text = _ => "Loose",
+                PrimaryAction = _ => new ActionFilter() { Value = "ignored" }
+            });
+
+            // validation
+            var html = control.Render(context, visualTree);
+            var expected = @"*<button id=""active"" type=""button"" class=""wx-quickfilter-button"" data-wx-primary-action=""filter"" data-wx-primary-group=""state"" data-wx-primary-exclusive=""true"" data-wx-primary-field=""state"" data-wx-primary-value=""Active"">Active</button><button id=""loose"" type=""button"" class=""wx-quickfilter-button"" data-wx-primary-action=""filter"">Loose</button>*";
+
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+            Assert.Equal("state", new ActionFilter() { Field = "state", Value = "Active" }.ToJson()["field"]);
+            Assert.Equal("Active", new ActionFilter() { Field = "state", Value = "Active" }.ToJson()["value"]);
+            Assert.False(new ActionFilter() { Value = "ignored" }.ToJson().ContainsKey("value"));
+        }
+
+        /// <summary>
         /// Tests adding buttons with a background color: a system color is
         /// emitted as its button css class, a user-defined color as a raw css
         /// color value.

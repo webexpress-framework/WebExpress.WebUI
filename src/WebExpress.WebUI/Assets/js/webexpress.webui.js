@@ -87,24 +87,12 @@ webexpress.webui.Controller = new class {
         // wait for domcontentloaded event to ensure dom is ready
         document.addEventListener("DOMContentLoaded", () => {
             const filterPrimaryElements = document.querySelectorAll("[data-wx-primary-action='filter']");
-            const filterPrimaryDefs = Array.from(filterPrimaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => ({
-                id: el.id,
-                name: el.textContent.trim(),
-                group: el.dataset.wxPrimaryGroup || null,
-                exclusive: el.dataset.wxPrimaryExclusive === "true",
-                reset: el.dataset.wxPrimaryReset === "true"
-            }));
+            const filterPrimaryDefs = Array.from(filterPrimaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => this._quickfilterDefinition(el, "wxPrimary"));
             if (filterPrimaryDefs.length > 0) {
                 webexpress.webui.FilterRegistry.registerFilters(filterPrimaryDefs);
             }
             const filterSecondaryElements = document.querySelectorAll("[data-wx-secondary-action='filter']");
-            const filterSecondaryDefs = Array.from(filterSecondaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => ({
-                id: el.id,
-                name: el.textContent.trim(),
-                group: el.dataset.wxSecondaryGroup || null,
-                exclusive: el.dataset.wxSecondaryExclusive === "true",
-                reset: el.dataset.wxSecondaryReset === "true"
-            }));
+            const filterSecondaryDefs = Array.from(filterSecondaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => this._quickfilterDefinition(el, "wxSecondary"));
             if (filterSecondaryDefs.length > 0) {
                 webexpress.webui.FilterRegistry.registerFilters(filterSecondaryDefs);
             }
@@ -621,8 +609,29 @@ webexpress.webui.Controller = new class {
     }
 
     /**
+     * Reads the definition of a quickfilter from the data attributes of the element that
+     * triggers it: id, name, group, exclusive, reset and the condition (field and value) a
+     * control holding its rows itself evaluates. The registration on page load and the one
+     * of an element inserted later read it alike, so a filter means the same either way.
+     * @param {HTMLElement} el - The quickfilter UI element.
+     * @param {string} prefix - The dataset prefix of the action: "wxPrimary" or "wxSecondary".
+     * @returns {Object} The filter definition.
+     */
+    _quickfilterDefinition(el, prefix) {
+        const data = el.dataset;
+        return {
+            id: el.id,
+            name: el.textContent.trim(),
+            group: data[`${prefix}Group`] || null,
+            exclusive: data[`${prefix}Exclusive`] === "true",
+            reset: data[`${prefix}Reset`] === "true",
+            field: data[`${prefix}Field`] || null,
+            value: data[`${prefix}Value`] ?? null
+        };
+    }
+
+    /**
      * Registers a quickfilter definition in the global FilterRegistry based on the given element.
-     * Extracts relevant filter properties (id, name, group, exclusive) from the element's data attributes.
      * This function is used in mutation observers to automatically register new quickfilter UI elements.
      * @param {HTMLElement} el - The quickfilter UI element (e.g., button or any filter-triggering element).
      */
@@ -631,15 +640,8 @@ webexpress.webui.Controller = new class {
         if (el.dataset.wxFilterId) {
             return;
         }
-        const filterDef = {
-            id: el.id,
-            name: el.textContent.trim(),
-            group: el.dataset.wxPrimaryGroup || null,
-            exclusive: el.dataset.wxPrimaryExclusive === "true",
-            reset: el.dataset.wxPrimaryReset === "true"
-        };
         // register the definition in the global FilterRegistry
-        webexpress.webui.FilterRegistry.forElement(el).registerFilters([filterDef]);
+        webexpress.webui.FilterRegistry.forElement(el).registerFilters([this._quickfilterDefinition(el, "wxPrimary")]);
     }
 };
 
@@ -823,6 +825,10 @@ webexpress.webui.FilterRegistry = new class FilterRegistry {
             reset: filter.reset === true,
             custom: filter.custom === true,
             criteria: filter.criteria ?? null,
+            // the condition a control holding its items itself evaluates: the items whose
+            // field carries the value; a filter without it is left to the server
+            field: filter.field || null,
+            value: filter.field && filter.value != null ? String(filter.value) : null,
             icon: filter.icon || null,
             color: filter.color || null,
             colorValue: filter.colorValue || null,
@@ -1033,6 +1039,42 @@ webexpress.webui.FilterRegistry = new class FilterRegistry {
      */
     getAllKnownFilters() {
         return Array.from(this._knownFilters.values());
+    }
+
+    /**
+     * Builds the test a control holding its items itself narrows them with: an item passes
+     * when, in every group of active filters, one of the group's filters names a field whose
+     * value the item carries. Filters of one group are alternatives, groups narrow each
+     * other; a filter without a field is left to the server and ignored here.
+     * @param {Array<Object>} definitions - The active filter definitions.
+     * @param {Function} valueOf - Reads the value of a field from an item: (item, field) => value.
+     * @returns {Function|null} The test (item) => boolean, or null when nothing narrows.
+     */
+    predicate(definitions, valueOf) {
+        const groups = new Map();
+
+        for (const definition of definitions || []) {
+            if (!definition || !definition.field || definition.value == null) {
+                continue;
+            }
+            const key = definition.group || definition.id;
+            if (!groups.has(key)) {
+                groups.set(key, []);
+            }
+            groups.get(key).push(definition);
+        }
+
+        if (groups.size === 0) {
+            return null;
+        }
+
+        const conditions = Array.from(groups.values());
+
+        return (item) => conditions.every((group) => group.some((definition) => {
+            const value = valueOf(item, definition.field);
+            const values = Array.isArray(value) ? value : [value];
+            return values.some((x) => x != null && String(x) === definition.value);
+        }));
     }
 
     /**

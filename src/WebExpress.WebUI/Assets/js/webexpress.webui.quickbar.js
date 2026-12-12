@@ -86,7 +86,9 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
                 name: config.label,
                 group: config.primaryAction.group,
                 exclusive: config.primaryAction.exclusive,
-                reset: config.primaryAction.reset
+                reset: config.primaryAction.reset,
+                field: config.primaryAction.field,
+                value: config.primaryAction.value
             })));
             this._registry.init();
         }

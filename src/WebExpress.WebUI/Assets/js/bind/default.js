@@ -177,7 +177,9 @@
     });
 
     // quickbar bind - makes the bound control follow the quickbar of its scope: the active
-    // filters through filter(), the sort, grouping and hierarchy through their setters
+    // filters through filter(), the sort, grouping and hierarchy through their setters. The
+    // control gets the ids, which a server-backed control sends along, and the definitions,
+    // whose field and value a control holding its items itself evaluates
     webexpress.webui.Binds.register("quickbar", {
         bind(element, controller) {
             const registry = webexpress.webui.FilterRegistry.forElement(element);
@@ -188,7 +190,8 @@
                 }
                 const instance = controller.getInstanceByElement(element);
                 if (typeof instance?.filter === "function") {
-                    instance.filter(registry.getActiveFilters());
+                    const active = registry.getActiveFilters();
+                    instance.filter(active, active.map((id) => registry.getFilterConfig(id)).filter(Boolean));
                 } else {
                     element.dispatchEvent(new Event("change", { bubbles: true }));
                 }

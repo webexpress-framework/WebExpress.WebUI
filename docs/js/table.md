@@ -116,6 +116,25 @@ A field resolves to the fields a row carries (`data-wx-fields`, `ControlTableRow
 
 The REST table of WebExpress.WebApp arranges nothing on the page: it sends the arrangement to its endpoint as `o`/`d`, `g` and `h` and draws the groups and context rows of the response.
 
+## Filtering the rows
+
+`filter(ids, definitions)` narrows the rows to the active quickfilters, so a table needs no subclass to follow its bar. The WebUI quickbar bind calls it with the ids as a list and their definitions; on a WebApp page the WebApp's quickbar bind replaces it and hands the ids over as the comma-separated list its data controls send to their endpoint. Definitions that are not handed over are read from the registry of the table's scope, and a table bound to a quickbar starts with the filters already active there (restored from the last visit). A definition that names a `field` and a `value` (`ActionFilter.Field`/`Value` in C#, `data-wx-primary-field`/`data-wx-primary-value` on the button) admits the rows whose field - resolved like an arranging field - carries the value. Filters of one group are alternatives, groups narrow each other, and the search narrows within the filter; a definition without a field is left to a server and hides nothing. A tree row stays when a descendant matches, a selected row the filter hides is no longer selected, and an empty result shows the no-match row. `filter([], [])` shows every row again; the rows stay loaded, so no round trip is needed.
+
+```csharp
+var bar = new ControlQuickbar("states") { Scope = _ => "states" }
+    .Add(new ControlQuickfilterItemButton("states-active")
+    {
+        Text = _ => "Active",
+        PrimaryAction = _ => new ActionFilter() { Group = "states", Exclusive = true, Field = "state", Value = "Active" }
+    });
+
+var table = new ControlTable("plugins") { Bind = _ => new Binding().Add(new BindQuickbar() { Scope = "states" }) };
+var row = new ControlTableRow() { Class = _ => "my-inactive" };   // further classes of the row
+row.Fields["state"] = "Active";
+```
+
+The REST table of WebExpress.WebApp overrides `filter` and sends the ids to its endpoint instead.
+
 ## Programmatic Control
 
 Programmatic control allows you to interact with the table and customize its structure, data, and behavior directly via JavaScript APIs. This is especially useful for building dynamic applications, updating data on the fly, or integrating with other JavaScript modules.
