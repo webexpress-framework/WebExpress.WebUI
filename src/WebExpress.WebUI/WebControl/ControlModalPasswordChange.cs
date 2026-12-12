@@ -111,16 +111,12 @@ namespace WebExpress.WebUI.WebControl
         /// <returns>An HTML node representing the rendered dialog.</returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            var title = Header?.Invoke(renderContext);
             var size = Size?.Invoke(renderContext) ?? TypeModalSize.Default;
             var closeLabel = CloseLabel?.Invoke(renderContext);
             var scrollable = Scrollable?.Invoke(renderContext) ?? true;
             var autoShow = AutoShow?.Invoke(renderContext) ?? false;
 
-            var header = new HtmlElementTextContentDiv(new HtmlText(I18N.Translate(renderContext, title)))
-            {
-                Class = "wx-modal-header"
-            };
+            var header = RenderHeader(renderContext, visualTree);
 
             // the fields lead the content; what a page adds reads below them
             var content = new HtmlElementTextContentDiv(_change.Render(renderContext, visualTree))

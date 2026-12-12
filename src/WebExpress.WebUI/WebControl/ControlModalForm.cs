@@ -314,10 +314,7 @@ namespace WebExpress.WebUI.WebControl
 
             var classes = Classes.ToList();
             var formElement = _form.Render(formRenderContext, visualTree, items);
-            var header = new HtmlElementTextContentDiv(new HtmlText(I18N.Translate(renderContext, Header?.Invoke(renderContext))))
-            {
-                Class = "wx-modal-header"
-            };
+            var header = RenderHeader(renderContext, visualTree);
             var content = new HtmlElementTextContentDiv()
             {
                 Class = "wx-modal-content"

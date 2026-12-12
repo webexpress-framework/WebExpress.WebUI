@@ -8,7 +8,7 @@ The `ModalCtrl` component is used to create modal dialog windows using native HT
    ┌──────────────────────────────────────────────────┐
    │                                                  │
    │  ┌────────────────────────────────────────────┐  │
-   │  │ [Header Title]                         [x] │  │
+   │  │ [Icon] [Header Title] [Badge]          [x] │  │
    │  ├────────────────────────────────────────────┤  │
    │  │                                            │  │
    │  │         Body Content of the Modal          │  │
@@ -34,6 +34,8 @@ The configuration and content of the modal are defined directly in the HTML mark
 To define the content, the following CSS classes are used within the host element:
 
 - **`.wx-modal-header`**: The content of this element is adopted as the title in the modal's header. The title is a second-level heading (`h2.modal-title`): a dialog is content of the page it opens on, whose first level is taken, and a first level here would break the outline of that page.
+- **`.wx-modal-icon`**: An optional icon inside `.wx-modal-header`. It is taken out of the title and placed on the title bar in front of the heading, so it survives when a remote dialog replaces the heading with the title of the page it loads. It is decoration (`aria-hidden="true"`); the title alone names the dialog. `ControlModal.Icon` renders it.
+- **`.wx-modal-badge`**: An optional badge inside `.wx-modal-header`, behind the title (`ControlModal.Badge` and `BadgeColor`, secondary fill by default). Like the icon it is placed on the title bar beside the heading, directly after it; the heading then gives up its free space, which the badge hands on to the buttons. Since it carries meaning, it joins the dialog's accessible name (`aria-labelledby` names the heading and the badge).
 - **`.wx-modal-content`**: The content of this element is placed into the main body of the modal.
 - **`.wx-modal-footer`**: The content of this element is inserted into the modal's footer, preceding the default "Close" button.
 
@@ -128,7 +130,7 @@ During the loading process, a placeholder animation (skeleton screen) is display
    ┌──────────────────────────────────────────────────┐
    │                                                  │
    │  ┌────────────────────────────────────────────┐  │
-   │  │ [Header Title]                         [x] │  │
+   │  │ [Icon] [Header Title] [Badge]          [x] │  │
    │  ├────────────────────────────────────────────┤  │
    │  │  ┌──────────────────────────────────────┐  │  │
    │  │  │ [Loading State Placeholder...]       │  │  │

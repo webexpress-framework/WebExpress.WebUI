@@ -1,6 +1,8 @@
 using System.Globalization;
+using WebExpress.WebCore.WebIcon;
 using WebExpress.WebUI.Test.Fixture;
 using WebExpress.WebUI.WebControl;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebUI.Test.WebControl
@@ -54,6 +56,84 @@ namespace WebExpress.WebUI.Test.WebControl
             var html = control.Render(context, visualTree);
 
             AssertExtensions.EqualWithPlaceholders(expected, html.Trim());
+        }
+
+        /// <summary>
+        /// Tests the icon property of the modal control. The icon leads the header section in an
+        /// element of its own, hidden from assistive technology, so the client can place it in
+        /// front of the heading; without one the header carries the text alone.
+        /// </summary>
+        [Theory]
+        [InlineData(null, @"<dialog class=""wx-webui-modal"" *><div class=""wx-modal-header"">abc</div>*</dialog>")]
+        [InlineData(typeof(IconStar), @"<dialog class=""wx-webui-modal"" *><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-star""></i></span>abc</div>*</dialog>")]
+        public void Icon(Type icon, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlModal(null)
+            {
+                Header = _ => "abc",
+                Icon = _ => icon is not null ? Activator.CreateInstance(icon) as IIcon : null
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            AssertExtensions.EqualWithPlaceholders(expected, html.Trim());
+        }
+
+        /// <summary>
+        /// Tests the badge property of the modal control. The badge follows the title, takes the
+        /// neutral secondary fill unless a color is given and is left out when blank.
+        /// </summary>
+        [Theory]
+        [InlineData(null, null, @"<dialog class=""wx-webui-modal"" *><div class=""wx-modal-header"">abc</div>*</dialog>")]
+        [InlineData(" ", null, @"<dialog class=""wx-webui-modal"" *><div class=""wx-modal-header"">abc</div>*</dialog>")]
+        [InlineData("Draft", null, @"<dialog class=""wx-webui-modal"" *><div class=""wx-modal-header"">abc<span class=""badge wx-modal-badge text-bg-secondary"">Draft</span></div>*</dialog>")]
+        [InlineData("Draft", TypeColorBackgroundBadge.Danger, @"<dialog class=""wx-webui-modal"" *><div class=""wx-modal-header"">abc<span class=""badge wx-modal-badge text-bg-danger"">Draft</span></div>*</dialog>")]
+        [InlineData("webexpress.webui:plugin.name", null, @"<dialog class=""wx-webui-modal"" *><div class=""wx-modal-header"">abc<span class=""badge wx-modal-badge text-bg-secondary"">WebExpress.WebUI</span></div>*</dialog>")]
+        public void Badge(string badge, TypeColorBackgroundBadge? color, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlModal(null)
+            {
+                Header = _ => "abc",
+                Badge = _ => badge,
+                BadgeColor = color is null ? null : _ => new PropertyColorBackgroundBadge(color.Value)
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            AssertExtensions.EqualWithPlaceholders(expected, html.Trim());
+        }
+
+        /// <summary>
+        /// Tests that a user-defined badge color is written as a style rather than a class.
+        /// </summary>
+        [Fact]
+        public void BadgeUserColor()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlModal(null)
+            {
+                Header = _ => "abc",
+                Badge = _ => "Draft",
+                BadgeColor = _ => new PropertyColorBackgroundBadge("gold")
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            AssertExtensions.EqualWithPlaceholders(@"<dialog class=""wx-webui-modal"" *><div class=""wx-modal-header"">abc<span class=""badge wx-modal-badge"" style=""background:gold;*"">Draft</span></div>*</dialog>", html.Trim());
         }
 
         /// <summary>

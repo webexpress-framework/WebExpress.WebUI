@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using WebExpress.WebCore.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebUI.WebControl
@@ -18,6 +19,21 @@ namespace WebExpress.WebUI.WebControl
         /// Gets or sets the header.
         /// </summary>
         Func<IRenderControlContext, string> Header { get; }
+
+        /// <summary>
+        /// Gets an optional icon shown in front of the header.
+        /// </summary>
+        Func<IRenderControlContext, IIcon> Icon { get; }
+
+        /// <summary>
+        /// Gets an optional badge shown directly after the header.
+        /// </summary>
+        Func<IRenderControlContext, string> Badge { get; }
+
+        /// <summary>
+        /// Gets the background color of the badge.
+        /// </summary>
+        Func<IRenderControlContext, PropertyColorBackgroundBadge> BadgeColor { get; }
 
         /// <summary>
         /// Gets or sets the size of the modal dialog.

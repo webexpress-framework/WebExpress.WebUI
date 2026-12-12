@@ -3,3 +3,30 @@
     --wx-modal-color: var(--wx-body-color);
 }
 }
+
+/* The icon of a dialog stands in front of its heading and takes the heading's size, so an
+   icon font and a picture both line up with the title text. */
+.modal-header > .wx-modal-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.modal-header > .wx-modal-icon img {
+    width: 1.25em;
+    height: 1.25em;
+    object-fit: contain;
+}
+
+/* A badge follows the title closely instead of standing at the far end of the bar: the heading
+   takes only the room it needs, and the badge hands the free space on to the buttons. */
+.modal-header:has(> .wx-modal-badge) > .modal-title {
+    flex: 0 1 auto;
+}
+
+.modal-header > .wx-modal-badge {
+    flex: 0 0 auto;
+    margin-inline-end: auto;
+}
