@@ -68,6 +68,7 @@ audio.fallback=The audio cannot be played here.
 audio.open=Open audio
 
 login.title=Login
+password.change.title=Change password
 
 confirm.label=Confirm
 confirm.header=Request Confirmation

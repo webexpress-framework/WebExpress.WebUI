@@ -42,6 +42,7 @@ This section documents the JavaScript UI controllers and components of `WebExpre
 - [Pagination](pagination.md)
 - [PDF Viewer](pdf-viewer.md)
 - [Password](password.md)
+- [Password Change](password-change.md)
 - [Quickbar](quickbar.md)
 - [Rating](rating.md)
 - [Responsive](responsive.md)

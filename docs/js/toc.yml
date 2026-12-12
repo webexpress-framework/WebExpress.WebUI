@@ -88,6 +88,8 @@
   href: panel.dismissible.md
 - name: Password
   href: password.md
+- name: Password Change
+  href: password-change.md
 - name: Phone
   href: phone.md
 - name: Quickbar

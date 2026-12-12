@@ -424,6 +424,82 @@ new ControlModalLogin("signin")
 }
 ```
 
+# ModalPasswordChangeCtrl
+
+The `ModalPasswordChangeCtrl` frames the password change control (`PasswordChangeCtrl`, `wx-webui-password-change`, see [Password Change](password-change.md)) with a dialog, so a signed-in user replaces their password on top of the page they are on. It is made the way the login dialog is made: the dialog lends the control the title bar and the footer, and leaves it the fields, the checks, the request and what follows success and failure. The C# counterpart is `ControlModalPasswordChange`, which renders a real `ControlPasswordChange` into the content section of the dialog; the framed control takes the dialog's id with the suffix `_change`.
+
+```
+   ┌──────────────────────────────────────────────────┐
+   │                                                  │
+   │  ┌────────────────────────────────────────────┐  │
+   │  │ Change password                        [x] │  │
+   │  ├────────────────────────────────────────────┤  │
+   │  │  Current password                          │  │
+   │  │  [                                      ]  │  │
+   │  │  New password                              │  │
+   │  │  [                                      ]  │  │
+   │  │  Repeat new password                       │  │
+   │  │  [                                      ]  │  │
+   │  ├────────────────────────────────────────────┤  │
+   │  │                [Change password] [Close]   │  │
+   │  └────────────────────────────────────────────┘  │
+   │                                                  │
+   └──────────────────────────────────────────────────┘
+```
+
+## Configuration
+
+The dialog takes the attributes of `ModalCtrl` (`data-size`, `data-close-label`, `data-auto-show`, `data-scrollable`); the control inside the `.wx-modal-content` section is configured as it always is.
+
+```html
+<dialog id="pw" class="wx-webui-modal-password-change" data-close-label="Close">
+    <div class="wx-modal-header">Change password</div>
+    <div class="wx-modal-content">
+        <div id="pw_change" class="wx-webui-password-change" data-uri="/api/password"></div>
+    </div>
+    <div class="wx-modal-footer"></div>
+</dialog>
+```
+
+## Functionality
+
+- **A plain control**: inside the dialog the control renders without its card and heading; the host carries `wx-password-change-plain`.
+- **The submit button on the footer**, in front of the close button, still wired to the form through the `form` attribute.
+- **One control instance**: the controller framework mounts the control ahead of the dialog; a dialog created by hand mounts it itself. The dialog finds it by `wx-password-change-plain`, not by the marker, so the REST-backed variant of WebApp is framed unchanged.
+- **Every opening starts empty**: on `webexpress.webui.modal.show` the dialog empties the fields and the last refusal (`reset()`) and puts the caret into the first field (`focus()`), so a password typed and abandoned does not wait in the fields.
+- **Opening with the page**: `AutoShow` (`data-auto-show="true"`) opens the dialog as soon as the page is loaded, for a password the application requires to be changed before anything else.
+
+## Programmatic Control
+
+```javascript
+const dialog = webexpress.webui.Controller.getInstanceByElement(document.getElementById("pw"));
+
+// the control the dialog frames
+dialog.change.focus();
+
+dialog.show();
+```
+
+## Events
+
+The dialog dispatches the events of `ModalCtrl` on its host element (`MODAL_SHOW_EVENT`, `MODAL_HIDE_EVENT`); the framed control dispatches `DATA_REQUESTED_EVENT` and `DATA_ARRIVED_EVENT` on its own host.
+
+## Use Case Example
+
+```csharp
+new ControlButton()
+{
+    Text = _ => "Change password",
+    Icon = _ => new IconKey(),
+    PrimaryAction = _ => new ActionModal("pw")
+},
+new ControlModalPasswordChange("pw")
+{
+    Uri = _ => sitemapManager.GetUri<PasswordChange>(pageContext.ApplicationContext),
+    AutoShow = _ => mustChangePassword
+}
+```
+
 # ModalSidebarPanelCtrl
 
 The `ModalSidebarPanelCtrl` component provides a modal dialog with a left-hand navigation tree and a right-hand content area. It extends the `ModalCtrl` base component and builds the modal body into a two-pane layout, using SplitCtrl for a resizable sidebar and TreeCtrl for hierarchical navigation. Pages (panels) can be autoloaded via a registry key or added programmatically. Validation can be scoped to either all pages or only the currently active one. A submit button is managed by the base class and is wired into `ModalSidebarPanelCtrl` via an element ID; on successful validation the modal closes, otherwise an error alert is shown above the split control.
