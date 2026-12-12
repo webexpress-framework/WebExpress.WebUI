@@ -3398,6 +3398,11 @@ webexpress.webui.FetchTransport = class {
      * @returns {object} The same result.
      */
     _report(result, init) {
+        // a challenge is answered by the confirmation prompt and is no failure to announce
+        if (webexpress.webui.Elevation && webexpress.webui.Elevation.isChallenge(result)) {
+            return result;
+        }
+
         document.dispatchEvent(new CustomEvent(webexpress.webui.FetchTransport.ERROR_EVENT, {
             detail: Object.assign({ operation: (init && init.method) || "GET", result: result }, result.error)
         }));
@@ -3422,6 +3427,11 @@ webexpress.webui.FetchTransport = class {
  * channel without the WebUI knowing that layer exists. The built-in adapter announces its
  * non-abort failures on the document as "webexpress.webui.transport.error", so a page that
  * has no service layer still sees them in one place.
+ *
+ * Between a control and the adapter sit the middlewares installed through intercept(): a
+ * concern that answers some responses by asking the user and sending the request again - the
+ * confirmation of a privileged action - lives there once, whichever adapter is installed and
+ * whichever control asked.
  */
 webexpress.webui.Transport = new class {
     /**
@@ -3430,6 +3440,7 @@ webexpress.webui.Transport = new class {
     constructor() {
         this._adapter = null;
         this._builtIn = new webexpress.webui.FetchTransport();
+        this._middlewares = [];
     }
 
     /**
@@ -3454,13 +3465,70 @@ webexpress.webui.Transport = new class {
     }
 
     /**
+     * Installs a middleware around every request. A middleware is called as
+     * middleware(next, url, init) and answers with the result shape; next(url, init) hands the
+     * request on - to the next middleware, finally to the adapter - and may be called more
+     * than once to send the request again. The first installed middleware is the outermost.
+     * @param {function} middleware - The middleware.
+     * @returns {this} The transport for chaining.
+     */
+    intercept(middleware) {
+        if (typeof middleware === "function" && !this._middlewares.includes(middleware)) {
+            this._middlewares.push(middleware);
+        }
+        return this;
+    }
+
+    /**
      * Performs a request.
      * @param {string} url - The request url.
      * @param {object} [init={}] - The fetch init: method, headers, body, signal, credentials.
      * @returns {Promise<object>} The normalised result; the promise never rejects.
      */
     request(url, init = {}) {
-        return (this._adapter || this._builtIn).request(url, init);
+        const adapter = this._adapter || this._builtIn;
+
+        // an adapter that is a network layer of its own runs the middlewares around every
+        // request it sends, its own included; running them here as well would ask twice
+        if (adapter.intercepts) {
+            return adapter.request(url, init);
+        }
+
+        return this.through(url, init, (nextUrl, nextInit) => adapter.request(nextUrl, nextInit));
+    }
+
+    /**
+     * Sends a request through the installed middlewares. A network layer that does not go
+     * through request() - the service layer of an application, sending what its data
+     * controls ask for - hands its sending here, so a middleware sees every request of the
+     * page and not only those of the WebUI controls.
+     * @param {string} url - The request url.
+     * @param {object} init - The fetch init.
+     * @param {function} send - Sends the request and answers with the result shape.
+     * @returns {Promise<object>} The normalised result; the promise never rejects.
+     */
+    through(url, init, send) {
+        const middlewares = this._middlewares.slice();
+
+        if (middlewares.length === 0) {
+            return send(url, init || {});
+        }
+
+        // a middleware or a sender that throws must not break the promise that never rejects
+        const failed = (error) => this.fail("network", 0, error ? error.message : "request failed", false);
+        // dispatched synchronously, so the request leaves in the same turn it would leave
+        // without middlewares
+        const dispatch = (index, nextUrl, nextInit) => {
+            try {
+                const result = index >= middlewares.length
+                    ? send(nextUrl, nextInit || {})
+                    : middlewares[index]((u, i) => dispatch(index + 1, u, i), nextUrl, nextInit || {});
+                return Promise.resolve(result).catch(failed);
+            } catch (error) {
+                return Promise.resolve(failed(error));
+            }
+        };
+        return dispatch(0, url, init || {});
     }
 
     /**
