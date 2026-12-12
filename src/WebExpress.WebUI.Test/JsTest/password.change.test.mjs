@@ -264,3 +264,22 @@ test("every opening of the dialog starts empty, with the caret in the first fiel
     assert.equal(ctrl.change._currentInput.classList.contains("is-invalid"), false);
     assert.deepEqual(focused.slice(-1), ["current"]);
 });
+
+for (const [name, answer] of [
+    ["a page answered with 200", { ok: true, status: 200, data: null }],
+    ["a JSON answer without the confirmation", { ok: true, status: 200, data: { message: "Saved" } }],
+    ["a confirmation that is no boolean", { ok: true, status: 200, data: { success: "true" } }]
+]) {
+    test(`${name} is no success`, async () => {
+        const rt = load();
+        const { ctrl } = mountControl(rt, { uri: "/api/password" });
+
+        rt.sandbox.window.location.reload = () => assert.fail("nothing was changed, so nothing reloads");
+        rt.wx.Transport.request = async () => answer;
+
+        await submit(ctrl, { current: "old-secret", next: "new-secret" });
+
+        assert.equal(ctrl._errorContainer.hidden, false, "the user learns the change did not happen");
+        assert.equal(ctrl._newInput.value, "new-secret", "the fields are kept for another try");
+    });
+}

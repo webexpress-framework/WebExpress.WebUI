@@ -297,7 +297,10 @@ webexpress.webui.PasswordChangeCtrl = class extends webexpress.webui.Ctrl {
             this._dispatch(webexpress.webui.Event.DATA_ARRIVED_EVENT, data);
         }
 
-        if (result && result.ok && (!data || data.success !== false)) {
+        // only the agreed confirmation is a success: a page answered with 200 instead - a
+        // wrong address, a proxy's own page - changed nothing, and taking it for a success
+        // would empty the fields and reload as if the password were new
+        if (result && result.ok && data && data.success === true) {
             this._succeeded();
             return;
         }
