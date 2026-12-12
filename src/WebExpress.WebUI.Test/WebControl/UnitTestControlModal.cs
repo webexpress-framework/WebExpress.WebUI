@@ -1,4 +1,5 @@
 using System.Globalization;
+using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebUI.Test.Fixture;
 using WebExpress.WebUI.WebControl;
@@ -137,6 +138,22 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
+        /// Tests that a modal implementing the interface written before the icon and the badge
+        /// existed still compiles and reads as having neither.
+        /// </summary>
+        [Fact]
+        public void EarlierImplementationHasNoIconAndNoBadge()
+        {
+            // arrange
+            IControlModal modal = new EarlierModal();
+
+            // validation
+            Assert.Null(modal.Icon);
+            Assert.Null(modal.Badge);
+            Assert.Null(modal.BadgeColor);
+        }
+
+        /// <summary>
         /// Tests that both texts of the modal control resolve against the culture the page is
         /// requested in. The close label matters most: it defaults to a resource key, so every
         /// modal in the framework carries it and a modal resolved against the server default
@@ -219,6 +236,66 @@ namespace WebExpress.WebUI.Test.WebControl
             var html = control.Render(context, visualTree);
 
             AssertExtensions.EqualWithPlaceholders(expected, html.Trim());
+        }
+
+        /// <summary>
+        /// A modal implementing the interface as it stood before the icon and the badge.
+        /// </summary>
+        private sealed class EarlierModal : Control, IControlModal
+        {
+            /// <summary>
+            /// Gets the content.
+            /// </summary>
+            public IEnumerable<IControl> Content => [];
+
+            /// <summary>
+            /// Gets the header.
+            /// </summary>
+            public Func<IRenderControlContext, string> Header => null;
+
+            /// <summary>
+            /// Gets the size.
+            /// </summary>
+            public Func<IRenderControlContext, TypeModalSize> Size => null;
+
+            /// <summary>
+            /// Gets the label of the close button.
+            /// </summary>
+            public Func<IRenderControlContext, string> CloseLabel => null;
+
+            /// <summary>
+            /// Gets whether the body scrolls.
+            /// </summary>
+            public Func<IRenderControlContext, bool> Scrollable => null;
+
+            /// <summary>
+            /// Adds nothing.
+            /// </summary>
+            /// <param name="controls">The controls.</param>
+            /// <returns>The modal.</returns>
+            public IControlModal Add(params IControl[] controls) => this;
+
+            /// <summary>
+            /// Adds nothing.
+            /// </summary>
+            /// <param name="controls">The controls.</param>
+            /// <returns>The modal.</returns>
+            public IControlModal Add(IEnumerable<IControl> controls) => this;
+
+            /// <summary>
+            /// Removes nothing.
+            /// </summary>
+            /// <param name="control">The control.</param>
+            /// <returns>The modal.</returns>
+            public IControlModal Remove(IControl control) => this;
+
+            /// <summary>
+            /// Renders nothing.
+            /// </summary>
+            /// <param name="renderContext">The context in which the control is rendered.</param>
+            /// <param name="visualTree">The visual tree representing the control's structure.</param>
+            /// <returns>No node.</returns>
+            public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree) => null;
         }
     }
 }

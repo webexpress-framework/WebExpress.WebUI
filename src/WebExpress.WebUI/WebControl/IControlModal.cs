@@ -21,19 +21,21 @@ namespace WebExpress.WebUI.WebControl
         Func<IRenderControlContext, string> Header { get; }
 
         /// <summary>
-        /// Gets an optional icon shown in front of the header.
+        /// Gets an optional icon shown in front of the header. None by default, so a modal
+        /// that implements this interface without it keeps compiling.
         /// </summary>
-        Func<IRenderControlContext, IIcon> Icon { get; }
+        Func<IRenderControlContext, IIcon> Icon => null;
 
         /// <summary>
-        /// Gets an optional badge shown directly after the header.
+        /// Gets an optional badge shown directly after the header. None by default, so a modal
+        /// that implements this interface without it keeps compiling.
         /// </summary>
-        Func<IRenderControlContext, string> Badge { get; }
+        Func<IRenderControlContext, string> Badge => null;
 
         /// <summary>
-        /// Gets the background color of the badge.
+        /// Gets the background color of the badge; the neutral secondary fill by default.
         /// </summary>
-        Func<IRenderControlContext, PropertyColorBackgroundBadge> BadgeColor { get; }
+        Func<IRenderControlContext, PropertyColorBackgroundBadge> BadgeColor => null;
 
         /// <summary>
         /// Gets or sets the size of the modal dialog.
