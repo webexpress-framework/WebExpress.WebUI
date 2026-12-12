@@ -8,13 +8,13 @@ The prompt is a standard dialog (`ModalCtrl`), built like `ModalConfirm`. Everyt
 
 The proof is posted to `/api/auth/elevate?application=<id>` with the header `X-WebExpress-Auth: 1`. The server can answer in these ways:
 
-| Answer | The prompt ... |
-|---|---|
-| `200` | closes; the request is sent again |
-| `elevation_failed` | stays open and says the entry was wrong |
-| `try_again_later` (429) | stays open and asks the user to wait |
-| `elevation_rejected` | closes; the request is sent again, which brings a fresh challenge |
-| `elevation_unavailable`, network failure | stays open with an error |
+|Answer                                   |The prompt ...
+|-----------------------------------------|-----------------------------------------------
+|`200`                                    |closes; the request is sent again
+|`elevation_failed`                       |stays open and says the entry was wrong
+|`try_again_later` (429)                  |stays open and asks the user to wait
+|`elevation_rejected`                     |closes; the request is sent again, which brings a fresh challenge
+|`elevation_unavailable`, network failure |stays open with an error
 
 Whatever the answer, typed secrets are cleared, so none stays in the page after it was used.
 
@@ -29,21 +29,21 @@ Whatever the answer, typed secrets are cleared, so none stays in the page after 
 
 ## API
 
-| Member | Purpose |
-|---|---|
-| `Elevation.isChallenge(result)` | tells whether a transport result is a challenge |
-| `Elevation.prompt(elevation)` | shows the prompt for a challenge; resolves to `"granted"`, `"stale"` or `"cancelled"` |
-| `Elevation.drop(applicationId)` | gives up every confirmation held in the application (`DELETE /api/auth/elevate`) |
-| `Transport.intercept(middleware)` | installs a middleware `(next, url, init) => result` around every request; the elevation prompt is one |
-| `Transport.through(url, init, send)` | sends a request of a network layer of its own through the middlewares |
-| `Elevation.confirm(url)` | asks the server what a page needs, prompts for it and resolves to `"granted"`, `"cancelled"` or `"unavailable"` |
+|Member                               |Purpose
+|-------------------------------------|-----------------------------------------------------
+|`Elevation.isChallenge(result)`      | tells whether a transport result is a challenge
+|`Elevation.prompt(elevation)`        | shows the prompt for a challenge; resolves to `"granted"`, `"stale"` or `"cancelled"`
+|`Elevation.drop(applicationId)`      | gives up every confirmation held in the application (`DELETE /api/auth/elevate`)
+|`Transport.intercept(middleware)`    | installs a middleware `(next, url, init) => result` around every request; the elevation prompt is one
+|`Transport.through(url, init, send)` | sends a request of a network layer of its own through the middlewares
+|`Elevation.confirm(url)`             | asks the server what a page needs, prompts for it and resolves to `"granted"`, `"cancelled"` or `"unavailable"`
 
 ## Page controls
 
 Two controls carry elevation onto pages the browser navigates to:
 
 - `ControlElevationPrompt` (`wx-webui-elevation-prompt`) is the content of the page the server answers a navigation with that lacks a confirmation. It names the action, opens the prompt with a button and loads the page once it was confirmed; a back link returns to `ReturnUri`.
-- `ControlElevationNotice` (`wx-webui-elevation-notice`) tells the user that the page works with elevated rights. It names no end, because working on the page extends the confirmation. Its button gives the confirmations up (`Elevation.drop`) and leaves for `ReturnUri`.
+- `ControlElevationNotice` (`wx-webui-elevation-notice`) tells the user that the page works with elevated rights. It names no end, because working on the page extends the confirmation. Its button gives the confirmations up (`Elevation.drop`) and leaves for `ReturnUri`. WebApp's visual tree (`VisualTreeWebApp.CreateElevationNotice`) places it on every page while a confirmation holds; a page that requires the action returns to the application's root, any other page stays where it is.
 
 ## Limits
 
