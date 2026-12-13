@@ -157,7 +157,7 @@ The `ModalPageCtrl` builds upon the native dialog lifecycle to implement an asyn
 
 - **Inheritance Model**: As a direct extension of `ModalCtrl`, it inherits all of its logic for creating the basic modal structure, including the header, footer, and default close buttons.
 - **Asynchronous Loading Cycle**: When the `show()` method is called, the following occurs:
-    1.  The modal is immediately displayed with a placeholder graphic (skeleton UI).
+    1.  The modal is immediately displayed with a placeholder graphic (skeleton UI). Title bar and footer bar are first returned to what the dialog was authored with: whatever the previously loaded page or form lifted onto them - its title, a header icon or badge, its submit and reset buttons - is removed, so a dialog shared by many openers never shows the previous opening's title or buttons while it loads. The icon an opener lends (`openerIcon`) is set for the new opening and stays.
     2.  Once the modal's opening animation is complete, a `fetch` request is sent to the specified `data-uri`.
     3.  The HTML response from the server is received.
     4.  Using the `DOMParser`, the response is parsed, and the content area specified by `data-selector` is extracted.
