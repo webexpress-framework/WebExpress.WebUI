@@ -15,6 +15,33 @@
         return element.getAttribute("data-wx-" + prefix + "-" + name) || null;
     }
 
+    /**
+     * Returns a copy of the icon a button or menu entry shows in front of its label, or null.
+     * A table row is no such opener: the picture in its first cell is the record's.
+     * @param {HTMLElement} element - The source element.
+     * @returns {HTMLElement|null} The copied icon without the spacing it had beside the label.
+     */
+    function getOpenerIcon(element) {
+        if (!element || !element.children || element.tagName === "TR") {
+            return null;
+        }
+
+        const icon = [...element.children].find(child =>
+            (child.tagName === "I" && [...child.classList].some(cls => cls.startsWith("wx-icon")))
+            || (child.tagName === "IMG" && child.classList.contains("wx-icon")));
+        if (!icon) {
+            return null;
+        }
+
+        const copy = icon.cloneNode(true);
+        [...copy.classList]
+            .filter(cls => /^(ms|me|mx)-\d$/.test(cls))
+            .forEach(cls => copy.classList.remove(cls));
+        copy.removeAttribute("id");
+
+        return copy;
+    }
+
     // modal action
     webexpress.webui.Actions.register("modal", {
         execute: function (element, prefix, controller) {
@@ -36,6 +63,10 @@
                 // only a form dialog knows success actions; any other dialog ignores the option
                 if (success && "successAction" in instance) {
                     instance.successAction = success;
+                }
+                // a dialog authored without an icon shows the one of the action that opens it
+                if ("openerIcon" in instance) {
+                    instance.openerIcon = getOpenerIcon(element);
                 }
                 instance.show();
             }

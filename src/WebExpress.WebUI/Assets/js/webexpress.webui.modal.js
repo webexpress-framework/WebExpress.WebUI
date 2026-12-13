@@ -17,6 +17,7 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
     // is taken, and a first level here would break the outline of that page
     _titleHeading = document.createElement("h2");
     _icon = null;
+    _openerIcon = null;
     _badge = null;
     _bodyDiv = document.createElement("div");
     _footerDiv = document.createElement("footer");
@@ -134,6 +135,8 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
             this.hide();
         });
         this._element.addEventListener("close", () => {
+            // the icon an opener lent the dialog belongs to that opening only
+            this.openerIcon = null;
             this._dispatch(webexpress.webui.Event.MODAL_HIDE_EVENT, {});
         });
 
@@ -313,6 +316,40 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
         if (this._element.open) {
             this._element.close();
         }
+    }
+
+    /**
+     * Gets the icon the opener of the current opening lent the dialog, or null.
+     * @returns {HTMLElement|null} The icon element.
+     */
+    get openerIcon() {
+        return this._openerIcon?.firstElementChild ?? null;
+    }
+
+    /**
+     * Shows the icon of the button or menu entry that opens the dialog in front of its title.
+     *
+     * A dialog shared by many openers - the form dialog every add, edit and delete of a page
+     * loads its form into - cannot be authored with one icon that fits them all, while each
+     * opener shows the icon of its own action. The icon is lent for one opening: the next
+     * opener replaces it, and closing removes it. A dialog authored with an icon keeps its own.
+     *
+     * @param {HTMLElement|null} value - The icon element, or null to remove a lent icon.
+     */
+    set openerIcon(value) {
+        this._openerIcon?.remove();
+        this._openerIcon = null;
+
+        if (!value || this._icon) {
+            return;
+        }
+
+        const span = document.createElement("span");
+        span.className = "wx-modal-icon";
+        span.setAttribute("aria-hidden", "true");
+        span.appendChild(value);
+        this._headerDiv.prepend(span);
+        this._openerIcon = span;
     }
 
     /**
