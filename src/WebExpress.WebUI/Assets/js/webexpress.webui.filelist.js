@@ -250,19 +250,32 @@ webexpress.webui.FileListCtrl = class extends webexpress.webui.Ctrl {
             divLeft.appendChild(label);
         }
 
-        if (file.image) {
-            const image = document.createElement("img");
-            image.src = file.image;
-            divLeft.appendChild(image);
-        }
-
-        if (file.icon) {
+        const glyph = () => {
             const icon = document.createElement("i");
             // the class may arrive from the server or from stored data, in
             // either vocabulary; the icon set converts a legacy name and
             // hands a light class straight back, so both end up themed
-            icon.className = webexpress.webui.IconSet.resolve(file.icon || "file");
-            divLeft.appendChild(icon);
+            icon.className = webexpress.webui.IconSet.resolve(file.icon || this._getIconForFilename(file.name || "") || "file");
+            return icon;
+        };
+
+        if (file.image) {
+            // the preview stands in for the glyph: a picture of the file says more than
+            // its type, and the two side by side would only repeat each other. It is
+            // decorative - the link beside it names the file - and a list of photographs
+            // must not load every one of them before the rows below the fold are needed
+            const image = document.createElement("img");
+            image.alt = "";
+            image.loading = "lazy";
+            image.decoding = "async";
+            image.className = "wx-file-thumbnail";
+            // a preview that cannot be drawn gives way to a glyph - its own, or the one
+            // of its extension - rather than leaving the broken-image sign in the row
+            image.addEventListener("error", () => image.replaceWith(glyph()), { once: true });
+            image.src = file.image;
+            divLeft.appendChild(image);
+        } else if (file.icon) {
+            divLeft.appendChild(glyph());
         }
 
         const link = document.createElement("a");
