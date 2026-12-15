@@ -54,10 +54,13 @@ dialog.modal {
     background: var(--wx-body-bg);
     box-shadow: 0 1rem 3rem #0004;
     overflow: auto;
+    /* the column is not tied to [open]: while the dialog fades out it has lost [open] but
+       keeps display flex, and a row would lay header, body and footer side by side */
+    flex-direction: column;
     opacity: 0;
     transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
 }
-dialog.modal[open] { display: flex; flex-direction: column; opacity: 1; }
+dialog.modal[open] { display: flex; opacity: 1; }
 dialog.modal::backdrop {
     background: #0008;
     opacity: 0;
@@ -154,8 +157,8 @@ dialog.modal > form { display: contents; }
 .wx-dropdown > .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
 .dropdown-toggle::after { content: none; }
 .wx-dropdown-caret { margin-inline-start: 0.3em; flex-shrink: 0; }
-dialog.offcanvas { opacity: 0; transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete; }
-dialog.offcanvas[open] { display: flex; flex-direction: column; opacity: 1; }
+dialog.offcanvas { flex-direction: column; opacity: 0; transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+dialog.offcanvas[open] { display: flex; opacity: 1; }
 dialog.offcanvas::backdrop { opacity: 0; transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete; }
 dialog.offcanvas[open]::backdrop { opacity: 1; }
 @starting-style { dialog.offcanvas[open], dialog.offcanvas[open]::backdrop { opacity: 0; } }

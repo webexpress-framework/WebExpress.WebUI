@@ -135,8 +135,16 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
             this.hide();
         });
         this._element.addEventListener("close", () => {
-            // the icon an opener lent the dialog belongs to that opening only
-            this.openerIcon = null;
+            // the icon an opener lent the dialog belongs to that opening only; it stays until
+            // the dialog has faded out, since taking it away at once swaps the title bar's
+            // icon while the dialog is still visible. An opening that comes first keeps its own
+            const lent = this._openerIcon;
+            const fading = this._element.getAnimations().map(animation => animation.finished);
+            Promise.allSettled(fading).then(() => {
+                if (!this._element.open && this._openerIcon === lent) {
+                    this.openerIcon = null;
+                }
+            });
             this._dispatch(webexpress.webui.Event.MODAL_HIDE_EVENT, {});
         });
 
