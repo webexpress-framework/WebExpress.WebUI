@@ -401,3 +401,21 @@ test("wx-webui-table shows the footer the server renders below the rows, aligned
     assert.deepEqual(cells.map((x) => x.textContent), ["Total", "120"]);
     assert.ok(String(cells[1].className).includes("wx-table-align-right"), "the footer cell follows its column");
 });
+
+test("wx-webui-table lets a cell narrow the template options of its column", () => {
+    const rt = loadTable();
+    const ctrl = new rt.wx.TableCtrl(host(rt, (row) => row.appendChild(cell(rt, "a", false))));
+    const seen = [];
+    rt.wx.TableTemplates.register("probe", (val, table, row, c, name, opts) => {
+        seen.push(opts);
+        return "";
+    });
+    const column = { id: "c", name: "c", rendererType: "probe", rendererOptions: { editable: true, size: "s" } };
+
+    ctrl._renderCell({}, column, { content: "x" }, true);
+    ctrl._renderCell({}, column, { content: "y", options: { editable: false } }, true);
+
+    assert.equal(seen[0].editable, true, "a plain cell takes the options of its column");
+    assert.equal(seen[1].editable, false, "a cell may narrow them for itself");
+    assert.equal(seen[1].size, "s", "and keeps the rest of its column's options");
+});

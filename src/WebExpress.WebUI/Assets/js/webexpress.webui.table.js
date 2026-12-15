@@ -1484,7 +1484,9 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
 
         if (tmpl) {
             try {
-                const opts = Object.assign({}, tmpl.options, colDef.rendererOptions || {});
+                // a cell may narrow the options of its column for itself - a row whose value
+                // nobody may change shows the column's template read-only, say
+                const opts = Object.assign({}, tmpl.options, colDef.rendererOptions || {}, cell?.options || {});
                 return tmpl.fn(cell?.content, this, row, cell, colDef.name || colDef.id, opts);
             } catch (e) {
                 console.error("renderer error", e);
