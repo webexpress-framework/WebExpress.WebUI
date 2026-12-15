@@ -95,7 +95,7 @@ test("a dialog without an icon shows the icon of its opener, without the label s
     assert.equal(ctrl._headerDiv.firstElementChild.classList.contains("wx-modal-icon"), true, "the icon stands in front of the title");
 });
 
-test("the next opener replaces the icon, an opener without one and closing remove it", () => {
+test("the next opener replaces the icon, an opener without one and closing remove it", async () => {
     const rt = load();
     const { host, ctrl } = dialog(rt);
     const lookup = { getInstance: () => ctrl };
@@ -111,6 +111,10 @@ test("the next opener replaces the icon, an opener without one and closing remov
     modal.execute(opener(rt, "wx-icon-light wx-icon-light-trash"), "primary", lookup);
     host.showModal();
     ctrl.hide();
+    assert.equal(icons(ctrl).length, 1, "the icon stays while the dialog fades out");
+
+    // the icon goes once the fading animations have settled
+    await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(icons(ctrl).length, 0, "the lent icon belongs to one opening");
 });
 
