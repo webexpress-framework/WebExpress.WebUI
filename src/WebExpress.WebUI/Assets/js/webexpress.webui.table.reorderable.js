@@ -279,6 +279,16 @@ webexpress.webui.TableReorderableCtrl = class extends webexpress.webui.TableCtrl
         header.className = "wx-modal-header";
         header.textContent = this._i18n("webexpress.webui:table.columns.title", "Columns");
 
+        // the dialog shows the icon of the button that opens it, as an authored dialog does;
+        // without one an application's placeholder for client-built dialogs stood in its place
+        const icon = document.createElement("span");
+        icon.className = "wx-modal-icon";
+        icon.setAttribute("aria-hidden", "true");
+        const glyph = document.createElement("i");
+        glyph.className = this._iconClass("bars-vertical");
+        icon.appendChild(glyph);
+        header.prepend(icon);
+
         const content = document.createElement("div");
         content.className = "wx-modal-content";
 

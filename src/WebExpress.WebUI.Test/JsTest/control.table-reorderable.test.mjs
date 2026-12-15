@@ -101,3 +101,26 @@ test("the column manager remains accessible when its native dialog opens", () =>
     assert.equal(ctrl._columnsModalEl.open, true);
     assert.notEqual(ctrl._columnsModalEl.getAttribute("aria-hidden"), "true");
 });
+
+test("the column manager carries the icon of its opener in its title bar", () => {
+    // arrange
+    const { rt, ctrl } = table();
+    rt.wx.ModalSidebarPanelCtrl = class {
+        /**
+         * Accepts the dialog while keeping this test focused on its generated markup.
+         * @param {HTMLElement} element - The generated dialog.
+         */
+        constructor(element) {
+            this.element = element;
+        }
+    };
+
+    // act
+    ctrl._createColumnsModal();
+
+    // validation
+    const icon = ctrl._columnsModalEl.querySelector(".wx-modal-header > .wx-modal-icon > i");
+    assert.ok(icon, "the title bar is authored with an icon");
+    assert.equal(icon.className, ctrl._iconClass("bars-vertical"), "the icon is the one of the column button");
+    assert.match(ctrl._columnsModalEl.querySelector(".wx-modal-header").textContent, /Columns|Spalten/);
+});
