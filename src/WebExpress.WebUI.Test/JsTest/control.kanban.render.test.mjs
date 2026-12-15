@@ -789,6 +789,83 @@ test("the board settings open as a native dialog in the top layer, not as a bloc
     assert.equal(dialog._element.open, false);
 });
 
+test("the settings dialog shows the gear and a save icon and hands the board's wql service to its prompt", () => {
+    const runtime = loadWebUi({ browser: true, extraFiles: [
+        webuiAsset("webexpress.webui.modal.js"), webuiAsset("webexpress.webui.kanban.settings.js"), webuiAsset("webexpress.webui.kanban.js")
+    ] });
+
+    // the prompt and the service registry belong to WebApp; stand-ins record what the
+    // dialog hands them
+    const prompts = [];
+    runtime.sandbox.webexpress.webapp = {
+        ServiceRegistry: {
+            islandElement(descriptor) {
+                const island = runtime.document.createElement("wx-service");
+                island.setAttribute("name", descriptor.name);
+                island.setAttribute("base-uri", descriptor.baseUri);
+                return island;
+            }
+        },
+        WqlPromptCtrl: class {
+            constructor(host) {
+                this.host = host;
+                this.value = "";
+                prompts.push(this);
+            }
+
+            destroy() {
+                this.destroyed = true;
+            }
+        }
+    };
+
+    const { ctrl, host } = buildBoard(runtime, { columns: "todo", configurableBoard: "true" });
+    ctrl._filterService = { baseUri: "/api/1/issues/KEY/wql" };
+    runtime.document.body.appendChild(host);
+
+    clickEntry(entry(host.querySelector(".wx-kanban-toolbar"), "Settings"));
+
+    const dialog = ctrl._settingsDialog;
+    assert.match(dialog.openerIcon.className, /gear/, "the title bar shows the gear of the entry that opened it");
+    assert.match(dialog._okButton.querySelector("i").className, /floppy-disk/, "save carries its icon");
+    assert.equal(dialog._okButton.textContent, "Save");
+
+    const island = prompts[0].host.querySelector("wx-service");
+    assert.ok(island, "the prompt finds a service island on its host");
+    assert.equal(island.getAttribute("name"), "data");
+    assert.equal(island.getAttribute("base-uri"), "/api/1/issues/KEY/wql");
+
+    dialog._cancelButton.click();
+    clickEntry(entry(host.querySelector(".wx-kanban-toolbar"), "Settings"));
+
+    assert.equal(prompts.length, 2);
+    assert.equal(prompts[0].destroyed, true, "the prompt of the previous opening is released");
+});
+
+test("a board without a wql service opens the settings prompt without an island", () => {
+    const runtime = loadWebUi({ browser: true, extraFiles: [
+        webuiAsset("webexpress.webui.modal.js"), webuiAsset("webexpress.webui.kanban.settings.js"), webuiAsset("webexpress.webui.kanban.js")
+    ] });
+    const prompts = [];
+    runtime.sandbox.webexpress.webapp = {
+        ServiceRegistry: { islandElement: () => runtime.document.createElement("wx-service") },
+        WqlPromptCtrl: class {
+            constructor(host) {
+                this.host = host;
+                this.value = "";
+                prompts.push(this);
+            }
+        }
+    };
+
+    const { host } = buildBoard(runtime, { columns: "todo", configurableBoard: "true" });
+    runtime.document.body.appendChild(host);
+
+    clickEntry(entry(host.querySelector(".wx-kanban-toolbar"), "Settings"));
+
+    assert.equal(prompts[0].host.querySelector("wx-service"), null, "the prompt stays a highlighting editor");
+});
+
 test("a card that names itself by its element id keeps that id", () => {
     const runtime = load();
     const host = runtime.document.createElement("div");

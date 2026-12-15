@@ -7,6 +7,8 @@
  */
 webexpress.webui.KanbanBoardSettings = class extends webexpress.webui.ModalCtrl {
     _okButton = document.createElement("button");
+    // the wql prompt of the current opening; destroyed when the next opening replaces it
+    _prompt = null;
 
     /**
      * Creates the dialog and attaches it to the document body. The modal is a
@@ -29,21 +31,31 @@ webexpress.webui.KanbanBoardSettings = class extends webexpress.webui.ModalCtrl 
      * @param {object} settings - The settings object to edit in place, carrying { filter }.
      * @param {Function} onSave - Invoked after the settings have been updated.
      * @param {string} [title] - The dialog title; defaults to the board settings title.
+     * @param {{baseUri: string}|null} [service] - The wql service the filter prompt asks for
+     *     suggestions, history and validation; without one the prompt only highlights.
      */
-    open(settings, onSave, title) {
+    open(settings, onSave, title, service) {
         this._titleHeading.textContent = title || this._i18n("webexpress.webui:kanban.settings.title", "Board settings");
+
+        // the gear of the menu entries that open the dialog, so the title bar says what the
+        // dialog is about; it is lent for this opening and removed on close
+        const icon = document.createElement("i");
+        icon.className = this._iconClass("gear");
+        this.openerIcon = icon;
 
         const form = document.createElement("form");
         form.className = "wx-kanban-settings-form";
         // a settings form has no submit target; entering must not reload the page
         form.addEventListener("submit", (e) => e.preventDefault());
 
-        const filterInput = this._buildFilterField(form, settings.filter);
+        const filterInput = this._buildFilterField(form, settings.filter, service);
 
         this._bodyDiv.innerHTML = "";
         this._bodyDiv.appendChild(form);
 
-        this._okButton.textContent = this._i18n("webexpress.webui:save", "Save");
+        const saveIcon = document.createElement("i");
+        saveIcon.className = this._iconClass("floppy-disk") + " me-2";
+        this._okButton.replaceChildren(saveIcon, document.createTextNode(this._i18n("webexpress.webui:save", "Save")));
         this._okButton.onclick = () => {
             settings.filter = filterInput.read().trim();
 
@@ -65,13 +77,15 @@ webexpress.webui.KanbanBoardSettings = class extends webexpress.webui.ModalCtrl 
     /**
      * Builds the labelled WQL filter row. When the DataWqlPrompt control is
      * available (WebApp loaded) the field is the full WQL prompt with live
-     * syntax highlighting; otherwise it degrades to a plain monospace textarea.
+     * syntax highlighting, and with a service also with suggestions, history and
+     * validation while typing; otherwise it degrades to a plain monospace textarea.
      * A help line explains that only matching cards are shown.
      * @param {HTMLElement} form - The form to append to.
      * @param {string|null} value - The current filter, or null.
+     * @param {{baseUri: string}|null} [service] - The wql service of the prompt.
      * @returns {{read: Function}} An accessor exposing the current value.
      */
-    _buildFilterField(form, value) {
+    _buildFilterField(form, value, service) {
         const wrapper = document.createElement("div");
         wrapper.className = "mb-3";
 
@@ -87,17 +101,35 @@ webexpress.webui.KanbanBoardSettings = class extends webexpress.webui.ModalCtrl 
 
         wrapper.appendChild(labelEl);
 
+        // the prompt of the previous opening is dropped with its markup below; its
+        // listeners and pending requests go with it
+        if (this._prompt && typeof this._prompt.destroy === "function") {
+            this._prompt.destroy();
+        }
+        this._prompt = null;
+
         if (PromptCtrl) {
             // the host deliberately omits the wx-webapp-wql-prompt selector class
             // so the global controller does not also construct the prompt
             const host = document.createElement("div");
             host.className = "wx-kanban-settings-filter";
+
+            // the prompt reads its service from a wx-service island of its host, the
+            // channel the server emits for a prompt on the page
+            const registry = webexpress.webapp.ServiceRegistry;
+            if (service && service.baseUri && registry && typeof registry.islandElement === "function") {
+                host.appendChild(registry.islandElement({
+                    name: "data", kind: "rest", baseUri: service.baseUri, method: "GET"
+                }));
+            }
+
             wrapper.appendChild(host);
             wrapper.appendChild(help);
             form.appendChild(wrapper);
 
             const prompt = new PromptCtrl(host);
             prompt.value = value != null ? String(value) : "";
+            this._prompt = prompt;
 
             return { read: () => prompt.value };
         }
