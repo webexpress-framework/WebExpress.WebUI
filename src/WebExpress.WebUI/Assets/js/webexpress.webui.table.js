@@ -2208,6 +2208,14 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
     }
 
     /**
+     * Called after the reader opened or closed a row of the tree with its toggle. The plain
+     * table keeps nothing; a table with a memory overrides it to remember the choice.
+     * @param {Object} row - The row whose expanded state changed.
+     */
+    _onTreeToggle(row) {
+    }
+
+    /**
      * Wraps the content of the first data cell of a row into the tree indentation and
      * its toggle.
      * @remarks
@@ -2243,6 +2251,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             btn.addEventListener("click", (e) => {
                 e.stopPropagation();
                 row.expanded = !row.expanded;
+                this._onTreeToggle(row);
                 this.render();
             });
             wrapper.appendChild(btn);
