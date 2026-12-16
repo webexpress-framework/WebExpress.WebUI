@@ -35,6 +35,12 @@ namespace WebExpress.WebUI.WebControl
         Func<IRenderControlContext, bool> ScrollActiveIntoView { get; set; }
 
         /// <summary>
+        /// Gets or sets whether the sidebar remembers the groups the reader opened or closed and
+        /// builds them that way again on the next page (requires ids on the sidebar and the rows).
+        /// </summary>
+        Func<IRenderControlContext, bool> PersistExpanded { get; set; }
+
+        /// <summary>
         /// Adds one or more sidebar items to the sidebar.
         /// </summary>
         /// <param name="items">The sidebar items to add.</param>

@@ -11,6 +11,14 @@
  * which is a destination of its own. The first active item is scrolled into view
  * (expanding its ancestor groups) so the current location stays visible.
  *
+ * A sidebar with an id remembers the groups the reader opened or closed with their
+ * caret, by the id of the group's row, in the local storage, and builds them that
+ * way again on the next page: the links of a tree are navigations, and a branch
+ * opened by hand would otherwise close with every one of them. A group the reader
+ * never touched keeps the state the server rendered (data-expanded), and the branch
+ * holding the active row is still opened. data-persist-expanded="false" turns the
+ * memory off.
+ *
  * The following events are triggered:
  * - webexpress.webui.Event.REMOVE_EVENT
  * - webexpress.webui.Event.SHOW_EVENT
@@ -32,7 +40,14 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
      */
     static HOVER_CLOSE_DELAY = 250;
 
+    /**
+     * The most group states a sidebar remembers; the ones touched longest ago are forgotten first.
+     */
+    static EXPANDED_LIMIT = 500;
+
     _items = [];
+    _expandedKey = null;
+    _expandedStates = {};
     _resizeObserver = null;
     _hoverExpanded = false;
     _hoverOpenTimer = null;
@@ -57,6 +72,13 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         // disable them, so an absent attribute keeps the default enabled
         this._hoverExpandEnabled = element.getAttribute("data-hover-expanded") !== "false";
         this._scrollActiveEnabled = element.getAttribute("data-scroll-active") !== "false";
+
+        // the open and closed groups are remembered per sidebar, so a sidebar needs an id
+        // to have a memory; the server emits the attribute only to disable it
+        this._expandedKey = element.id && element.getAttribute("data-persist-expanded") !== "false"
+            ? `wx-sidebar-expanded-${element.id}`
+            : null;
+        this._expandedStates = this._loadExpandedStates();
 
         // parse structure before clearing html
         this._items = this._parseItems(element.children);
@@ -610,7 +632,11 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
     _wrapAsGroup(item, row) {
         const group = document.createElement("div");
         group.className = "wx-sidebar-group";
-        if (item.expanded) {
+
+        // what the reader chose for this group on an earlier page wins over the server's default
+        const remembered = this._rememberedExpanded(item.id);
+        const expanded = remembered ?? item.expanded;
+        if (expanded) {
             group.classList.add("wx-expanded");
         }
 
@@ -620,12 +646,13 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         caret.setAttribute("aria-label", this._i18n ? this._i18n("webexpress.webui:sidebar.toggle", "Toggle") : "Toggle");
         caret.innerHTML = `<i class="${this._iconClass("chevron-right")}"></i>`;
         // the caret says whether the group it opens is open, and which one that is
-        caret.setAttribute("aria-expanded", item.expanded ? "true" : "false");
+        caret.setAttribute("aria-expanded", expanded ? "true" : "false");
         caret.addEventListener("click", (e) => {
             e.preventDefault();
             e.stopPropagation();
-            const expanded = group.classList.toggle("wx-expanded");
-            caret.setAttribute("aria-expanded", expanded ? "true" : "false");
+            const open = group.classList.toggle("wx-expanded");
+            caret.setAttribute("aria-expanded", open ? "true" : "false");
+            this._rememberExpanded(item.id, open);
         });
         row.prepend(caret);
 
@@ -657,6 +684,56 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         group.appendChild(childrenWrap);
 
         return group;
+    }
+
+    /**
+     * Reads the remembered group states of this sidebar.
+     * @returns {Object<string, number>} The states by row id: 1 open, 0 closed. Empty when the
+     * sidebar has no memory or the stored value is unreadable.
+     */
+    _loadExpandedStates() {
+        const states = webexpress.webui.LocalStorage.getJson(this._expandedKey);
+
+        return states && typeof states === "object" && !Array.isArray(states) ? states : {};
+    }
+
+    /**
+     * Answers what the reader last chose for a group.
+     * @param {string|null} id - The id of the group's row.
+     * @returns {boolean|null} True when opened, false when closed, null when never touched (or
+     * the sidebar has no memory).
+     */
+    _rememberedExpanded(id) {
+        if (!id || !this._expandedKey || !Object.prototype.hasOwnProperty.call(this._expandedStates, id)) {
+            return null;
+        }
+
+        return this._expandedStates[id] === 1;
+    }
+
+    /**
+     * Remembers the reader's choice for a group, as the one touched last. The states are read
+     * again first, so a choice made meanwhile on another page of the same sidebar is kept.
+     * @param {string|null} id - The id of the group's row; a group without one is not remembered.
+     * @param {boolean} expanded - Whether the group is open now.
+     */
+    _rememberExpanded(id, expanded) {
+        if (!id || !this._expandedKey) {
+            return;
+        }
+
+        const states = this._loadExpandedStates();
+
+        delete states[id];
+        states[id] = expanded ? 1 : 0;
+
+        const ids = Object.keys(states);
+        for (let i = 0; i < ids.length - webexpress.webui.SidebarCtrl.EXPANDED_LIMIT; i++) {
+            delete states[ids[i]];
+        }
+
+        this._expandedStates = states;
+        webexpress.webui.LocalStorage.setJson(this._expandedKey, states);
     }
 
     /**
@@ -1156,6 +1233,8 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         for (let ancestor = active.parentElement; ancestor && ancestor !== wrapper; ancestor = ancestor.parentElement) {
             if (ancestor.classList.contains("wx-sidebar-group")) {
                 ancestor.classList.add("wx-expanded");
+                ancestor.querySelector(":scope > .wx-sidebar-link > .wx-sidebar-caret")
+                    ?.setAttribute("aria-expanded", "true");
             }
         }
 

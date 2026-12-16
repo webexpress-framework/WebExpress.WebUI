@@ -50,6 +50,16 @@ namespace WebExpress.WebUI.WebControl
         public virtual Func<IRenderControlContext, bool> ScrollActiveIntoView { get; set; } = _ => true;
 
         /// <summary>
+        /// Gets or sets whether the sidebar remembers the groups the reader opened or closed with
+        /// their caret and builds them that way again on the next page. The states are kept in the
+        /// browser's local storage under the sidebar's id and the ids of the group rows, so only a
+        /// sidebar with an id and groups whose rows have ids are remembered. A group the reader
+        /// never touched keeps its rendered state. Enabled by default; disable it when every page
+        /// must show the tree exactly as rendered.
+        /// </summary>
+        public virtual Func<IRenderControlContext, bool> PersistExpanded { get; set; } = _ => true;
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="id">The id of the control.</param>
@@ -162,6 +172,7 @@ namespace WebExpress.WebUI.WebControl
             var brakpoint = Breakpoint?.Invoke(renderContext) ?? -1;
             var hoverExpanded = HoverExpanded?.Invoke(renderContext) ?? true;
             var scrollActiveIntoView = ScrollActiveIntoView?.Invoke(renderContext) ?? true;
+            var persistExpanded = PersistExpanded?.Invoke(renderContext) ?? true;
 
             if (!enable)
             {
@@ -192,9 +203,10 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-breakpoint", brakpoint >= 0
                     ? brakpoint.ToString()
                     : null)
-                // the client enables both behaviors by default, so only the opt-out is emitted
+                // the client enables these behaviors by default, so only the opt-out is emitted
                 .AddUserAttribute("data-hover-expanded", hoverExpanded ? null : "false")
-                .AddUserAttribute("data-scroll-active", scrollActiveIntoView ? null : "false");
+                .AddUserAttribute("data-scroll-active", scrollActiveIntoView ? null : "false")
+                .AddUserAttribute("data-persist-expanded", persistExpanded ? null : "false");
 
             return html;
         }

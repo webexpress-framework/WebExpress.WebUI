@@ -153,6 +153,34 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
+        /// Tests the persist-expanded property of the sidebar control. The client remembers the
+        /// open and closed groups by default, so only the opt-out (false) emits an attribute.
+        /// </summary>
+        [Theory]
+        [InlineData(null, @"<nav class=""wx-webui-sidebar"" aria-label=""Sidebar""></nav>")]
+        [InlineData(true, @"<nav class=""wx-webui-sidebar"" aria-label=""Sidebar""></nav>")]
+        [InlineData(false, @"<nav class=""wx-webui-sidebar"" aria-label=""Sidebar"" data-persist-expanded=""false""></nav>")]
+        public void PersistExpanded(bool? persistExpanded, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = persistExpanded.HasValue
+                ? new ControlSidebar()
+                {
+                    PersistExpanded = _ => persistExpanded.Value
+                }
+                : new ControlSidebar();
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
         /// Tests the add function of the sidebar control.
         /// </summary>
         [Fact]
