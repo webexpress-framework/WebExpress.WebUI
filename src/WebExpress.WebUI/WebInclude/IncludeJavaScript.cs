@@ -16,6 +16,7 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/js/webexpress.webui.slot.js")]
     [Asset("/assets/js/webexpress.webui.arrange.js")]
     [Asset("/assets/js/webexpress.webui.dragdrop.js")]
+    [Asset("/assets/js/webexpress.webui.changed.js")]
     [Asset("/assets/js/webexpress.webui.cookie.banner.js")]
     [Asset("/assets/js/webexpress.webui.native.js")]
     [Asset("/assets/js/webexpress.webui.carousel.js")]
