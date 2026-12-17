@@ -5,9 +5,9 @@
 The `SpreadsheetCtrl` component provides an editable workbook with multiple sheets, formulas, cell formatting, clipboard operations and undo history. The host element declares the initial workbook and display options through HTML attributes. The controller exposes the same operations programmatically and supports forms, JSON endpoints and collaborative editing.
 
 ```text
-+--------------------------------------------------------------+
-| Undo  Redo | Clipboard | Font | Format | Structure | Find      |
-+---------+----------------------------------------------------+
++---------------------------------------------------------------+
+| Undo  Redo | Clipboard | Font | Format | Structure | Find     |
++---------+-----------------------------------------------------+
 | Name B4 | fx [ =SUM(B2:B3)                                  ] |
 +---------+-------------+-------------+-------------+-----------+
 |         | A           | B           | C           | D         |
@@ -18,9 +18,9 @@ The `SpreadsheetCtrl` component provides an editable workbook with multiple shee
 | 4       | Total       | 1350        |             |           |
 +---------+-------------+-------------+-------------+-----------+
 | Budget | Forecast | +                                  100 %  |
-+--------------------------------------------------------------+
++---------------------------------------------------------------+
 | Ready                              Sum: 1350 | Count: 2       |
-+--------------------------------------------------------------+
++---------------------------------------------------------------+
 ```
 
 The control implements the field and saving interfaces described in the [control contract](contract.md). Its toolbar, formula bar, sheet tabs and status bar can be configured independently.
@@ -29,30 +29,30 @@ The control implements the field and saving interfaces described in the [control
 
 The host element uses the `wx-webui-spreadsheet` class for automatic initialization. HTML attributes configure the initial workbook, available controls, form integration and persistence endpoints.
 
-| Attribute | Description | Default | Example
-|-----------|-------------|---------|--------
-| `class` | Registers the host for automatic initialization. | | `class="wx-webui-spreadsheet"`
-| `value`, `data-wx-state` or JSON text content | Supplies the initial workbook, in that precedence order. | One empty sheet | `value='{"sheets":[{"name":"Budget"}]}'`
-| `name`, `data-name` | Defines the hidden form input that submits the workbook as JSON. | No form input | `name="budget"`
-| `data-locale` | Selects input and display conventions. | Page language, then `en` | `data-locale="de"`
-| `data-readonly`, `readonly` | Prevents editing while keeping the workbook visible. | `false` | `data-readonly="true"`
-| `disabled`, `data-disabled` | Disables the control. An enclosing disabled fieldset also applies. | `false` | `data-disabled="true"`
-| `data-toolbar` | Shows or hides the toolbar. | `true` | `data-toolbar="false"`
-| `data-formula-bar` | Shows or hides the name box and formula bar. | `true` | `data-formula-bar="false"`
-| `data-sheet-tabs` | Shows or hides the sheet tabs. | `true` | `data-sheet-tabs="false"`
-| `data-status-bar` | Shows or hides the status bar. | `true` | `data-status-bar="false"`
-| `data-rows`, `data-cols` | Supplies default sheet dimensions when workbook dimensions are omitted. | `1000`, `26` | `data-rows="100" data-cols="12"`
-| `data-active-sheet` | Selects the initial sheet by ID or name. | Workbook selection or first sheet | `data-active-sheet="Budget"`
-| `data-zoom` | Sets the initial zoom percentage, clamped to 25 through 400. | `100` | `data-zoom="125"`
-| `data-history-limit` | Sets the maximum number of undo steps. | `500` | `data-history-limit="200"`
-| `data-history-merge` | Sets the time window in milliseconds for merging related history entries. | `1000` | `data-history-merge="500"`
-| `data-load-uri` | Loads JSON when no initial workbook is supplied. | Unset | `data-load-uri="/api/budget"`
-| `data-save-uri` | Sets the endpoint used by `save()`. | Unset | `data-save-uri="/api/budget"`
-| `data-save-method` | Sets the HTTP method used by `save()`. | `PUT` | `data-save-method="POST"`
-| `data-autosave` | Debounces saving after changes, in milliseconds. Requires a save endpoint. | Off | `data-autosave="1500"`
-| `data-fill` | Fills the available page or dialog height using `--wx-spreadsheet-fill-offset`. | `false` | `data-fill="true"`
-| `data-user-name` | Supplies the default comment author and collaborator name. | Empty | `data-user-name="Anna"`
-| `style` | Sets the grid height through `--wx-spreadsheet-height`. | `28rem` | `style="--wx-spreadsheet-height: 30rem"`
+|Attribute                                     |Description                                                                    |Default                          |Example
+|----------------------------------------------|-------------------------------------------------------------------------------|---------------------------------|----------------------------------------
+|`class`                                       |Registers the host for automatic initialization.                               |                                 |`class="wx-webui-spreadsheet"`
+|`value`, `data-wx-state` or JSON text content |Supplies the initial workbook, in that precedence order.                       |One empty sheet                  |`value='{"sheets":[{"name":"Budget"}]}'`
+|`name`, `data-name`                           |Defines the hidden form input that submits the workbook as JSON.               |No form input                    |`name="budget"`
+|`data-locale`                                 |Selects input and display conventions.                                         |Page language, then `en`         |`data-locale="de"`
+|`data-readonly`, `readonly`                   |Prevents editing while keeping the workbook visible.                           |`false`                          |`data-readonly="true"`
+|`disabled`, `data-disabled`                   |Disables the control. An enclosing disabled fieldset also applies.             |`false`                          |`data-disabled="true"`
+|`data-toolbar`                                |Shows or hides the toolbar.                                                    |`true`                           |`data-toolbar="false"`
+|`data-formula-bar`                            |Shows or hides the name box and formula bar.                                   |`true`                           |`data-formula-bar="false"`
+|`data-sheet-tabs`                             |Shows or hides the sheet tabs.                                                 |`true`                           |`data-sheet-tabs="false"`
+|`data-status-bar`                             |Shows or hides the status bar.                                                 |`true`                           |`data-status-bar="false"`
+|`data-rows`, `data-cols`                      |Supplies default sheet dimensions when workbook dimensions are omitted.        |`1000`, `26`                     |`data-rows="100" data-cols="12"`
+|`data-active-sheet`                           |Selects the initial sheet by ID or name.                                       |Workbook selection or first sheet|`data-active-sheet="Budget"`
+|`data-zoom`                                   |Sets the initial zoom percentage, clamped to 25 through 400.                   |`100`                            |`data-zoom="125"`
+|`data-history-limit`                          |Sets the maximum number of undo steps.                                         |`500`                            |`data-history-limit="200"`
+|`data-history-merge`                          |Sets the time window in milliseconds for merging related history entries.      |`1000`                           |`data-history-merge="500"`
+|`data-load-uri`                               |Loads JSON when no initial workbook is supplied.                               |Unset                            |`data-load-uri="/api/budget"`
+|`data-save-uri`                               |Sets the endpoint used by `save()`.                                            |Unset                            |`data-save-uri="/api/budget"`
+|`data-save-method`                            |Sets the HTTP method used by `save()`.                                         |`PUT`                            |`data-save-method="POST"`
+|`data-autosave`                               |Debounces saving after changes, in milliseconds. Requires a save endpoint.     |Off                              |`data-autosave="1500"`
+|`data-fill`                                   |Fills the available page or dialog height using `--wx-spreadsheet-fill-offset`.|`false`                          |`data-fill="true"`
+|`data-user-name`                              |Supplies the default comment author and collaborator name.                     |Empty                            |`data-user-name="Anna"`
+|`style`                                       |Sets the grid height through `--wx-spreadsheet-height`.                        |`28rem`                          |`style="--wx-spreadsheet-height: 30rem"`
 
 Configuration attributes are read during construction. Use the controller properties and methods to update an initialized spreadsheet.
 
@@ -93,16 +93,16 @@ A workbook is JSON. The control reads it from the `value` attribute, from `data-
 
 Cell objects separate values, formulas, presentation and metadata. The supported fields are listed below.
 
-| Field | Meaning
-|-------|---------
-| `v`   | The value: number, text or truth value. Typed cells may hold JSON data (a link `{ href, text }`).
-| `f`   | The formula, starting with `=`. A formula replaces the value.
-| `r`   | The last result of a formula, written when the value is produced (errors as `{ "error": "#DIV/0!" }`). It is ignored when reading; the engine recalculates.
-| `t`   | The custom type, such as `checkbox`, `link` or `list` (see [Custom cell types](#custom-cell-types)).
-| `s`   | The own style of the cell.
-| `st`  | The name of a format template from `styles`.
-| `c`   | The comment, as text or `{ text, author, time }`.
-| `m`   | Free metadata, such as `{ "options": ["Open", "Done"] }` for a list cell.
+|Field |Meaning
+|------|------------------------------------------------------------
+|`v`   |The value: number, text or truth value. Typed cells may hold JSON data (a link `{ href, text }`).
+|`f`   |The formula, starting with `=`. A formula replaces the value.
+|`r`   |The last result of a formula, written when the value is produced (errors as `{ "error": "#DIV/0!" }`). It is ignored when reading; the engine recalculates.
+|`t`   |The custom type, such as `checkbox`, `link` or `list` (see [Custom cell types](#custom-cell-types)).
+|`s`   |The own style of the cell.
+|`st`  |The name of a format template from `styles`.
+|`c`   |The comment, as text or `{ text, author, time }`.
+|`m`   |Free metadata, such as `{ "options": ["Open", "Done"] }` for a list cell.
 
 Dates are serial numbers counting days since 1899-12-30. Their fractional part represents the time of day, and a date format controls their display. This is how the common spreadsheets store them, and it keeps date arithmetic plain arithmetic (`=B2-A2` is the number of days between two dates).
 
@@ -116,18 +116,17 @@ Instead of `cells`, a sheet may carry `data`, a grid of values starting at A1, t
 
 Style objects configure cell presentation. Row styles, column styles and named templates use the same properties.
 
-| Property        | Values
-|-----------------|-------
-| `font`          | A font family, letters, digits, spaces, commas and quotes only.
-| `size`          | The font size in points, 4 to 200.
-| `bold`, `italic`, `underline`, `strike`, `wrap` | `true`
-| `color`, `fill` | Text and background color: `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()` or a color name.
-| `align`         | `left`, `center`, `right`, `justify`; without it numbers align right, truth values center and text left.
-| `valign`        | `top`, `middle`, `bottom` (default).
-| `nf`            | A [number format](#number-and-date-formats).
-| `indent`        | 1 to 15 levels.
-| `border`        | `{ top, right, bottom, left }`, each `"thin"`, `"medium"`, `"thick"`, `"dashed"`, `"dotted"` or `"double"`, optionally followed by a color.
-
+|Property                                       |Values
+|-----------------------------------------------|------------------------------------------------------------
+|`font`                                         |A font family, letters, digits, spaces, commas and quotes only.
+|`size`                                         |The font size in points, 4 to 200.
+|`bold`, `italic`,`underline`, `strike`, `wrap` |`true`
+|`color`, `fill`                                |Text and background color: `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()` or a color name.
+|`align`                                        |`left`, `center`, `right`, `justify`; without it numbers align right, truth values center and text left.
+|`valign`                                       |`top`, `middle`, `bottom` (default).
+|`nf`                                           |A [number format](#number-and-date-formats).
+|`indent`                                       |1 to 15 levels.
+|`border`                                       |`{ top, right, bottom, left }`, each `"thin"`, `"medium"`, `"thick"`, `"dashed"`, `"dotted"` or `"double"`, optionally followed by a color.
 Styles end up as inline css, so the model validates every value against a strict pattern and drops unsupported values, including styles pasted from the clipboard or received from other users.
 
 The effective style of a cell combines, in this order, the column style, the row style, the format template and the cell's own style. Formatting whole columns or rows stores the style on the column or row, so formatting column A never creates a million cells.
@@ -138,26 +137,26 @@ A fill is an absolute color, while the default text color follows the theme. A c
 
 Workbook dimensions and text values are bounded by the following limits. Operations that exceed the grid boundaries are refused before cells or dimensions are changed.
 
-| Item                             | Limit
-|----------------------------------|------
-| Rows per sheet                   | 1,048,576
-| Columns per sheet                | 16,384 (XFD)
-| Text of a cell, formula, comment | 32,767 characters (formulas 8,192)
-| Sheet names                      | 1 to 100 characters, without `[ ] : * ? / \`, unique regardless of case
+|Item                             |Limit
+|---------------------------------|------------------------------------------------------------
+|Rows per sheet                   |1,048,576
+|Columns per sheet                |16,384 (XFD)
+|Text of a cell, formula, comment |32,767 characters (formulas 8,192)
+|Sheet names                      |1 to 100 characters, without `[ ] : * ? / \`, unique regardless of case
 
 ### C# Configuration
 
 `ControlSpreadsheet` maps render-context delegates to host attributes. `ControlFormItemInputSpreadsheet` provides the form-field variant with its own value and validation lifecycle.
 
-| Property | Attribute
-|----------|----------
-| `Workbook` (delegate returning `SpreadsheetWorkbook`) | `value`
-| `ReadOnly`, `Toolbar`, `FormulaBar`, `SheetTabs`, `StatusBar` | `data-readonly`, `data-toolbar`, `data-formula-bar`, `data-sheet-tabs`, `data-status-bar`
-| `Rows`, `Columns`, `GridHeight`, `Fill`, `Zoom` | `data-rows`, `data-cols`, `--wx-spreadsheet-height`, `data-fill`, `data-zoom`
-| `Locale` | `data-locale` (the request culture when unset)
-| `HistoryLimit`, `HistoryMerge` | `data-history-limit`, `data-history-merge`
-| `LoadUri`, `SaveUri`, `SaveMethod`, `Autosave` | `data-load-uri`, `data-save-uri`, `data-save-method`, `data-autosave`
-| `UserName` | `data-user-name`
+|Property                                                      |Attribute
+|--------------------------------------------------------------|------------------------------------------------------------
+|`Workbook` (delegate returning `SpreadsheetWorkbook`)         |`value`
+|`ReadOnly`, `Toolbar`, `FormulaBar`, `SheetTabs`, `StatusBar` |`data-readonly`, `data-toolbar`, `data-formula-bar`, `data-sheet-tabs`, `data-status-bar`
+|`Rows`, `Columns`, `GridHeight`, `Fill`, `Zoom`               |`data-rows`, `data-cols`, `--wx-spreadsheet-height`, `data-fill`, `data-zoom`
+|`Locale`                                                      |`data-locale` (the request culture when unset)
+|`HistoryLimit`, `HistoryMerge`                                |`data-history-limit`, `data-history-merge`
+|`LoadUri`, `SaveUri`, `SaveMethod`, `Autosave`                |`data-load-uri`, `data-save-uri`, `data-save-method`, `data-autosave`
+|`UserName`                                                    |`data-user-name`
 
 ## Programmatic Control
 
@@ -205,126 +204,126 @@ References are accepted in every form: `"B2"`, `"A1:C3"`, `"A:A"`, `"2:4"`, `"Sh
 
 Workbook members manage serialization, persistence and the field baseline.
 
-| Member | Description
-|--------|------------
-| `value` | The workbook as JSON text (get/set). Writing back the current value changes nothing.
-| `getWorkbook(options)` | The workbook as JSON data; `results: false` leaves out formula results, `activeSheet: true` records the active sheet.
-| `setWorkbook(json, { emit })` | Replaces the workbook and resets local history and selections. During collaboration, the replacement is shared as a change.
-| `empty` | Whether no cell holds content.
-| `dirty`, `markPristine()`, `reset()` | Changes since the last load or save; take the current state as baseline; restore the baseline.
-| `load(uri?)` | Loads from the load address through the transport.
-| `save()` | Saves to the save address (see [Saving](#saving)).
-| `importCsv(text, { sheet, delimiter, start })` | Imports delimited text; the delimiter is guessed when omitted.
-| `exportCsv({ sheet, delimiter, values })` | The used range as delimited text.
-| `exportHtml(ref?)` | A range as an HTML table with inline styles.
+|Member                                         |Description
+|-----------------------------------------------|------------------------------------------------------------
+|`value`                                        |The workbook as JSON text (get/set). Writing back the current value changes nothing.
+|`getWorkbook(options)`                         |The workbook as JSON data; `results: false` leaves out formula results, `activeSheet: true` records the active sheet.
+|`setWorkbook(json, { emit })`                  |Replaces the workbook and resets local history and selections. During collaboration, the replacement is shared as a change.
+|`empty`                                        |Whether no cell holds content.
+|`dirty`, `markPristine()`, `reset()`           |Changes since the last load or save; take the current state as baseline; restore the baseline.
+|`load(uri?)`                                   |Loads from the load address through the transport.
+|`save()`                                       |Saves to the save address (see [Saving](#saving)).
+|`importCsv(text, { sheet, delimiter, start })` |Imports delimited text; the delimiter is guessed when omitted.
+|`exportCsv({ sheet, delimiter, values })`      |The used range as delimited text.
+|`exportHtml(ref?)`                             |A range as an HTML table with inline styles.
 
 #### Sheets
 
 Sheet members manage identity, tab order and the active sheet.
 
-| Member | Description
-|--------|------------
-| `sheets` | `[{ id, name, index, rowCount, colCount }]` in tab order.
-| `activeSheet` | The name of the active sheet (get/set).
-| `activateSheet(key)` | Activates a sheet by id or name.
-| `getSheet(key)` | `{ id, name, index, rowCount, colCount, frozenRows, frozenCols }`.
-| `addSheet(name?, { index, rows, cols, data, activate })` | Adds a sheet; returns its id.
-| `renameSheet(key, name)` | Renames a sheet; references written with its name follow.
-| `copySheet(key, name?)` | Duplicates a sheet behind it.
-| `moveSheet(key, index)` | Moves a sheet in the tab order.
-| `removeSheet(key)` | Removes a sheet; references to it become `#REF!`. The last sheet stays.
-| `setSheetColor(key, color)` | Sets or removes the tab color.
+|Member                                                   |Description
+|---------------------------------------------------------|------------------------------------------------------------
+|`sheets`                                                 |`[{ id, name, index, rowCount, colCount }]` in tab order.
+|`activeSheet`                                            |The name of the active sheet (get/set).
+|`activateSheet(key)`                                     |Activates a sheet by id or name.
+|`getSheet(key)`                                          |`{ id, name, index, rowCount, colCount, frozenRows, frozenCols }`.
+|`addSheet(name?, { index, rows, cols, data, activate })` |Adds a sheet; returns its id.
+|`renameSheet(key, name)`                                 |Renames a sheet; references written with its name follow.
+|`copySheet(key, name?)`                                  |Duplicates a sheet behind it.
+|`moveSheet(key, index)`                                  |Moves a sheet in the tab order.
+|`removeSheet(key)`                                       |Removes a sheet; references to it become `#REF!`. The last sheet stays.
+|`setSheetColor(key, color)`                              |Sets or removes the tab color.
 
 #### Cells and Ranges
 
 Cell and range members read or update workbook content through model operations.
 
-| Member | Description
-|--------|------------
-| `getCell(ref)` | `{ ref, sheet, value, formula, display, type, style, cellStyle, comment, meta, raw }`.
-| `getValue(ref)`, `getDisplay(ref)`, `getFormula(ref)` | The value (the result of a formula; errors as their code), the shown text, the formula.
-| `setValue(ref, value, { raw })` | Sets a value, keeping format, type and comment. Strings are read like typed input (`"=A1*2"`, `"15%"`, `"20.10.2026"`) unless `raw` is set. A `Date` becomes a date.
-| `setFormula(ref, formula)` | Sets a formula, with or without `=`.
-| `setCell(ref, cell)` | Replaces a cell with a cell object.
-| `getRange(ref, { display, formulas })` | The values as rows; whole columns and rows end at the data.
-| `setRange(ref, rows)` | Writes rows of values from a start cell, as one undo step; the sheet grows when needed.
-| `clear(ref?, what)` | Clears `"contents"` (default), `"formats"`, `"comments"` or `"all"`; the selection when `ref` is omitted.
-| `setComment(ref, text, { author })`, `getComment(ref)` | Comments.
-| `setType(ref, type, meta)` | Gives cells a custom type, or `null` for plain values.
+|Member                                                 |Description
+|-------------------------------------------------------|------------------------------------------------------------
+|`getCell(ref)`                                         |`{ ref, sheet, value, formula, display, type, style, cellStyle, comment, meta, raw }`.
+|`getValue(ref)`, `getDisplay(ref)`, `getFormula(ref)`  |The value (the result of a formula; errors as their code), the shown text, the formula.
+|`setValue(ref, value, { raw })`                        |Sets a value, keeping format, type and comment. Strings are read like typed input (`"=A1*2"`, `"15%"`, `"20.10.2026"`) unless `raw` is set. A `Date` becomes a date.
+|`setFormula(ref, formula)`                             |Sets a formula, with or without `=`.
+|`setCell(ref, cell)`                                   |Replaces a cell with a cell object.
+|`getRange(ref, { display, formulas })`                 |The values as rows; whole columns and rows end at the data.
+|`setRange(ref, rows)`                                  |Writes rows of values from a start cell, as one undo step; the sheet grows when needed.
+|`clear(ref?, what)`                                    |Clears `"contents"` (default), `"formats"`, `"comments"` or `"all"`; the selection when `ref` is omitted.
+|`setComment(ref, text, { author })`, `getComment(ref)` |Comments.
+|`setType(ref, type, meta)`                             |Gives cells a custom type, or `null` for plain values.
 
 #### Formatting
 
 Formatting members update styles and merged cells without replacing the stored values.
 
-| Member | Description
-|--------|------------
-| `getStyle(ref)` | The effective style.
-| `setStyle(ref, patch)` | Merges style properties into a range; `null` removes a property. `ref` `null` means the selection.
-| `toggleStyle(flag)` | Toggles `bold`, `italic`, `underline`, `strike` or `wrap` on the selection.
-| `setNumberFormat(ref, code)` | Sets a number format; `null` restores General.
-| `setBorder(ref, kind, edge)` | `kind`: `all`, `outer`, `inner`, `top`, `bottom`, `left`, `right`, `none`; `edge`: `"thin"`, `"thick #ff0000"`, ...
-| `applyCellStyle(ref, name)` | Applies a format template; the template is stored in the workbook.
-| `defineStyle(name, style)` | Defines a workbook template.
-| `merge(ref?, { center })`, `unmerge(ref?)` | Merges a range (the top-left value stays) and dissolves merges.
+|Member                                     |Description
+|------------------------------------------ |------------------------------------------------------------
+|`getStyle(ref)`                            |The effective style.
+|`setStyle(ref, patch)`                     |Merges style properties into a range; `null` removes a property. `ref` `null` means the selection.
+|`toggleStyle(flag)`                        |Toggles `bold`, `italic`, `underline`, `strike` or `wrap` on the selection.
+|`setNumberFormat(ref, code)`               |Sets a number format; `null` restores General.
+|`setBorder(ref, kind, edge)`               |`kind`: `all`, `outer`, `inner`, `top`, `bottom`, `left`, `right`, `none`; `edge`: `"thin"`, `"thick #ff0000"`, ...
+|`applyCellStyle(ref, name)`                |Applies a format template; the template is stored in the workbook.
+|`defineStyle(name, style)`                 |Defines a workbook template.
+|`merge(ref?, { center })`, `unmerge(ref?)` |Merges a range (the top-left value stays) and dissolves merges.
 
 #### Names
 
 Named ranges associate workbook-wide identifiers with sheet-qualified references.
 
-| Member | Description
-|--------|------------
-| `names` | The named ranges.
-| `defineName(name, ref)` | Defines a named range; without a sheet it refers to the active sheet.
-| `removeName(name)` | Removes a named range.
+|Member                  |Description
+|------------------------|------------------------------------------------------------
+|`names`                 |The named ranges.
+|`defineName(name, ref)` |Defines a named range; without a sheet it refers to the active sheet.
+|`removeName(name)`      |Removes a named range.
 
 #### Structure
 
 Structural operations update sheet dimensions, visibility and positions. Moving cells also updates formulas and named ranges.
 
-| Member | Description
-|--------|------------
-| `insertRows(index, count, sheet?)`, `deleteRows(...)` | Inserts or deletes rows; references move along or become `#REF!`.
-| `insertColumns(index, count, sheet?)`, `deleteColumns(...)` | The same for columns.
-| `setRowHeight(index, px, count)`, `setColumnWidth(index, px, count)` | Sizes at 100 %; `null` restores the default.
-| `hideRows(index, count, hidden)`, `hideColumns(...)` | Hides or shows; false when nothing changed or nothing would stay visible.
-| `showHiddenNextTo(axis, index, direction)` | Shows the block of hidden rows (`"row"`) or columns (`"col"`) before (-1) or after (1) a visible one and selects it, as the header mark does.
-| `freeze(rows, cols)` | Freezes panes; `freeze(0, 0)` unfreezes.
-| `sort(ref?, { column, descending, header })` | Sorts the rows of a range; formulas move with their rows.
-| `autoFill(source, target, { copy })` | Continues the content of a range into a larger one.
-| `moveRange(source, target)` | Moves a range to another position or sheet; formulas and named ranges follow the moved cells.
+|Member                                                               |Description
+|---------------------------------------------------------------------|------------------------------------------------------------
+|`insertRows(index, count, sheet?)`, `deleteRows(...)`                |Inserts or deletes rows; references move along or become `#REF!`.
+|`insertColumns(index, count, sheet?)`, `deleteColumns(...)`          |The same for columns.
+|`setRowHeight(index, px, count)`, `setColumnWidth(index, px, count)` |Sizes at 100 %; `null` restores the default.
+|`hideRows(index, count, hidden)`, `hideColumns(...)`                 |Hides or shows; false when nothing changed or nothing would stay visible.
+|`showHiddenNextTo(axis, index, direction)`                           |Shows the block of hidden rows (`"row"`) or columns (`"col"`) before (-1) or after (1) a visible one and selects it, as the header mark does.
+|`freeze(rows, cols)`                                                 |Freezes panes; `freeze(0, 0)` unfreezes.
+|`sort(ref?, { column, descending, header })`                         |Sorts the rows of a range; formulas move with their rows.
+|`autoFill(source, target, { copy })`                                 |Continues the content of a range into a larger one.
+|`moveRange(source, target)`                                          |Moves a range to another position or sheet; formulas and named ranges follow the moved cells.
 
 #### Selection, Finding, Clipboard
 
 Selection and search members operate on references, while clipboard members exchange typed data and presentation.
 
-| Member | Description
-|--------|------------
-| `selection` | `{ sheet, ranges: ["A1:B2", ...], active: "A1" }`.
-| `select(ref or [refs], { active, scroll })`, `selectAll()`, `goTo(ref)` | Selects and scrolls.
-| `find(text, { matchCase, wholeCell, formulas, allSheets, regex })` | All matches.
-| `findNext(text, { ..., backwards })` | Selects the next match.
-| `replace(text, replacement, { ..., all })` | Replaces in the active cell or everywhere; returns the count.
-| `copy()`, `cut()`, `paste({ mode })` | Through the asynchronous clipboard api; `mode`: `all`, `values`, `formats`, `formulas`.
-| `pasteData({ text, html, json }, { mode, target })` | Pastes given clipboard formats.
+|Member                                                                  |Description
+|------------------------------------------------------------------------|------------------------------------------------------------
+|`selection`                                                             |`{ sheet, ranges: ["A1:B2", ...], active: "A1" }`.
+|`select(ref or [refs], { active, scroll })`, `selectAll()`, `goTo(ref)` |Selects and scrolls.
+|`find(text, { matchCase, wholeCell, formulas, allSheets, regex })`      |All matches.
+|`findNext(text, { ..., backwards })`                                    |Selects the next match.
+|`replace(text, replacement, { ..., all })`                              |Replaces in the active cell or everywhere; returns the count.
+|`copy()`, `cut()`, `paste({ mode })`                                    |Through the asynchronous clipboard api; `mode`: `all`, `values`, `formats`, `formulas`.
+|`pasteData({ text, html, json }, { mode, target })`                     |Pastes given clipboard formats.
 
 #### History, Formulas, Commands
 
 History and command members group changes, recalculate formulas and expose toolbar operations to application code.
 
-| Member | Description
-|--------|------------
-| `undo()`, `redo()`, `canUndo()`, `canRedo()` | The history.
-| `batch(fn, label, mergeKey)` | Runs changes as one transaction: one undo step, one change event.
-| `history` | The `SpreadsheetHistory`; `limit` and `mergeWindow` can be changed at runtime, `labels()` lists the steps.
-| `clearHistory()` | Discards the history.
-| `getChangeLog()` | The change history of the session: time, source (`user`, `undo`, `redo`, `remote`), user, changed cells and structure.
-| `evaluate(formula, ref?)` | Evaluates a formula without storing it.
-| `recalculate()` | Recalculates every formula, including volatile ones.
-| `execCommand(command, value)` | Runs a toolbar command, such as `bold`, `fill`, `numberformat`, `insertrowabove`, `freeze`, `autosum`, `zoomin`.
-| `queryCommandState(command)`, `queryCommandValue(command)` | The state at the active cell, for custom toolbars.
-| `applyOperation(op, { label, mergeKey })` | Applies a model operation as a transaction, for plugins.
-| `zoom` | Zoom factor (get/set), from `0.25` to `4`; `1` means 100 %.
-| `readOnly`, `disabled` | Editing and disabled state (get/set).
+|Member                                                     |Description
+|-----------------------------------------------------------|------------------------------------------------------------
+|`undo()`, `redo()`, `canUndo()`, `canRedo()`               |The history.
+|`batch(fn, label, mergeKey)`                               |Runs changes as one transaction: one undo step, one change event.
+|`history`                                                  |The `SpreadsheetHistory`; `limit` and `mergeWindow` can be changed at runtime, `labels()` lists the steps.
+|`clearHistory()`                                           |Discards the history.
+|`getChangeLog()`                                           |The change history of the session: time, source (`user`, `undo`, `redo`, `remote`), user, changed cells and structure.
+|`evaluate(formula, ref?)`                                  |Evaluates a formula without storing it.
+|`recalculate()`                                            |Recalculates every formula, including volatile ones.
+|`execCommand(command, value)`                              |Runs a toolbar command, such as `bold`, `fill`, `numberformat`, `insertrowabove`, `freeze`, `autosum`, `zoomin`.
+|`queryCommandState(command)`, `queryCommandValue(command)` |The state at the active cell, for custom toolbars.
+|`applyOperation(op, { label, mergeKey })`                  |Applies a model operation as a transaction, for plugins.
+|`zoom`                                                     |Zoom factor (get/set), from `0.25` to `4`; `1` means 100 %.
+|`readOnly`, `disabled`                                     |Editing and disabled state (get/set).
 
 ### Formulas
 
@@ -334,15 +333,15 @@ The formula engine evaluates stored expressions, tracks dependencies and updates
 
 Formulas start with `=` and use canonical English function names and the point as decimal separator, as the common spreadsheets store them internally; arguments are separated by `,` or `;`.
 
-| Element | Example
-|---------|--------
-| Numbers, text, truth values | `12.5`, `"text"` (`""` for a quote), `TRUE`, `FALSE`
-| Cell references | `A1`, `$A$1` (absolute), `A$1`, `$A1` (mixed)
-| Ranges | `A1:C3`, `A:C` (whole columns), `2:4` (whole rows)
-| Other sheets | `Sheet2!A1`, `'Sheet with spaces'!A1:B2`
-| Named ranges | `Revenue`
-| Operators | `+ - * / ^` (power), `&` (text), `= <> < > <= >=`, `%` (percent), unary `-`
-| Errors | `#DIV/0!`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!`, `#N/A`, `#NULL!`, `#CIRC!` (circular reference), `#ERROR!` (formula cannot be read)
+|Element                     |Example
+|----------------------------|------------------------------------------------------------
+|Numbers, text, truth values |`12.5`, `"text"` (`""` for a quote), `TRUE`, `FALSE`
+|Cell references             |`A1`, `$A$1` (absolute), `A$1`, `$A1` (mixed)
+|Ranges                      |`A1:C3`, `A:C` (whole columns), `2:4` (whole rows)
+|Other sheets                |`Sheet2!A1`, `'Sheet with spaces'!A1:B2`
+|Named ranges                |`Revenue`
+|Operators                   |`+ - * / ^` (power), `&` (text), `= <> < > <= >=`, `%` (percent), unary `-`
+|Errors                      |`#DIV/0!`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!`, `#N/A`, `#NULL!`, `#CIRC!` (circular reference), `#ERROR!` (formula cannot be read)
 
 The precedence follows the common spreadsheets: comparison, then `&`, then `+ -`, then `* /`, then `^`, then `%`, then unary minus (`=-2^2` is 4). Text is compared case-insensitively; numbers sort before text, text before truth values. An empty cell counts as 0 or empty text.
 
@@ -350,14 +349,14 @@ The precedence follows the common spreadsheets: comparison, then `&`, then `+ -`
 
 Built-in functions use canonical English identifiers, organized into the following categories.
 
-| Category | Functions
-|----------|----------
-| Math | `SUM`, `PRODUCT`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `ABS`, `INT`, `SQRT`, `POWER`, `MOD`, `PI`, `RAND`, `RANDBETWEEN`, `SUMIF`
-| Statistics | `AVG`, `AVERAGE`, `MIN`, `MAX`, `MEDIAN`, `COUNT`, `COUNTA`, `COUNTBLANK`, `COUNTIF`, `AVERAGEIF`
-| Logic | `IF`, `IFERROR`, `AND`, `OR`, `XOR`, `NOT`, `TRUE`, `FALSE`, `CHOOSE`
-| Text | `CONCAT`, `CONCATENATE`, `TEXTJOIN`, `LEFT`, `RIGHT`, `MID`, `LEN`, `UPPER`, `LOWER`, `TRIM`, `TEXT`, `VALUE`, `FIND`, `SUBSTITUTE`
-| Date and time | `TODAY`, `NOW`, `DATE`, `YEAR`, `MONTH`, `DAY`, `WEEKDAY`, `HOUR`, `MINUTE`, `DAYS`, `NETWORKDAYS`, `EDATE`
-| Lookup and information | `VLOOKUP`, `HLOOKUP`, `INDEX`, `MATCH`, `ROW`, `COLUMN`, `ROWS`, `COLUMNS`, `ISBLANK`, `ISNUMBER`, `ISTEXT`, `ISERROR`, `NA`
+|Category               |Functions
+|-----------------------|------------------------------------------------------------
+|Math                   |`SUM`, `PRODUCT`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `ABS`, `INT`, `SQRT`, `POWER`, `MOD`, `PI`, `RAND`, `RANDBETWEEN`, `SUMIF`
+|Statistics             |`AVG`, `AVERAGE`, `MIN`, `MAX`, `MEDIAN`, `COUNT`, `COUNTA`, `COUNTBLANK`, `COUNTIF`, `AVERAGEIF`
+|Logic                  |`IF`, `IFERROR`, `AND`, `OR`, `XOR`, `NOT`, `TRUE`, `FALSE`, `CHOOSE`
+|Text                   |`CONCAT`, `CONCATENATE`, `TEXTJOIN`, `LEFT`, `RIGHT`, `MID`, `LEN`, `UPPER`, `LOWER`, `TRIM`, `TEXT`, `VALUE`, `FIND`, `SUBSTITUTE`
+|Date and time          |`TODAY`, `NOW`, `DATE`, `YEAR`, `MONTH`, `DAY`, `WEEKDAY`, `HOUR`, `MINUTE`, `DAYS`, `NETWORKDAYS`, `EDATE`
+|Lookup and information |`VLOOKUP`, `HLOOKUP`, `INDEX`, `MATCH`, `ROW`, `COLUMN`, `ROWS`, `COLUMNS`, `ISBLANK`, `ISNUMBER`, `ISTEXT`, `ISERROR`, `NA`
 
 Like in the common spreadsheets, `SUM` and its relatives skip text and truth values in ranges and convert them in direct arguments; criteria of `COUNTIF`, `SUMIF` and `AVERAGEIF` accept comparisons (`">5"`, `"<>done"`) and wildcards (`"a*"`, `"?b"`). `IF`, `IFERROR` and `CHOOSE` evaluate only the branch they take.
 
@@ -389,14 +388,14 @@ webexpress.webui.SpreadsheetFunctions.register("VAT", {
 });
 ```
 
-| Definition member | Meaning
-|-------------------|--------
-| `fn(args, api)` | The implementation. `args` are numbers, texts, booleans, `null` for empty, `SpreadsheetError` values, or `SpreadsheetRange` objects for ranges and single-cell references.
-| `minArgs`, `maxArgs` | The argument count; a call outside it is `#N/A`.
-| `lazy` | `args` are functions evaluating each argument on demand (as for `IF`).
-| `volatile` | The function recalculates on every change (as `NOW`).
-| `acceptErrors` | The function receives errors among its arguments instead of returning the first one.
-| `category`, `syntax`, `description` | Shown in the function suggestions and the fx list.
+|Definition member                   |Meaning
+|------------------------------------|------------------------------------------------------------
+|`fn(args, api)`                     |The implementation. `args` are numbers, texts, booleans, `null` for empty, `SpreadsheetError` values, or `SpreadsheetRange` objects for ranges and single-cell references.
+|`minArgs`, `maxArgs`                |The argument count; a call outside it is `#N/A`.
+|`lazy`                              |`args` are functions evaluating each argument on demand (as for `IF`).
+|`volatile`                          |The function recalculates on every change (as `NOW`).
+|`acceptErrors`                      |The function receives errors among its arguments instead of returning the first one.
+|`category`, `syntax`, `description` |Shown in the function suggestions and the fx list.
 
 The function context `api` offers `engine`, `sheet`, `row`, `col` (the calling cell), `now()` and `values`, which provides the shared helpers `toNumber`, `toText`, `toBool`, `scalar`, `numbers(args)` (numbers as `SUM` collects them), `each(args, fn)`, `compare(a, b)`, `criterion(text)`, `isError(value)` and `error(code, message)`. A `SpreadsheetRange` offers `rows`, `cols`, `at(row, col)`, `forEachValue(fn)` (filled cells only) and `toArray()`. A function that throws evaluates to `#VALUE!`. `unregister(name)` removes a function, `get`, `has` and `getAll()` inspect the registry.
 
@@ -410,21 +409,21 @@ When rows or columns are inserted or deleted, references across the whole workbo
 
 Format codes follow the syntax of the common spreadsheets, so formats survive the clipboard and the file formats.
 
-| Code | 1234.567 (en) | 1234.567 (de)
-|------|---------------|---------------
-| `General` | 1234.567 | 1234,567
-| `0`, `0.00` | 1235, 1234.57 | 1235, 1234,57
-| `#,##0.00` | 1,234.57 | 1.234,57
-| `#,##0,` | 1 | 1
-| `0.0%` (0.256) | 25.6% | 25,6%
-| `0.00E+00` | 1.23E+03 | 1,23E+03
-| `#,##0.00 €`, `[$$-409]#,##0.00` | 1,234.57 €, $1,234.57 |
-| `0.00;[Red]-0.00` (-5) | -5.00 in red |
-| `000-0000` (5551234) | 555-1234 |
-| `dd.mm.yyyy`, `yyyy-mm-dd hh:mm` | dates |
-| `dddd, d. mmmm yyyy` | Tuesday, 20. October 2026 | Dienstag, 20. Oktober 2026
-| `h:mm AM/PM`, `[h]:mm` | times, durations beyond 24 hours |
-| `@`, `"text "0`, `0\x`, `0_)` | text sections and literals |
+|Code                             |1234.567 (en)                    |1234.567 (de)
+|---------------------------------|---------------------------------|--------------------------
+|`General`                        |1234.567                         |1234,567
+|`0`, `0.00`                      |1235, 1234.57                    |1235, 1234,57
+|`#,##0.00`                       |1,234.57                         |1.234,57
+|`#,##0,`                         |1                                |1
+|`0.0%` (0.256)                   |25.6%                            |25,6%
+|`0.00E+00`                       |1.23E+03                         |1,23E+03
+|`#,##0.00 €`, `[$$-409]#,##0.00` |1,234.57 €, $1,234.57            |
+|`0.00;[Red]-0.00` (-5)           |-5.00 in red                     |
+|`000-0000` (5551234)             |555-1234                         |
+|`dd.mm.yyyy`, `yyyy-mm-dd hh:mm` |dates                            |
+|`dddd, d. mmmm yyyy`             |Tuesday, 20. October 2026        |Dienstag, 20. Oktober 2026
+|`h:mm AM/PM`, `[h]:mm`           |times, durations beyond 24 hours |
+|`@`, `"text "0`, `0\x`, `0_)`    |text sections and literals       |
 
 Up to four sections separated by `;` format positive numbers, negative numbers, zero and text. `[Red]`, `[Blue]`, `[Green]` and the other basic colors color a section.
 
@@ -432,17 +431,17 @@ Up to four sections separated by `;` format positive numbers, negative numbers, 
 
 What is typed into a cell is read in the conventions of `data-locale`, and a recognized format is applied to a cell that has no format. For example, typing "15%" shows a percentage and typing "20.10.2026" shows a date:
 
-| Input (de) | Input (en) | Value | Format
-|------------|------------|-------|-------
-| `1.234,5` | `1,234.5` | 1234.5 | `#,##0.0`
-| `15%` | `15%` | 0.15 | `0%`
-| `1.234,50 €` | `$1,234.50` | 1234.5 | currency
-| `20.10.2026` | `10/20/2026` | 46315 | the date format of the language
-| `2026-10-20 13:45` | `2026-10-20 13:45` | 46315.57… | `yyyy-mm-dd hh:mm`
-| `12:30` | `12:30 pm` | 0.52… | `hh:mm`
-| `WAHR` | `TRUE` | true |
-| `'0123` | `'0123` | the text 0123 |
-| `=A1*2` | `=A1*2` | a formula |
+|Input (de)         |Input (en)         |Value         |Format
+|-------------------|-------------------|--------------|-------------------------------
+|`1.234,5`          |`1,234.5`          |1234.5        |`#,##0.0`
+|`15%`              |`15%`              |0.15          |`0%`
+|`1.234,50 €`       |`$1,234.50`        |1234.5        |currency
+|`20.10.2026`       |`10/20/2026`       |46315         |the date format of the language
+|`2026-10-20 13:45` |`2026-10-20 13:45` |46315.57…     |`yyyy-mm-dd hh:mm`
+|`12:30`            |`12:30 pm`         |0.52…         |`hh:mm`
+|`WAHR`             |`TRUE`             |true          |
+|`'0123`            |`'0123`            |the text 0123 |
+|`=A1*2`            |`=A1*2`            |a formula     |
 
 ### Clipboard
 
@@ -488,12 +487,12 @@ The synchronization mechanism is pluggable. A provider only transports: it seque
 
 Provider implementations must follow the ordered transport contract below. The [collaboration examples](#sharing-a-workbook) demonstrate the built-in memory provider and the WebApp host.
 
-| Method | Contract
-|--------|---------
-| `connect(join, deliver)` | Joins the document. `join` is `{ client, user, tokens }`; `tokens` seed a document that does not exist yet. Resolves with `{ version, tokens }`. `deliver(message)` receives the messages for this client, in order.
-| `submit({ client, version, steps })` | Submits local steps based on a version.
-| `presence({ client, user, selection })` | Announces the selection (encoded by row and column ids).
-| `disconnect(client)` | Leaves.
+|Method                                  |Contract
+|----------------------------------------|------------------------------------------------------------
+|`connect(join, deliver)`                |Joins the document. `join` is `{ client, user, tokens }`; `tokens` seed a document that does not exist yet. Resolves with `{ version, tokens }`. `deliver(message)` receives the messages for this client, in order.
+|`submit({ client, version, steps })`    |Submits local steps based on a version.
+|`presence({ client, user, selection })` |Announces the selection (encoded by row and column ids).
+|`disconnect(client)`                    |Leaves.
 
 Messages to the client: `{ type: "ack", version }`, `{ type: "op", version, steps, client, user }`, `{ type: "presence", client, user, selection }`, `{ type: "leave", client }` and `{ type: "reset", version, tokens }`.
 
@@ -513,14 +512,14 @@ Inside a `ControlCollaborative` of WebExpress.WebApp, a spreadsheet is shared wi
 
 The WebApp collaboration members expose the workbook schema, token state and selection geometry to the host.
 
-| Member | Purpose
-|--------|--------
-| `collaborationKind` | `"spreadsheet"`
-| `beginCollaboration({ tag })`, `endCollaboration()` | Starts and stops sharing; new ids carry the client tag.
-| `getCollaborationTokens()`, `loadCollaborationTokens(tokens)` | The workbook as packed tokens.
-| `checkCollaborationTokens(tokens)`, `repairCollaborationTokens(tokens)` | The schema check and its repair.
-| `applyRemoteSteps(steps, meta)` | Applies the steps of another user.
-| `getModelSelection()`, `getModelPositionRect(pos)`, `getModelRangeRects(from, to)` | The active cell as token positions (row leaf, column leaf) and where the host draws it.
+|Member                                                                             |Purpose
+|-----------------------------------------------------------------------------------|------------------------------------------------------------
+|`collaborationKind`                                                                |`"spreadsheet"`
+|`beginCollaboration({ tag })`, `endCollaboration()`                                |Starts and stops sharing; new ids carry the client tag.
+|`getCollaborationTokens()`, `loadCollaborationTokens(tokens)`                      |The workbook as packed tokens.
+|`checkCollaborationTokens(tokens)`, `repairCollaborationTokens(tokens)`            |The schema check and its repair.
+|`applyRemoteSteps(steps, meta)`                                                    |Applies the steps of another user.
+|`getModelSelection()`, `getModelPositionRect(pos)`, `getModelRangeRects(from, to)` |The active cell as token positions (row leaf, column leaf) and where the host draws it.
 
 #### Change History
 
@@ -638,15 +637,26 @@ Applying a template stores its style in the workbook, so a saved workbook carrie
 
 The `WebExpress.WebUI.WebSpreadsheet` namespace represents workbook data for server rendering and form processing. Parsing validates workbook structure, styles, names and dimensions; formula results supplied by a client remain client-provided values.
 
-| Type | Purpose
-|------|--------
-| `SpreadsheetWorkbook` | `Sheets`, `Names`, `Styles`, `Meta`, `ActiveSheet`; `AddSheet`, `GetSheet`, `DefineName`, `IsEmpty`, `ToJson`, `Parse`, `TryParse`.
-| `SpreadsheetSheet` | `Cells`, `this[A1]`, `GetCell`, `SetCell`, `SetValue`, `SetFormula`, `GetValue`, `SetData`, `Format`, `Merge`, `Freeze`, `RowHeights`, `ColumnWidths`, `RowStyles`, `ColumnStyles`, `TabColor`, `Gridlines`.
-| `SpreadsheetCell` | `Value`, `Formula`, `Result`, `Error`, `EffectiveValue`, `Type`, `Style`, `StyleName`, `Comment`, `CommentAuthor`, `Meta`.
-| `SpreadsheetStyle` | The style properties; reading drops invalid values.
-| `SpreadsheetAddress`, `SpreadsheetDate` | A1 notation, serial dates.
+|Type                                    |Purpose
+|----------------------------------------|------------------------------------------------------------
+|`SpreadsheetWorkbook`                   |`Sheets`, `Names`, `Styles`, `Meta`, `ActiveSheet`; `AddSheet`, `GetSheet`, `DefineName`, `IsEmpty`, `ToJson`, `Parse`, `TryParse`.
+|`SpreadsheetSheet`                      |`Cells`, `this[A1]`, `GetCell`, `SetCell`, `SetValue`, `SetFormula`, `GetValue`, `SetData`, `Format`, `Merge`, `Freeze`, `RowHeights`, `ColumnWidths`, `RowStyles`, `ColumnStyles`, `TabColor`, `Gridlines`.
+|`SpreadsheetCell`                       |`Value`, `Formula`, `Result`, `Error`, `EffectiveValue`, `Type`, `Style`, `StyleName`, `Comment`, `CommentAuthor`, `Meta`.
+|`SpreadsheetStyle`                      |The style properties; reading drops invalid values.
+|`SpreadsheetAddress`, `SpreadsheetDate` |A1 notation, serial dates.
 
 A required `ControlFormItemInputSpreadsheet` refuses a workbook without any value or formula; a value that is no workbook fails validation with `spreadsheet.state.invalid`.
+
+#### Excel Download
+
+In the browser the control exports only text formats (`exportCsv`, `exportHtml`). An `.xlsx` file is written on the server by `WebExpress.WebUI.WebXlsx`, which needs nothing beyond .NET: `XlsxWorkbook.FromSpreadsheet(workbook)` converts a `SpreadsheetWorkbook` with its values, formulas, number formats, fonts, colors, borders, merged cells, frozen panes, sizes, hidden rows and columns, comments, list cells and names, and `ToResponse(fileName)` returns it as a download. Sizes in pixels become Excel's characters and points, and sheet names Excel refuses are cleaned. See the [WebXlsx documentation](../xlsx.md) and step 10 of the spreadsheet page of the WebUI tutorial.
+
+```csharp
+public IResponse Process(IRequest request)
+{
+    return XlsxWorkbook.FromSpreadsheet(SpreadsheetWorkbook.Parse(json)).ToResponse("budget");
+}
+```
 
 ### User Interaction
 
@@ -656,47 +666,47 @@ Keyboard, pointer and toolbar actions invoke the same controller operations as a
 
 Grid navigation and editing use the following shortcuts.
 
-| Keys | Action
-|------|-------
-| Arrow keys | Move the active cell; with Shift, extend the selection.
-| Ctrl+Arrow | Jump to the edge of the data; with Shift, extend.
-| Tab, Shift+Tab | Move right or left; inside a selected block, walk through it.
-| Enter, Shift+Enter | Move down or up; after Tab, return to the column the row was started in.
-| Home, End | First column, last filled column of the row.
-| Ctrl+Home, Ctrl+End | A1, the last filled cell of the sheet.
-| Page Up, Page Down | One page up or down; with Alt, one page left or right.
-| Ctrl+Page Up, Ctrl+Page Down | Previous or next sheet.
-| Ctrl+A | The data region around the active cell, pressed again the whole sheet.
-| Ctrl+Space, Shift+Space | Select the column, the row.
-| Typing | Replaces the cell content and starts editing (enter mode).
-| F2, Ctrl+Enter, Alt+Enter, double click | Edits the cell content (edit mode).
-| Backspace | Clears the cell and starts editing.
-| Delete | Clears the contents of the selection.
-| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste.
-| Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z | Undo, redo.
-| Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+5 | Bold, italic, underline, strikethrough.
-| Ctrl+D, Ctrl+R | Fill down, fill right.
-| Ctrl+F, Ctrl+H | Find, find and replace.
-| Ctrl+; | Insert today's date.
-| Ctrl+9, Ctrl+0 | Hide the selected rows, columns. Ctrl+0 resets the browser zoom elsewhere; inside the grid it hides.
-| Ctrl+Shift+9, Ctrl+Shift+0 | Show the hidden rows, columns inside the selection.
-| Shift+F2 | Edit the comment.
-| F9 | Recalculate.
-| Shift+F10, context menu key | Open the context menu.
-| Escape | Cancel editing, clear the copy marquee, disarm the format painter.
-| Space | Toggle a checkbox cell.
+|Keys                                    |Action
+|----------------------------------------|------------------------------------------------------------
+|Arrow keys                              |Move the active cell; with Shift, extend the selection.
+|Ctrl+Arrow                              |Jump to the edge of the data; with Shift, extend.
+|Tab, Shift+Tab                          |Move right or left; inside a selected block, walk through it.
+|Enter, Shift+Enter                      |Move down or up; after Tab, return to the column the row was started in.
+|Home, End                               |First column, last filled column of the row.
+|Ctrl+Home, Ctrl+End                     |A1, the last filled cell of the sheet.
+|Page Up, Page Down                      |One page up or down; with Alt, one page left or right.
+|Ctrl+Page Up, Ctrl+Page Down            |Previous or next sheet.
+|Ctrl+A                                  |The data region around the active cell, pressed again the whole sheet.
+|Ctrl+Space, Shift+Space                 |Select the column, the row.
+|Typing                                  |Replaces the cell content and starts editing (enter mode).
+|F2, Ctrl+Enter, Alt+Enter, double click |Edits the cell content (edit mode).
+|Backspace                               |Clears the cell and starts editing.
+|Delete                                  |Clears the contents of the selection.
+|Ctrl+C, Ctrl+X, Ctrl+V                  |Copy, cut, paste.
+|Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z            |Undo, redo.
+|Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+5          |Bold, italic, underline, strikethrough.
+|Ctrl+D, Ctrl+R                          |Fill down, fill right.
+|Ctrl+F, Ctrl+H                          |Find, find and replace.
+|Ctrl+;                                  |Insert today's date.
+|Ctrl+9, Ctrl+0                          |Hide the selected rows, columns. Ctrl+0 resets the browser zoom elsewhere; inside the grid it hides.
+|Ctrl+Shift+9, Ctrl+Shift+0              |Show the hidden rows, columns inside the selection.
+|Shift+F2                                |Edit the comment.
+|F9                                      |Recalculate.
+|Shift+F10, context menu key             |Open the context menu.
+|Escape                                  |Cancel editing, clear the copy marquee, disarm the format painter.
+|Space                                   |Toggle a checkbox cell.
 
 While editing:
 
-| Keys | Action
-|------|-------
-| Enter, Tab, Shift+Enter, Shift+Tab | Commit and move.
-| Arrow keys | In enter mode, commit and move, or insert a reference where a formula expects an operand (point mode); with Shift, extend it to a range. In edit mode, move the caret.
-| F2 | Switch between enter and edit mode.
-| F4 | Cycle the reference at the caret through `$A$1`, `A$1`, `$A1`, `A1`.
-| Alt+Enter | New line inside the cell.
-| Ctrl+Enter | Write the entry into every selected cell (formulas with relative references are adjusted).
-| Escape | Cancel.
+|Keys                               |Action
+|-----------------------------------|------------------------------------------------------------
+|Enter, Tab, Shift+Enter, Shift+Tab |Commit and move.
+|Arrow keys                         |In enter mode, commit and move, or insert a reference where a formula expects an operand (point mode); with Shift, extend it to a range. In edit mode, move the caret.
+|F2                                 |Switch between enter and edit mode.
+|F4                                 |Cycle the reference at the caret through `$A$1`, `A$1`, `$A1`, `A1`.
+|Alt+Enter                          |New line inside the cell.
+|Ctrl+Enter                         |Write the entry into every selected cell (formulas with relative references are adjusted).
+|Escape                             |Cancel.
 
 A formula left with open parentheses gets them closed on commit. While a formula is typed, the names of matching functions are suggested (Arrow keys choose, Tab or Enter accepts), and the syntax of the function the caret is in is shown. Every reference of the formula is outlined in the grid in its own color. Clicking cells while a formula expects an operand inserts their reference; dragging inserts a range.
 
@@ -716,18 +726,18 @@ Pointer actions select cells and expose resizing, filling and structural command
 
 The built-in toolbar groups expose the following commands.
 
-| Group | Actions
-|-------|--------
-| History | Undo, redo, recalculate.
-| Clipboard | Cut, copy, paste, format painter.
-| Font | Font family, font size.
-| Emphasis and color | Bold, italic, underline, strikethrough, text color, fill color.
-| Borders and merging | Borders (all, outside, inside, each side, thick, double, none), merge and center.
-| Alignment | Left, center, right, vertical alignment, wrap text.
-| Numbers | Number format (general, number, currency, accounting, percent, scientific, date, long date, time, date and time, duration, text, custom), currency, percent, thousands separator, more and fewer decimal places.
-| Templates | Format templates (good, bad, neutral, title, headings, input, output, total, note, currency, percent), clear formatting.
-| Structure | Insert and delete rows and columns, hide and show, freeze panes, gridlines, sort ascending and descending, AutoSum, comment.
-| Find | Find and replace.
+|Group               |Actions
+|--------------------|------------------------------------------------------------
+|History             |Undo, redo, recalculate.
+|Clipboard           |Cut, copy, paste, format painter.
+|Font                |Font family, font size.
+|Emphasis and color  |Bold, italic, underline, strikethrough, text color, fill color.
+|Borders and merging |Borders (all, outside, inside, each side, thick, double, none), merge and center.
+|Alignment           |Left, center, right, vertical alignment, wrap text.
+|Numbers             |Number format (general, number, currency, accounting, percent, scientific, date, long date, time, date and time, duration, text, custom), currency, percent, thousands separator, more and fewer decimal places.
+|Templates           |Format templates (good, bad, neutral, title, headings, input, output, total, note, currency, percent), clear formatting.
+|Structure           |Insert and delete rows and columns, hide and show, freeze panes, gridlines, sort ascending and descending, AutoSum, comment.
+|Find                |Find and replace.
 
 Below the toolbar, the name box shows the active cell or the name of the selected range. Typing a reference (`C7`, `B2:D9`, `Sheet2!A1`) or a name and pressing Enter selects it; typing a new name defines it for the selection. The formula bar shows and edits the content of the active cell; while editing, its ✓ and ✗ buttons commit and cancel. The fx button lists the functions.
 
@@ -758,16 +768,16 @@ Touch interactions combine native scrolling with cell selection, editing and zoo
 
 The component separates workbook operations, calculation, rendering and transport. The following source files implement these responsibilities.
 
-| Layer | File | Responsibility
-|-------|------|----------------
-| Model | `webexpress.webui.spreadsheet.model.js` | `SpreadsheetModel` (workbook), `SpreadsheetSheet`, `SpreadsheetAddress` (A1 notation). The only place content changes: `apply(op)` returns the inverse operation and a change log.
-| Formulas | `webexpress.webui.spreadsheet.formula.js` | `SpreadsheetFormula` (tokenizer, parser, reference rewriting), `SpreadsheetFunctions` (registry), `SpreadsheetEngine` (dependency tracking and recalculation).
-| Formats | `webexpress.webui.spreadsheet.format.js` | `SpreadsheetFormat` (number and date formats, input recognition), `SpreadsheetTypes` (custom cell types), `SpreadsheetCellStyles` (format templates).
-| Clipboard | `webexpress.webui.spreadsheet.clipboard.js` | `SpreadsheetClipboard`: TSV, CSV, HTML tables of Excel and Google Sheets, the own format, the asynchronous clipboard api.
-| Collaboration | `webexpress.webui.spreadsheet.collab.js` | `SpreadsheetCollab` (shared token form), `SpreadsheetCollaborationProvider` (interface), `SpreadsheetMemoryHub`, `SpreadsheetMemoryProvider`, `SpreadsheetCollaboration` (client session).
-| View | `webexpress.webui.spreadsheet.view.js` | `SpreadsheetView` (virtualized grid), `SpreadsheetAxis` (row heights, column widths).
-| Controller | `webexpress.webui.spreadsheet.js` | `SpreadsheetCtrl`, `SpreadsheetPlugins`, `SpreadsheetHistory`.
-| Plugins | `spreadsheet/formatting.js`, `spreadsheet/structure.js`, `spreadsheet/find.js` | The toolbar: formatting, rows and columns, freezing, sorting, AutoSum, comments, find and replace.
+|Layer         |File                                                                           |Responsibility
+|--------------|-------------------------------------------------------------------------------|------------------------------------------------------------
+|Model         |`webexpress.webui.spreadsheet.model.js`                                        |`SpreadsheetModel` (workbook), `SpreadsheetSheet`, `SpreadsheetAddress` (A1 notation). The only place content changes: `apply(op)` returns the inverse operation and a change log.
+|Formulas      |`webexpress.webui.spreadsheet.formula.js`                                      |`SpreadsheetFormula` (tokenizer, parser, reference rewriting), `SpreadsheetFunctions` (registry), `SpreadsheetEngine` (dependency tracking and recalculation).
+|Formats       |`webexpress.webui.spreadsheet.format.js`                                       |`SpreadsheetFormat` (number and date formats, input recognition), `SpreadsheetTypes` (custom cell types), `SpreadsheetCellStyles` (format templates).
+|Clipboard     |`webexpress.webui.spreadsheet.clipboard.js`                                    |`SpreadsheetClipboard`: TSV, CSV, HTML tables of Excel and Google Sheets, the own format, the asynchronous clipboard api.
+|Collaboration |`webexpress.webui.spreadsheet.collab.js`                                       |`SpreadsheetCollab` (shared token form), `SpreadsheetCollaborationProvider` (interface), `SpreadsheetMemoryHub`, `SpreadsheetMemoryProvider`, `SpreadsheetCollaboration` (client session).
+|View          |`webexpress.webui.spreadsheet.view.js`                                         |`SpreadsheetView` (virtualized grid), `SpreadsheetAxis` (row heights, column widths).
+|Controller    |`webexpress.webui.spreadsheet.js`                                              |`SpreadsheetCtrl`, `SpreadsheetPlugins`, `SpreadsheetHistory`.
+|Plugins       |`spreadsheet/formatting.js`, `spreadsheet/structure.js`, `spreadsheet/find.js` |The toolbar: formatting, rows and columns, freezing, sorting, AutoSum, comments, find and replace.
 
 Every change runs the same path:
 
@@ -798,18 +808,18 @@ The performance regression in `spreadsheet.view.test.mjs` exercises loading, cal
 
 The JavaScript tests live in `WebExpress.WebUI.Test/JsTest` and run the shipped sources headlessly with `node --test` (no npm packages):
 
-| File | Covers
-|------|-------
-| `control.spreadsheet.test.mjs` | Registration, lifecycle and the field contract.
-| `spreadsheet.model.test.mjs` | Addressing, JSON, validation, every operation and its inverse.
-| `spreadsheet.formula.test.mjs` | Tokenizer, parser, operators, every built-in function, custom functions, dependencies, cycles, rewriting.
-| `spreadsheet.format.test.mjs` | Number and date formats, input recognition, types, templates.
-| `spreadsheet.clipboard.test.mjs` | TSV, CSV, HTML of Excel and Google Sheets, the own format, paste modes, cut and move, clipboard events.
-| `spreadsheet.history.test.mjs` | Undo and redo of every change, merging, limits, batches.
-| `spreadsheet.navigation.test.mjs` | Keyboard, editing, point mode, suggestions, mouse, touch, name box, tabs, menus, comments.
-| `spreadsheet.collab.test.mjs` | Tokens, schema, repair, convergence of concurrent edits, undo while shared, presence, conflicts, the host interface.
-| `spreadsheet.api.test.mjs` | The public api, events, loading and saving.
-| `spreadsheet.view.test.mjs` | Axes, virtualization, ARIA, rendering, frozen panes, merges, scaling, a 300,000-row workbook.
+|File                              |Covers
+|----------------------------------|------------------------------------------------------------
+|`control.spreadsheet.test.mjs`    |Registration, lifecycle and the field contract.
+|`spreadsheet.model.test.mjs`      |Addressing, JSON, validation, every operation and its inverse.
+|`spreadsheet.formula.test.mjs`    |Tokenizer, parser, operators, every built-in function, custom functions, dependencies, cycles, rewriting.
+|`spreadsheet.format.test.mjs`     |Number and date formats, input recognition, types, templates.
+|`spreadsheet.clipboard.test.mjs`  |TSV, CSV, HTML of Excel and Google Sheets, the own format, paste modes, cut and move, clipboard events.
+|`spreadsheet.history.test.mjs`    |Undo and redo of every change, merging, limits, batches.
+|`spreadsheet.navigation.test.mjs` |Keyboard, editing, point mode, suggestions, mouse, touch, name box, tabs, menus, comments.
+|`spreadsheet.collab.test.mjs`     |Tokens, schema, repair, convergence of concurrent edits, undo while shared, presence, conflicts, the host interface.
+|`spreadsheet.api.test.mjs`        |The public api, events, loading and saving.
+|`spreadsheet.view.test.mjs`       |Axes, virtualization, ARIA, rendering, frozen panes, merges, scaling, a 300,000-row workbook.
 
 Line coverage can be measured with `node --test --experimental-test-coverage`; the result depends on the tested revision and runtime. The C# side is covered by `UnitTestSpreadsheetWorkbook`, `UnitTestControlSpreadsheet` and `UnitTestControlFormItemInputRequired` in WebUI and `UnitTestSpreadsheetSchema` in WebApp.
 
@@ -817,25 +827,25 @@ Line coverage can be measured with `node --test --experimental-test-coverage`; t
 
 The component dispatches standardized events from its host element. Event names are constants of `webexpress.webui.Event`; events bubble and include `sender` and `id` in their detail.
 
-| Event | When | Detail
-|-------|------|-------
-| `CHANGE_VALUE_EVENT` | After every change of the workbook | `value` (the JSON text, computed when read)
-| `SPREADSHEET_SELECTION_CHANGED_EVENT` (selectionChanged) | The selection or the active cell changed | `sheet`, `sheetId`, `ranges`, `active`
-| `SPREADSHEET_CELL_CHANGED_EVENT` (cellChanged) | Cells changed | `cells: [{ sheet, sheetId, ref, row, col, before, after, value }]`, `source`
-| `SPREADSHEET_FORMULA_CHANGED_EVENT` (formulaChanged) | Formulas were entered, changed (also by moving references) or removed | as cellChanged, `before` and `after` are formulas
-| `SPREADSHEET_CALCULATED_EVENT` | A recalculation changed results | `cells: [{ sheet, sheetId, ref, row, col, value }]`
-| `SPREADSHEET_SHEET_CREATED_EVENT` (sheetCreated) | A sheet was added | `sheet`, `sheetId`, `index`, `source`
-| `SPREADSHEET_SHEET_DELETED_EVENT` (sheetDeleted) | A sheet was removed | `sheetId`, `index`, `source`
-| `SPREADSHEET_SHEET_RENAMED_EVENT`, `SPREADSHEET_SHEET_MOVED_EVENT` | A sheet was renamed or moved | `before`, `after` or `from`, `index`
-| `SPREADSHEET_SHEET_ACTIVATED_EVENT` | Another sheet became active | `sheet`, `sheetId`
-| `SPREADSHEET_ROW_ADDED_EVENT` (rowAdded), `SPREADSHEET_ROW_REMOVED_EVENT` (rowRemoved) | Rows were inserted or deleted | `sheet`, `sheetId`, `index`, `count`, `source`
-| `SPREADSHEET_COLUMN_ADDED_EVENT` (columnAdded), `SPREADSHEET_COLUMN_REMOVED_EVENT` (columnRemoved) | Columns were inserted or deleted | as for rows
-| `SPREADSHEET_UNDO_EVENT` (undo), `SPREADSHEET_REDO_EVENT` (redo) | A step was undone or redone | `label`
-| `SPREADSHEET_EDIT_STARTED_EVENT`, `SPREADSHEET_EDIT_ENDED_EVENT` | Editing a cell started or ended | `ref`, `sheet`
-| `SPREADSHEET_PRESENCE_EVENT` | Another user moved their selection | `client`, `user`, `selection`
-| `SPREADSHEET_CONFLICT_EVENT` | A change collided with someone else's | `reason` (`edited`, `rejected`, `resync`), `ref`, `user`
-| `COLLABORATION_STEPS_EVENT` | A shared change (for the collaboration host) | `steps`; empty steps report a moved selection
-| `BEFORE_SAVE_EVENT`, `SAVED_EVENT`, `DATA_ERROR_EVENT`, `TASK_START_EVENT`, `TASK_FINISH_EVENT`, `DATA_REQUESTED_EVENT`, `DATA_ARRIVED_EVENT` | Loading and saving, see the control contract |
+|Event                                                                                                                                         |When                                                                  |Detail
+|----------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|------------------------------------------------------------
+|`CHANGE_VALUE_EVENT`                                                                                                                          |After every change of the workbook                                    |`value` (the JSON text, computed when read)
+|`SPREADSHEET_SELECTION_CHANGED_EVENT` (selectionChanged)                                                                                      |The selection or the active cell changed                              |`sheet`, `sheetId`, `ranges`, `active`
+|`SPREADSHEET_CELL_CHANGED_EVENT` (cellChanged)                                                                                                |Cells changed                                                         |`cells: [{ sheet, sheetId, ref, row, col, before, after, value }]`, `source`
+|`SPREADSHEET_FORMULA_CHANGED_EVENT` (formulaChanged)                                                                                          |Formulas were entered, changed (also by moving references) or removed |as cellChanged, `before` and `after` are formulas
+|`SPREADSHEET_CALCULATED_EVENT`                                                                                                                |A recalculation changed results                                       |`cells: [{ sheet, sheetId, ref, row, col, value }]`
+|`SPREADSHEET_SHEET_CREATED_EVENT` (sheetCreated)                                                                                              |A sheet was added                                                     |`sheet`, `sheetId`, `index`, `source`
+|`SPREADSHEET_SHEET_DELETED_EVENT` (sheetDeleted)                                                                                              |A sheet was removed                                                   |`sheetId`, `index`, `source`
+|`SPREADSHEET_SHEET_RENAMED_EVENT`, `SPREADSHEET_SHEET_MOVED_EVENT`                                                                            |A sheet was renamed or moved                                          |`before`, `after` or `from`, `index`
+|`SPREADSHEET_SHEET_ACTIVATED_EVENT`                                                                                                           |Another sheet became active                                           |`sheet`, `sheetId`
+|`SPREADSHEET_ROW_ADDED_EVENT` (rowAdded), `SPREADSHEET_ROW_REMOVED_EVENT` (rowRemoved)                                                        |Rows were inserted or deleted                                         |`sheet`, `sheetId`, `index`, `count`, `source`
+|`SPREADSHEET_COLUMN_ADDED_EVENT` (columnAdded), `SPREADSHEET_COLUMN_REMOVED_EVENT` (columnRemoved)                                            |Columns were inserted or deleted                                      |as for rows
+|`SPREADSHEET_UNDO_EVENT` (undo), `SPREADSHEET_REDO_EVENT` (redo)                                                                              |A step was undone or redone                                           |`label`
+|`SPREADSHEET_EDIT_STARTED_EVENT`, `SPREADSHEET_EDIT_ENDED_EVENT`                                                                              |Editing a cell started or ended                                       |`ref`, `sheet`
+|`SPREADSHEET_PRESENCE_EVENT`                                                                                                                  |Another user moved their selection                                    |`client`, `user`, `selection`
+|`SPREADSHEET_CONFLICT_EVENT`                                                                                                                  |A change collided with someone else's                                 |`reason` (`edited`, `rejected`, `resync`), `ref`, `user`
+|`COLLABORATION_STEPS_EVENT`                                                                                                                   |A shared change (for the collaboration host)                          |`steps`; empty steps report a moved selection
+|`BEFORE_SAVE_EVENT`, `SAVED_EVENT`, `DATA_ERROR_EVENT`, `TASK_START_EVENT`, `TASK_FINISH_EVENT`, `DATA_REQUESTED_EVENT`, `DATA_ARRIVED_EVENT` |Loading and saving, see the control contract                          |
 
 The `source` field tells where a change came from: `user`, `api`, `undo`, `redo`, `remote` or `calculation`.
 
