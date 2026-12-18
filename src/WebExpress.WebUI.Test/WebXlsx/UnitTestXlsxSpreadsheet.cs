@@ -64,5 +64,37 @@ namespace WebExpress.WebUI.Test.WebXlsx
 
             Assert.Equal(new[] { "a_b", "a_b (2)" }, workbook.Worksheets.Select(x => x.Name));
         }
+
+        /// <summary>
+        /// Tests that a link the control keeps as text and address shows its text in Excel and
+        /// opens its address, and that an address Excel should not open stays plain text.
+        /// </summary>
+        [Fact]
+        public void LinkCellsKeepTextAndAddress()
+        {
+            var spreadsheet = new SpreadsheetWorkbook();
+            var sheet = spreadsheet.AddSheet("Links");
+
+            var named = sheet.SetValue("A1", "");
+            named.Type = "link";
+            named.Value = new System.Text.Json.Nodes.JsonObject { ["text"] = "WebExpress", ["href"] = "https://example.org/" };
+
+            var bare = sheet.SetValue("A2", "https://example.com/");
+            bare.Type = "link";
+
+            var unsafeLink = sheet.SetValue("A3", "");
+            unsafeLink.Type = "link";
+            unsafeLink.Value = new System.Text.Json.Nodes.JsonObject { ["text"] = "Run", ["href"] = "javascript:alert(1)" };
+
+            var xlsx = new XlsxInspector(XlsxWorkbook.FromSpreadsheet(spreadsheet).ToArray());
+            var targets = xlsx.Relationships("xl/worksheets/sheet1.xml").Values.Select(x => x.Target).ToList();
+
+            Assert.Equal("WebExpress", xlsx.Text("A1"));
+            Assert.Equal("https://example.com/", xlsx.Text("A2"));
+            Assert.Equal("Run", xlsx.Text("A3"));
+            Assert.Contains("https://example.org/", targets);
+            Assert.Contains("https://example.com/", targets);
+            Assert.DoesNotContain(targets, x => x.StartsWith("javascript", StringComparison.Ordinal));
+        }
     }
 }

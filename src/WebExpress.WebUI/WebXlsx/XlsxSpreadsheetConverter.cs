@@ -158,13 +158,20 @@ namespace WebExpress.WebUI.WebXlsx
                 cell.Formula = source.Formula;
                 cell.Value = source.Error is not null ? ParseError(source.Error) : Plain(source.Result);
             }
+            else if (source.Type == "link" && source.Value is JsonObject link)
+            {
+                // a link the control parsed from [text](address) keeps both apart
+                cell.Value = Plain(link["text"]) is string { Length: > 0 } text ? text : Plain(link["href"]);
+            }
             else
             {
                 var value = Plain(source.Value);
                 cell.Value = source.Type == "checkbox" && value is not bool ? IsTruthy(value) : value;
             }
 
-            if (source.Type == "link" && cell.Value is string address && XlsxHyperlink.IsAllowedAddress(address))
+            var address = source.Type != "link" ? null : source.Value is JsonObject target ? Plain(target["href"]) as string : cell.Value as string;
+
+            if (address is not null && XlsxHyperlink.IsAllowedAddress(address))
             {
                 sheet.AddHyperlink(cell.Reference, address);
             }
