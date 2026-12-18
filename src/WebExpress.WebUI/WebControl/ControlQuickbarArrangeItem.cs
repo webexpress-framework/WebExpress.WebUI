@@ -65,11 +65,11 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlContext, bool> Searchable { get; set; }
 
         /// <summary>
-        /// Gets or sets whether the options can be starred. Starred options are listed first,
-        /// in a section of their own; the stars are remembered by the browser with the rest of
-        /// the arrangement of the scope.
+        /// Gets or sets whether the options can be marked as favorites. Favorite options are
+        /// listed first, in a section of their own; the favorites are remembered by the browser
+        /// with the rest of the arrangement of the scope.
         /// </summary>
-        public Func<IRenderControlContext, bool> Starrable { get; set; }
+        public Func<IRenderControlContext, bool> AllowFavorites { get; set; }
 
         /// <summary>
         /// Gets or sets the id of the option that is active on the first visit, before the user
@@ -135,7 +135,7 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-default", Default?.Invoke(renderContext))
                 .AddUserAttribute("data-toggle", Toggle?.Invoke(renderContext) == true ? "true" : null)
                 .AddUserAttribute("data-searchable", Searchable?.Invoke(renderContext) == true ? "true" : null)
-                .AddUserAttribute("data-starrable", Starrable?.Invoke(renderContext) == true ? "true" : null)
+                .AddUserAttribute("data-allow-favorites", AllowFavorites?.Invoke(renderContext) == true ? "true" : null)
                 .Add(_options.Select(x => x.Render(renderContext)));
 
             foreach (var prototype in new[]

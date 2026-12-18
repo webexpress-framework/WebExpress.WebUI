@@ -564,7 +564,7 @@ test("the menu of an arrange item lists its options under the sections they name
         "[Shared with me]", "Team path"
     ]);
     assert.equal(host.querySelector(".wx-quickfilter-dropdown-search"), null, "no search unless the item asks for one");
-    assert.equal(host.querySelector(".wx-quickbar-arrange-star"), null, "no stars unless the item asks for them");
+    assert.equal(host.querySelector(".wx-quickbar-arrange-favorite"), null, "no favorite toggles unless the item asks for them");
 });
 
 test("the search of an arrange item narrows its options and drops the empty sections", () => {
@@ -586,27 +586,27 @@ test("the search of an arrange item narrows its options and drops the empty sect
     assert.equal(menuOutline(host)[0], "None", "an empty search lists everything again");
 });
 
-test("starring an option lists it first under its own section and is remembered", () => {
-    const { rt, host } = sectionedChip({ "data-starrable": "true" });
-    const starOf = (id) => Array.from(host.querySelectorAll(".wx-quickbar-arrange-star")).find((x) => x.dataset.option === id);
+test("marking an option as favorite lists it first under its own section and is remembered", () => {
+    const { rt, host } = sectionedChip({ "data-allow-favorites": "true" });
+    const favoriteOf = (id) => Array.from(host.querySelectorAll(".wx-quickbar-arrange-favorite")).find((x) => x.dataset.option === id);
 
-    assert.equal(host.querySelectorAll(".wx-quickbar-arrange-star").length, 4, "every option carries a star");
+    assert.equal(host.querySelectorAll(".wx-quickbar-arrange-favorite").length, 4, "every option carries a favorite toggle");
 
-    starOf("team").click();
+    favoriteOf("team").click();
 
     assert.deepEqual(menuOutline(host), [
         "None",
-        "[Starred]", "Team path",
+        "[Favorites]", "Team path",
         "[Built-in]", "Parent and child", "Dependencies",
         "[My paths]", "My path"
     ]);
-    assert.equal(starOf("team").getAttribute("aria-pressed"), "true");
-    assert.ok(rt.wx.ArrangeRegistry.isStarred("hierarchy", "team"));
-    assert.equal(rt.wx.ArrangeRegistry.get("hierarchy"), null, "a star chooses no option");
+    assert.equal(favoriteOf("team").getAttribute("aria-pressed"), "true");
+    assert.ok(rt.wx.ArrangeRegistry.isFavorite("hierarchy", "team"));
+    assert.equal(rt.wx.ArrangeRegistry.get("hierarchy"), null, "a favorite toggle chooses no option");
 
-    starOf("team").click();
-    assert.equal(menuOutline(host).includes("[Starred]"), false, "without a starred option the section goes");
-    assert.equal(rt.wx.ArrangeRegistry.isStarred("hierarchy", "team"), false);
+    favoriteOf("team").click();
+    assert.equal(menuOutline(host).includes("[Favorites]"), false, "without a favorite option the section goes");
+    assert.equal(rt.wx.ArrangeRegistry.isFavorite("hierarchy", "team"), false);
 });
 
 test("the manage entry of an arrange item opens on the active option the user defined", () => {

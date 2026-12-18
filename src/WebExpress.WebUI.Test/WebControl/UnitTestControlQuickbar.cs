@@ -504,7 +504,7 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
-        /// Tests that an arrange item carries its default, its switch, its search and stars, the
+        /// Tests that an arrange item carries its default, its switch, its search and favorites, the
         /// sections of its options and the prototypes of the actions that create, edit and manage
         /// options, which the client copies onto its menu entries.
         /// </summary>
@@ -523,7 +523,7 @@ namespace WebExpress.WebUI.Test.WebControl
                 Default = _ => "deps",
                 Toggle = _ => true,
                 Searchable = _ => true,
-                Starrable = _ => true,
+                AllowFavorites = _ => true,
                 AddAction = _ => new ActionModal("pathadd"),
                 EditAction = _ => new ActionModal("pathedit"),
                 ManageAction = _ => new ActionModal("pathmanage")
@@ -532,7 +532,7 @@ namespace WebExpress.WebUI.Test.WebControl
 
             // validation
             var html = control.Render(context, visualTree);
-            var expected = @"*<div id=""tree"" class=""wx-quickhierarchy"" data-default=""deps"" data-toggle=""true"" data-searchable=""true"" data-starrable=""true""><button type=""button"" class=""wx-quickhierarchy-option"" data-id=""deps"" data-section=""Built-in"" data-parent=""blockedBy"">Dependencies</button><div class=""wx-quickbar-arrange-add"" style=""display:none"" data-wx-primary-action=""modal"" data-wx-primary-target=""#pathadd""></div><div class=""wx-quickbar-arrange-edit"" style=""display:none"" data-wx-primary-action=""modal"" data-wx-primary-target=""#pathedit""></div><div class=""wx-quickbar-arrange-manage"" style=""display:none"" data-wx-primary-action=""modal"" data-wx-primary-target=""#pathmanage""></div></div>*";
+            var expected = @"*<div id=""tree"" class=""wx-quickhierarchy"" data-default=""deps"" data-toggle=""true"" data-searchable=""true"" data-allow-favorites=""true""><button type=""button"" class=""wx-quickhierarchy-option"" data-id=""deps"" data-section=""Built-in"" data-parent=""blockedBy"">Dependencies</button><div class=""wx-quickbar-arrange-add"" style=""display:none"" data-wx-primary-action=""modal"" data-wx-primary-target=""#pathadd""></div><div class=""wx-quickbar-arrange-edit"" style=""display:none"" data-wx-primary-action=""modal"" data-wx-primary-target=""#pathedit""></div><div class=""wx-quickbar-arrange-manage"" style=""display:none"" data-wx-primary-action=""modal"" data-wx-primary-target=""#pathmanage""></div></div>*";
 
             AssertExtensions.EqualWithPlaceholders(expected, html);
         }

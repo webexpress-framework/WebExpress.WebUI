@@ -188,7 +188,7 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
             editAction: prototype("wx-quickbar-arrange-edit"),
             manageAction: prototype("wx-quickbar-arrange-manage"),
             searchable: child.getAttribute("data-searchable") === "true",
-            starrable: child.getAttribute("data-starrable") === "true",
+            allowFavorites: child.getAttribute("data-allow-favorites") === "true",
             restUri: child.getAttribute("data-rest-uri") || null
         };
 
@@ -281,8 +281,9 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
      * Renders an arrange item as a dropdown chip. The chip names the active option, the menu
      * offers every option plus the way back to none, and the chip of an active sort carries a
      * button that reverses the direction without opening the menu. The options are listed
-     * under the sections they name; an item may add a search field narrowing them, stars that
-     * list the starred options first, and the actions creating or managing options below.
+     * under the sections they name; an item may add a search field narrowing them, favorite
+     * toggles that list the favorite options first, and the actions creating or managing
+     * options below.
      * @param {object} item - The captured item.
      * @param {HTMLElement} container - The container receiving the chip.
      */
@@ -357,24 +358,24 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
             return button;
         };
 
-        // a star is no entry: it marks the option and keeps the menu open, refilled with the
-        // option moved into or out of the starred section
-        const star = (option) => {
-            const on = this._arrange.isStarred(facet, option.id);
+        // a favorite toggle is no entry: it marks the option and keeps the menu open, refilled
+        // with the option moved into or out of the favorites section
+        const favorite = (option) => {
+            const on = this._arrange.isFavorite(facet, option.id);
             const button = document.createElement("button");
             button.type = "button";
-            button.className = "wx-quickbar-arrange-star btn btn-sm" + (on ? " active" : "");
+            button.className = "wx-quickbar-arrange-favorite btn btn-sm" + (on ? " active" : "");
             button.title = on
-                ? this._i18n("webexpress.webui:quickbar.unstar", "Remove star")
-                : this._i18n("webexpress.webui:quickbar.star", "Star");
+                ? this._i18n("webexpress.webui:quickbar.favorite.remove", "Remove from favorites")
+                : this._i18n("webexpress.webui:quickbar.favorite.add", "Add to favorites");
             button.setAttribute("aria-label", button.title);
             button.setAttribute("aria-pressed", on ? "true" : "false");
             button.appendChild(webexpress.webui.Icon.create("star"));
             button.addEventListener("click", (e) => {
                 e.stopPropagation();
-                this._arrange.toggleStar(facet, option.id);
+                this._arrange.toggleFavorite(facet, option.id);
                 fill();
-                Array.from(list.querySelectorAll(".wx-quickbar-arrange-star")).find((x) => x.dataset.option === option.id)?.focus({ preventScroll: true });
+                Array.from(list.querySelectorAll(".wx-quickbar-arrange-favorite")).find((x) => x.dataset.option === option.id)?.focus({ preventScroll: true });
             });
             button.dataset.option = option.id;
             return button;
@@ -385,11 +386,11 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
             const chooser = entry(option.label, option.icon, current?.id === option.id,
                 () => this._arrange.set(facet, option.id, current?.id === option.id ? current.dir : option.dir));
 
-            // a button holds no buttons, so the entry and its star or edit button share a row
+            // a button holds no buttons, so the entry and its favorite toggle or edit button share a row
             const extras = [];
 
-            if (item.starrable) {
-                extras.push(star(option));
+            if (item.allowFavorites) {
+                extras.push(favorite(option));
             }
 
             // an option the user defined can be changed in the application's own dialog
@@ -415,25 +416,25 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
             return node;
         };
 
-        // the starred options first, under a section of their own, then the others under the
+        // the favorite options first, under a section of their own, then the others under the
         // sections the endpoint names, in the order the first of each appears
         const fill = () => {
             const needle = query.trim().toLocaleLowerCase();
             const matches = (option) => !needle || option.label.toLocaleLowerCase().includes(needle);
-            const starred = item.starrable ? options.filter((option) => this._arrange.isStarred(facet, option.id)) : [];
+            const favorites = item.allowFavorites ? options.filter((option) => this._arrange.isFavorite(facet, option.id)) : [];
             const sections = [];
 
-            if (starred.length) {
-                sections.push({ label: this._i18n("webexpress.webui:quickbar.starred", "Starred"), options: starred });
+            if (favorites.length) {
+                sections.push({ label: this._i18n("webexpress.webui:quickbar.favorites", "Favorites"), options: favorites });
             }
 
             for (const option of options) {
-                if (starred.includes(option)) {
+                if (favorites.includes(option)) {
                     continue;
                 }
 
                 const label = option.section || null;
-                // the starred section has no key, so no option falls into it by its section
+                // the favorites section has no key, so no option falls into it by its section
                 let section = sections.find((x) => x.key !== undefined && x.key === label);
 
                 if (!section) {

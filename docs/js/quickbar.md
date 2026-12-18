@@ -6,7 +6,7 @@ The Quickbar is the bar above a table or list from which a user reshapes the vie
 
 |Kind            |Decides                                   |Example
 |----------------|------------------------------------------|---------
-|Quickfilter     |which records are visible                 |Starred, Assigned to me, Archived
+|Quickfilter     |which records are visible                 |Favorites, Assigned to me, Archived
 |Quicksort       |the order of the records                  |by update date, by priority, alphabetically
 |Quickgroup      |the sections the records fall into        |by assignee, by status
 |Quickhierarchy  |the tree the records form                 |by parent, along "blocks" links
@@ -96,7 +96,7 @@ An arrange item can carry more properties, all optional:
 |`EditAction` |hidden `.wx-quickbar-arrange-edit` |An action offered beside every option the endpoint marks `custom`; the client appends `?id=<option>` to its uri and repeats the id as `data-wx-option`.
 |`ManageAction`|hidden `.wx-quickbar-arrange-manage`|An action offered as *Manage…* below the options, typically the application's dialog listing the user's options. While an option marked `custom` is active, the client appends `?id=<option>`, so the dialog opens on it.
 |`Searchable` |`data-searchable="true"`           |The menu carries a search field narrowing the options by their label (ignoring case); sections without a match and *None* are hidden while it holds text.
-|`Starrable`  |`data-starrable="true"`            |Every option carries a star. Starred options are listed first, under *Starred*; a star chooses nothing and keeps the menu open. The stars are kept with the arrangement in the browser (`isStarred`, `getStarred`, `toggleStar` on the registry).
+|`AllowFavorites`|`data-allow-favorites="true"`   |Every option carries a favorite toggle (a star). Favorite options are listed first, under *Favorites*; the toggle chooses nothing and keeps the menu open. The favorites are kept with the arrangement in the browser (`isFavorite`, `getFavorites`, `toggleFavorite` on the registry).
 
 An option names its **section** (`Section` on an authored option, `section` in a REST definition): the menu lists the options under their sections as headings, in the order the first option of each appears; options without one are listed without a heading.
 
