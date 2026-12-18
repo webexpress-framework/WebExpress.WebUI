@@ -647,9 +647,9 @@ The `WebExpress.WebUI.WebSpreadsheet` namespace represents workbook data for ser
 
 A required `ControlFormItemInputSpreadsheet` refuses a workbook without any value or formula; a value that is no workbook fails validation with `spreadsheet.state.invalid`.
 
-#### Excel Download
+#### Excel Files
 
-In the browser the control exports only text formats (`exportCsv`, `exportHtml`). An `.xlsx` file is written on the server by `WebExpress.WebUI.WebXlsx`, which needs nothing beyond .NET: `XlsxWorkbook.FromSpreadsheet(workbook)` converts a `SpreadsheetWorkbook` with its values, formulas, number formats, fonts, colors, borders, merged cells, frozen panes, sizes, hidden rows and columns, comments, list cells and names, and `ToResponse(fileName)` returns it as a download. Sizes in pixels become Excel's characters and points, and sheet names Excel refuses are cleaned. See the [WebXlsx documentation](../xlsx.md) and step 10 of the spreadsheet page of the WebUI tutorial.
+In the browser the control exports only text formats (`exportCsv`, `exportHtml`). An `.xlsx` file is written on the server by `WebExpress.WebUI.WebXlsx`, which needs nothing beyond .NET: `XlsxWorkbook.FromSpreadsheet(workbook)` converts a `SpreadsheetWorkbook` with its values, formulas, number formats, fonts, colors, borders, merged cells, frozen panes, sizes, hidden rows and columns, comments, list cells and names, and `ToResponse(fileName)` returns it as a download. Sizes in pixels become Excel's characters and points, and sheet names Excel refuses are cleaned. See the [WebXlsx documentation](../xlsx.md) and steps 10 and 11 of the spreadsheet page of the WebUI tutorial.
 
 ```csharp
 public IResponse Process(IRequest request)
@@ -657,6 +657,8 @@ public IResponse Process(IRequest request)
     return XlsxWorkbook.FromSpreadsheet(SpreadsheetWorkbook.Parse(json)).ToResponse("budget");
 }
 ```
+
+The other way, `XlsxWorkbook.ReadSpreadsheet(file.Data)` reads an uploaded `.xlsx` file into a `SpreadsheetWorkbook` the control can show: values, formulas with their last results, formats, merged cells, frozen panes, sizes, hidden rows, columns and sheets, links, lists, notes and names. Charts, pictures, conditional formats and other content the control cannot show are left out, and a file that is no workbook, is encrypted or exceeds the limits is refused with an `InvalidDataException`.
 
 ### User Interaction
 

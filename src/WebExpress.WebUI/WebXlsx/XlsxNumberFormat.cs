@@ -172,5 +172,99 @@ namespace WebExpress.WebUI.WebXlsx
 
             return code is not null && _builtIn.TryGetValue(code, out id);
         }
+
+        /// <summary>
+        /// Returns the code a built-in id stands for when a workbook is read. The ids Excel
+        /// renders in the reader's regional format - short dates, currencies, East Asian dates -
+        /// have no code of their own, so they are read as a neutral equivalent rather than as
+        /// the US form that would misrepresent them.
+        /// </summary>
+        /// <param name="id">The id.</param>
+        /// <param name="code">The format code.</param>
+        /// <returns>True when the id is reserved for a built-in format.</returns>
+        internal static bool TryGetBuiltInCode(int id, out string code)
+        {
+            code = id switch
+            {
+                14 or (>= 27 and <= 31) or (>= 34 and <= 36) or (>= 50 and <= 58) => IsoDate,
+                22 => "yyyy-mm-dd hh:mm",
+                32 or 33 => "h:mm",
+                5 => "#,##0 ;-#,##0",
+                6 => "#,##0 ;[Red]-#,##0",
+                7 => "#,##0.00 ;-#,##0.00",
+                8 => "#,##0.00 ;[Red]-#,##0.00",
+                41 => "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"_);_(@_)",
+                42 => "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"_);_(@_)",
+                43 => "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)",
+                44 => "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)",
+                _ => null
+            };
+
+            if (code is null)
+            {
+                foreach (var (builtIn, builtInId) in _builtIn)
+                {
+                    if (builtInId == id)
+                    {
+                        code = builtIn;
+                        break;
+                    }
+                }
+            }
+
+            return code is not null;
+        }
+
+        /// <summary>
+        /// Determines whether a format shows a number as a date or a time, which tells a reader
+        /// that the number is a date serial.
+        /// </summary>
+        /// <param name="code">The format code.</param>
+        /// <returns>True when a section of the code holds a date or time placeholder.</returns>
+        internal static bool IsDateFormat(string code)
+        {
+            if (string.IsNullOrEmpty(code))
+            {
+                return false;
+            }
+
+            for (var i = 0; i < code.Length; i++)
+            {
+                var ch = code[i];
+
+                switch (ch)
+                {
+                    case '"':
+                        // literal text may contain any letter
+                        i = code.IndexOf('"', i + 1) is var end and >= 0 ? end : code.Length;
+                        break;
+                    case '\\' or '_' or '*':
+                        // the next character is a literal, a padding width or a fill character
+                        i++;
+                        break;
+                    case '[':
+                        var close = code.IndexOf(']', i + 1);
+                        var bracket = close > i ? code[(i + 1)..close].ToLowerInvariant() : "";
+
+                        // elapsed time such as [h] counts; colors, conditions and locales do not
+                        if (bracket.Length > 0 && bracket.Trim('h', 'm', 's').Length == 0)
+                        {
+                            return true;
+                        }
+
+                        i = close > i ? close : code.Length;
+                        break;
+                    default:
+                        if ("dDmMyYhHsS".Contains(ch))
+                        {
+                            return true;
+                        }
+
+                        break;
+                }
+            }
+
+            return false;
+        }
     }
 }

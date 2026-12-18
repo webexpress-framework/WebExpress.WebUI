@@ -1,10 +1,10 @@
 ![WebExpress](https://raw.githubusercontent.com/webexpress-framework/.github/main/docs/assets/img/banner.png)
 
-# Writing Excel workbooks
+# Excel workbooks
 
-The namespace `WebExpress.WebUI.WebXlsx` writes Excel workbooks (`.xlsx`, Office Open XML) with nothing but .NET: the package is a `ZipArchive`, its parts are written with `XmlWriter`. There is no dependency on Office, on the Open XML SDK or on any other library, so a server can offer an export wherever WebExpress runs.
+The namespace `WebExpress.WebUI.WebXlsx` writes Excel workbooks (`.xlsx`, Office Open XML) with nothing but .NET: the package is a `ZipArchive`, its parts are written with `XmlWriter`. There is no dependency on Office, on the Open XML SDK or on any other library, so a server can offer an export wherever WebExpress runs. It also reads workbooks into the spreadsheet control (see [Reading a workbook](#reading-a-workbook)).
 
-The model is write-only. It describes a workbook the way Excel shows it - sheets, cells, formats, tables, charts - and the writer turns it into the parts Excel expects, in the order the schema prescribes. What Excel would otherwise "repair" when opening a file is refused while the model is built: overlapping merges, tables over merged cells, duplicate names, unsafe link targets.
+The model `XlsxWorkbook` is write-only; a file is read into the model of the spreadsheet control instead. It describes a workbook the way Excel shows it - sheets, cells, formats, tables, charts - and the writer turns it into the parts Excel expects, in the order the schema prescribes. What Excel would otherwise "repair" when opening a file is refused while the model is built: overlapping merges, tables over merged cells, duplicate names, unsafe link targets.
 
 ## A first workbook
 
@@ -130,6 +130,41 @@ Sheet and workbook protection store a salted SHA-512 hash with 100000 iterations
 
 `XlsxWorkbook.FromSpreadsheet(SpreadsheetWorkbook)` converts the model of the [spreadsheet control](js/spreadsheet.md) - values, formulas, formats, merges, frozen panes, sizes, hidden rows and columns, notes, list cells and names - so that a sheet edited in the browser can be downloaded for Excel. Pixel sizes are converted into Excel's units, sheet names Excel would refuse are cleaned and kept unique.
 
+## Reading a workbook
+
+`XlsxWorkbook.ReadSpreadsheet` reads an `.xlsx` file into a `SpreadsheetWorkbook`, the model of the [spreadsheet control](js/spreadsheet.md), so that a file a user uploads can be edited in the browser. It takes a `Stream` or the bytes of an upload:
+
+```csharp
+if (request.GetParameter("file") is ParameterFile file)
+{
+    try
+    {
+        var spreadsheet = XlsxWorkbook.ReadSpreadsheet(file.Data);
+        // show it in the control, or store spreadsheet.ToJson()
+    }
+    catch (InvalidDataException ex)
+    {
+        // no workbook, encrypted, malformed or too large: ex.Message says which
+    }
+}
+```
+
+|Read                                         |Becomes
+|---------------------------------------------|------------------------------------------------------------
+|values, shared and inline strings, rich text |values; rich text loses its formatting
+|formulas                                     |formulas with their last results; shared formulas reach every cell, prefixes such as `_xlfn.` are removed
+|dates                                        |serial numbers with their format; dates of 1904 workbooks and dates stored as text are converted
+|formats                                      |fonts, colors by value, theme or palette (with tints), solid fills, borders, alignment, number formats
+|layout                                       |merged cells, frozen panes, column widths, custom row heights, hidden rows, columns and sheets, tab colors, gridlines
+|links                                        |link cells for `http`, `https` and `mailto` addresses
+|lists                                        |list cells, written out or taken from a range, a name or another sheet
+|notes                                        |notes and threaded comments with their replies
+|names, properties                            |names of the workbook, title and author
+
+What the control cannot show is left out: charts, pictures, conditional formats, tables, filters, outline groups, protection and print settings. The font of the workbook's default format is left out as well, because the control shows its own. Built-in formats Excel renders in the reader's regional format, its short date above all, are read as a neutral equivalent such as `yyyy-mm-dd`.
+
+A file from a user is not trusted. The reader refuses document type declarations, stops when the parts unpack to more than `MaxReadSize` (256 MB) or the workbook holds more than `MaxReadCells` (1,000,000) cells, keeps only web and mail links, and passes every value through the same validation as a workbook the client posts. Files protected by a password and the old `.xls` format cannot be read.
+
 ## Tutorials
 
-- The spreadsheet page of the [WebUI tutorial](https://github.com/webexpress-framework/WebExpress.Tutorial.WebUI#readme) downloads the workbook edited in the browser (step 10).
+- The spreadsheet page of the [WebUI tutorial](https://github.com/webexpress-framework/WebExpress.Tutorial.WebUI#readme) downloads the workbook edited in the browser (step 10) and reads an uploaded file back into it (step 11).

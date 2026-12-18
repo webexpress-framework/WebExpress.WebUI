@@ -119,6 +119,38 @@ namespace WebExpress.WebUI.WebXlsx
         }
 
         /// <summary>
+        /// Decodes a SpreadsheetML string, the reverse of <see cref="Encode"/>: every
+        /// <c>_xHHHH_</c> becomes the character it stands for, so <c>_x005F_</c> gives back
+        /// the underscore that protected a literal sequence.
+        /// </summary>
+        /// <param name="text">The text as stored.</param>
+        /// <returns>The decoded text.</returns>
+        public static string Decode(string text)
+        {
+            if (string.IsNullOrEmpty(text) || !text.Contains("_x", StringComparison.Ordinal))
+            {
+                return text ?? "";
+            }
+
+            var builder = new StringBuilder(text.Length);
+
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '_' && IsEscapeSequence(text, i))
+                {
+                    builder.Append((char)int.Parse(text.AsSpan(i + 2, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                    i += 6;
+                }
+                else
+                {
+                    builder.Append(text[i]);
+                }
+            }
+
+            return builder.ToString();
+        }
+
+        /// <summary>
         /// Removes the characters XML cannot hold from a text that is not decoded by Excel, such
         /// as a property or a chart title.
         /// </summary>

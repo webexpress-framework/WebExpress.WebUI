@@ -29,6 +29,19 @@ namespace WebExpress.WebUI.WebXlsx
         /// </summary>
         public const int MaxSheetNameLength = 31;
 
+        /// <summary>
+        /// The most bytes <see cref="ReadSpreadsheet(Stream)"/> accepts, both for the file and
+        /// for all of its parts unpacked. An upload is not trusted, and a small archive can
+        /// unpack into gigabytes.
+        /// </summary>
+        public const long MaxReadSize = 256L * 1024 * 1024;
+
+        /// <summary>
+        /// The most cells <see cref="ReadSpreadsheet(Stream)"/> accepts. It keeps a read
+        /// workbook within what the spreadsheet control can edit in a browser.
+        /// </summary>
+        public const int MaxReadCells = 1_000_000;
+
         private readonly List<XlsxWorksheet> _sheets = [];
         private readonly List<XlsxDefinedName> _names = [];
         private string _defaultFontName = "Calibri";
@@ -316,6 +329,37 @@ namespace WebExpress.WebUI.WebXlsx
             ArgumentNullException.ThrowIfNull(spreadsheet);
 
             return XlsxSpreadsheetConverter.Convert(spreadsheet);
+        }
+
+        /// <summary>
+        /// Reads an Excel workbook into the model of the spreadsheet control, so that a file a
+        /// user uploads can be edited in the browser. Values, formulas with their last results,
+        /// formats, merged cells, frozen panes, sizes, hidden rows, columns and sheets, links,
+        /// lists, notes and names are read; what the control cannot show - charts, pictures,
+        /// conditional formats, tables, filters, protection, print settings - is left out.
+        /// </summary>
+        /// <param name="package">The .xlsx file. A stream that cannot seek is copied into memory, up to <see cref="MaxReadSize"/>.</param>
+        /// <returns>The spreadsheet, which has passed the same validation as a workbook the client posts.</returns>
+        /// <exception cref="InvalidDataException">The file is no .xlsx workbook, is encrypted, is malformed or exceeds <see cref="MaxReadSize"/> or <see cref="MaxReadCells"/>.</exception>
+        public static SpreadsheetWorkbook ReadSpreadsheet(Stream package)
+        {
+            return XlsxReader.Read(package);
+        }
+
+        /// <summary>
+        /// Reads an Excel workbook into the model of the spreadsheet control, such as the
+        /// content of an uploaded file.
+        /// </summary>
+        /// <param name="package">The bytes of the .xlsx file.</param>
+        /// <returns>The spreadsheet.</returns>
+        /// <exception cref="InvalidDataException">The file is no .xlsx workbook, is encrypted, is malformed or exceeds a limit.</exception>
+        public static SpreadsheetWorkbook ReadSpreadsheet(byte[] package)
+        {
+            ArgumentNullException.ThrowIfNull(package);
+
+            using var stream = new MemoryStream(package, writable: false);
+
+            return XlsxReader.Read(stream);
         }
 
         /// <summary>
