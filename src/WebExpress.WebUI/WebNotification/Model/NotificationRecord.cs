@@ -48,6 +48,12 @@ namespace WebExpress.WebUI.WebNotification.Model
         public string Icon { get; set; }
 
         /// <summary>
+        /// Gets or sets the icon in front of the heading.
+        /// </summary>
+        [JsonPropertyName("headingIcon")]
+        public string HeadingIcon { get; set; }
+
+        /// <summary>
         /// Gets or sets the address the notification is about.
         /// </summary>
         [JsonPropertyName("link")]
@@ -87,6 +93,7 @@ namespace WebExpress.WebUI.WebNotification.Model
                 Message = notification.Message,
                 Durability = notification.Durability,
                 Icon = notification.Icon,
+                HeadingIcon = notification.HeadingIcon,
                 Link = notification.Link,
                 Created = notification.Created,
                 Progress = notification.Progress,
@@ -108,6 +115,7 @@ namespace WebExpress.WebUI.WebNotification.Model
                 Message = Message,
                 Durability = Durability,
                 Icon = Icon,
+                HeadingIcon = HeadingIcon,
                 Link = Link,
                 Progress = Progress,
                 Type = Type

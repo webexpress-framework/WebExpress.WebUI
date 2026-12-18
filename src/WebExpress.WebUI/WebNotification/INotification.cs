@@ -39,6 +39,15 @@ namespace WebExpress.WebUI.WebNotification
         string Icon { get; set; }
 
         /// <summary>
+        /// Returns the icon drawn in front of the heading: a symbolic name of the icon set
+        /// (such as "triangle-exclamation") or a css class string. It marks what kind of
+        /// notification this is at a glance, apart from <see cref="Icon"/>, the picture of the
+        /// content, which is usually about who or what caused it. Can be null.
+        /// </summary>
+        [JsonPropertyName("headingIcon")]
+        string HeadingIcon { get; set; }
+
+        /// <summary>
         /// Returns the address the notification is about, so the reader can go to the thing
         /// that changed instead of having to find it. Can be null, for a notification that
         /// reports something without a page of its own.

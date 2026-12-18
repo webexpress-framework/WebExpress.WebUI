@@ -30,6 +30,31 @@ namespace WebExpress.WebUI.Test.WebNotification
         }
 
         /// <summary>
+        /// Tests that the icon in front of the heading is kept apart from the picture of the
+        /// message, is handed to the dispatch that pushes the notification to the clients and
+        /// travels on the wire as its own field.
+        /// </summary>
+        [Fact]
+        public void HeadingIconIsKeptApartFromThePicture()
+        {
+            // arrange
+            var (manager, application, request) = Arrange();
+            var dispatched = new List<INotification>();
+            manager.DispatchNotification += (_, x) => dispatched.Add(x.Notification);
+
+            // act
+            var created = manager.AddNotification(application, request, "changed", -1, "updated", "/avatar.png", TypeNotification.Warning, headingIcon: "triangle-exclamation");
+            var json = System.Text.Json.JsonSerializer.Serialize(created);
+
+            // validation
+            Assert.Equal("triangle-exclamation", created.HeadingIcon);
+            Assert.Equal("/avatar.png", created.Icon);
+            Assert.Equal("triangle-exclamation", Assert.Single(dispatched).HeadingIcon);
+            Assert.Contains("\"headingIcon\":\"triangle-exclamation\"", json);
+            Assert.Null(manager.AddNotification(application, request, "plain").HeadingIcon);
+        }
+
+        /// <summary>
         /// Tests that dismissing a notification of the session removes it from the session, so
         /// the next page or reconnect does not show it again.
         /// </summary>

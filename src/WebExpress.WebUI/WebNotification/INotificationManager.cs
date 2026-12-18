@@ -40,8 +40,10 @@ namespace WebExpress.WebUI.WebNotification
         /// <param name="type">The notification type.</param>
         /// <param name="link">The address the notification is about, so the reader can go
         /// there instead of having to find it. Null for a notification without a page.</param>
+        /// <param name="headingIcon">The icon in front of the heading, a symbolic name of the
+        /// icon set or a css class string. Null for a heading without an icon.</param>
         /// <returns>The created notification.</returns>
-        INotification AddNotification(IApplicationContext applicationContext, string message, int durability = -1, string heading = null, string icon = null, TypeNotification type = TypeNotification.Light, string link = null);
+        INotification AddNotification(IApplicationContext applicationContext, string message, int durability = -1, string heading = null, string icon = null, TypeNotification type = TypeNotification.Light, string link = null, string headingIcon = null);
 
         /// <summary>
         /// Creates a new notification in the session.
@@ -55,8 +57,10 @@ namespace WebExpress.WebUI.WebNotification
         /// <param name="type">The notification type.</param>
         /// <param name="link">The address the notification is about, so the reader can go
         /// there instead of having to find it. Null for a notification without a page.</param>
+        /// <param name="headingIcon">The icon in front of the heading, a symbolic name of the
+        /// icon set or a css class string. Null for a heading without an icon.</param>
         /// <returns>The created notification.</returns>
-        INotification AddNotification(IApplicationContext applicationContext, IRequest request, string message, int durability = -1, string heading = null, string icon = null, TypeNotification type = TypeNotification.Light, string link = null);
+        INotification AddNotification(IApplicationContext applicationContext, IRequest request, string message, int durability = -1, string heading = null, string icon = null, TypeNotification type = TypeNotification.Light, string link = null, string headingIcon = null);
 
         /// <summary>
         /// Returns the global notifications of the application together with the
