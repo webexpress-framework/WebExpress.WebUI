@@ -29,12 +29,24 @@ namespace WebExpress.WebUI.WebXlsx
         {
             var workbook = new XlsxWorkbook();
             var converted = new Dictionary<SpreadsheetSheet, XlsxWorksheet>();
+            var exact = new Dictionary<string, string>(StringComparer.Ordinal);
+            var loose = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+            // every sheet is named before any formula is written, since a formula may refer to a
+            // sheet further on; a name the control holds twice refers to the first of its sheets
             foreach (var source in spreadsheet.Sheets)
             {
                 var sheet = workbook.AddWorksheet(SheetName(workbook, source.Name));
                 converted[source] = sheet;
-                ConvertSheet(spreadsheet, source, sheet);
+                exact.TryAdd(source.Name ?? "", sheet.Name);
+                loose.TryAdd(source.Name ?? "", sheet.Name);
+            }
+
+            string Resolve(string name) => exact.TryGetValue(name, out var final) || loose.TryGetValue(name, out final) ? final : null;
+
+            foreach (var (source, sheet) in converted)
+            {
+                ConvertSheet(spreadsheet, source, sheet, Resolve);
             }
 
             if (workbook.Worksheets.Count == 0)
@@ -47,7 +59,7 @@ namespace WebExpress.WebUI.WebXlsx
                 if (XlsxDefinedName.IsValidName(name) && !string.IsNullOrWhiteSpace(reference)
                     && workbook.DefinedNames.All(x => !string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
                 {
-                    workbook.DefineName(name, reference);
+                    workbook.DefineName(name, XlsxFormula.RenameSheets(reference, Resolve));
                 }
             }
 
@@ -72,7 +84,8 @@ namespace WebExpress.WebUI.WebXlsx
         /// <param name="spreadsheet">The spreadsheet, which holds the named styles.</param>
         /// <param name="source">The sheet of the control.</param>
         /// <param name="sheet">The worksheet to fill.</param>
-        private static void ConvertSheet(SpreadsheetWorkbook spreadsheet, SpreadsheetSheet source, XlsxWorksheet sheet)
+        /// <param name="resolve">Returns the name a sheet of the control got in the workbook, or null.</param>
+        private static void ConvertSheet(SpreadsheetWorkbook spreadsheet, SpreadsheetSheet source, XlsxWorksheet sheet, Func<string, string> resolve)
         {
             sheet.Visibility = source.Hidden ? XlsxSheetVisibility.Hidden : XlsxSheetVisibility.Visible;
             sheet.View.ShowGridLines = source.Gridlines;
@@ -114,7 +127,7 @@ namespace WebExpress.WebUI.WebXlsx
             {
                 if (IsRow(row) && IsColumn(column))
                 {
-                    ConvertCell(spreadsheet, cell, sheet, row, column);
+                    ConvertCell(spreadsheet, cell, sheet, row, column, resolve);
                 }
             }
 
@@ -142,7 +155,8 @@ namespace WebExpress.WebUI.WebXlsx
         /// <param name="sheet">The worksheet.</param>
         /// <param name="row">The zero-based row.</param>
         /// <param name="column">The zero-based column.</param>
-        private static void ConvertCell(SpreadsheetWorkbook spreadsheet, SpreadsheetCell source, XlsxWorksheet sheet, int row, int column)
+        /// <param name="resolve">Returns the name a sheet of the control got in the workbook, or null.</param>
+        private static void ConvertCell(SpreadsheetWorkbook spreadsheet, SpreadsheetCell source, XlsxWorksheet sheet, int row, int column, Func<string, string> resolve)
         {
             var cell = sheet.Cell(row, column);
             var named = source.StyleName is not null && spreadsheet.Styles.TryGetValue(source.StyleName, out var template) ? template : null;
@@ -155,7 +169,7 @@ namespace WebExpress.WebUI.WebXlsx
 
             if (!string.IsNullOrEmpty(source.Formula) && source.Formula.Length > 1 && source.Formula.StartsWith('='))
             {
-                cell.Formula = source.Formula;
+                cell.Formula = XlsxFormula.RenameSheets(source.Formula, resolve);
                 cell.Value = source.Error is not null ? ParseError(source.Error) : Plain(source.Result);
             }
             else if (source.Type == "link" && source.Value is JsonObject link)

@@ -66,6 +66,39 @@ namespace WebExpress.WebUI.Test.WebXlsx
         }
 
         /// <summary>
+        /// Tests that formulas and defined names follow a sheet whose name was cleaned, even one
+        /// further on, while a name that is no sheet, a text and another workbook stay as written.
+        /// </summary>
+        [Fact]
+        public void ReferencesFollowCleanedSheetNames()
+        {
+            var spreadsheet = new SpreadsheetWorkbook();
+            var first = spreadsheet.AddSheet("Summary");
+            spreadsheet.AddSheet("History");
+            spreadsheet.AddSheet("Sheet");
+            spreadsheet.Sheets.Add(new SpreadsheetSheet("Q1/Q2"));
+            first.SetData([[
+                "=History!A1",
+                "='Q1/Q2'!B2+Sheet!C3",
+                "=SUM(History:Sheet!A1)",
+                "=\"History!A1\"&Summary!A1",
+                "=[1]History!A1+'[Book.xlsx]History'!A1"
+            ]]);
+            spreadsheet.DefineName("Old", "History!$A$1");
+
+            var workbook = XlsxWorkbook.FromSpreadsheet(spreadsheet);
+            var summary = workbook["Summary"];
+
+            Assert.Equal(new[] { "Summary", "Sheet", "Sheet (2)", "Q1_Q2" }, workbook.Worksheets.Select(x => x.Name));
+            Assert.Equal("'Sheet'!A1", summary["A1"].Formula);
+            Assert.Equal("'Q1_Q2'!B2+'Sheet (2)'!C3", summary["B1"].Formula);
+            Assert.Equal("SUM('Sheet:Sheet (2)'!A1)", summary["C1"].Formula);
+            Assert.Equal("\"History!A1\"&Summary!A1", summary["D1"].Formula);
+            Assert.Equal("[1]History!A1+'[Book.xlsx]History'!A1", summary["E1"].Formula);
+            Assert.Equal("'Sheet'!$A$1", workbook.DefinedNames.Single().Reference);
+        }
+
+        /// <summary>
         /// Tests that a link the control keeps as text and address shows its text in Excel and
         /// opens its address, and that an address Excel should not open stays plain text.
         /// </summary>

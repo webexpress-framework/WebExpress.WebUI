@@ -94,6 +94,117 @@ namespace WebExpress.WebUI.WebXlsx
         }
 
         /// <summary>
+        /// Writes the sheets a formula or a defined name refers to under the names they got in
+        /// the workbook. A writer cleans and shortens names Excel would not accept, and a
+        /// reference left under the old name would point at a sheet that does not exist.
+        /// </summary>
+        /// <param name="formula">The formula or the reference of a defined name.</param>
+        /// <param name="resolve">Returns the name a sheet got, or null for a name that is no sheet of the workbook.</param>
+        /// <returns>The formula with every renamed sheet written anew; anything else, an external workbook included, is kept as written.</returns>
+        public static string RenameSheets(string formula, Func<string, string> resolve)
+        {
+            var text = formula ?? "";
+            var result = new StringBuilder(text.Length + 8);
+            var i = 0;
+
+            while (i < text.Length)
+            {
+                var ch = text[i];
+
+                if (ch == '\'')
+                {
+                    var end = SkipQuoted(text, i);
+                    var name = end - i >= 2 ? text[(i + 1)..(end - 1)].Replace("''", "'") : null;
+
+                    // a quoted name that opens with a bracket names a sheet of another workbook
+                    if (end < text.Length && text[end] == '!' && name is not null && !name.StartsWith('[')
+                        && RenameSheet(name, resolve) is { } renamed)
+                    {
+                        result.Append(renamed);
+                    }
+                    else
+                    {
+                        result.Append(text, i, end - i);
+                    }
+
+                    i = end;
+                }
+                else if (ch == '"')
+                {
+                    var end = SkipQuoted(text, i);
+                    result.Append(text, i, end - i);
+                    i = end;
+                }
+                else if (ch == '[')
+                {
+                    // the sheet after the index of an external workbook belongs to that workbook
+                    var end = SkipBracket(text, i);
+                    var after = ReadWord(text, end);
+                    end += after?.Length ?? 0;
+                    result.Append(text, i, end - i);
+                    i = end;
+                }
+                else if (IsWordChar(ch))
+                {
+                    var word = ReadWord(text, i);
+                    var next = i + word.Length;
+                    var second = next < text.Length && text[next] == ':' ? ReadWord(text, next + 1) : null;
+                    var span = second is not null && next + 1 + second.Length < text.Length && text[next + 1 + second.Length] == '!'
+                        ? word + ":" + second
+                        : next < text.Length && text[next] == '!' ? word : null;
+
+                    if (span is not null && RenameSheet(span, resolve) is { } renamed)
+                    {
+                        result.Append(renamed);
+                        i += span.Length;
+                    }
+                    else
+                    {
+                        result.Append(word);
+                        i = next;
+                    }
+                }
+                else
+                {
+                    result.Append(ch);
+                    i++;
+                }
+            }
+
+            return result.ToString();
+        }
+
+        /// <summary>
+        /// Writes the prefix of a reference anew: one sheet, or the first and the last sheet of a
+        /// range of sheets such as Jan:Dec, which is renamed only when both name sheets.
+        /// </summary>
+        /// <param name="name">The sheet, or the range of sheets, unquoted.</param>
+        /// <param name="resolve">Returns the name a sheet got, or null.</param>
+        /// <returns>The quoted new prefix, or null when it stays as written.</returns>
+        private static string RenameSheet(string name, Func<string, string> resolve)
+        {
+            string renamed;
+
+            if (resolve(name) is { } single)
+            {
+                renamed = single;
+            }
+            else if (name.Split(':') is [var first, var last] && resolve(first) is { } from && resolve(last) is { } to)
+            {
+                // a sheet name may not hold a colon, so the colon of a written name divides a range
+                renamed = from + ":" + to;
+            }
+            else
+            {
+                return null;
+            }
+
+            // quoted always: the new name may hold spaces or look like a cell, which only the
+            // quotes keep from being read as something else
+            return renamed == name ? null : "'" + renamed.Replace("'", "''") + "'";
+        }
+
+        /// <summary>
         /// Moves a cell reference such as B$3.
         /// </summary>
         /// <param name="word">The reference.</param>
