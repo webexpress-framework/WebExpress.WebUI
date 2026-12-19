@@ -506,10 +506,23 @@ frame or a dialog on a WebApp page reports on the same error channel as every da
 
 ```javascript
 webexpress.webui.Transport.use({
+    intercepts: true,
     request: (url, init) => webexpress.webapp.ServiceRegistry.request(url, init),
     upload: (url, body, options) => webexpress.webui.Transport.builtIn.upload(url, body, { ...options, report: false })
 });
 ```
+
+A concern that belongs to every request goes in a middleware rather than into an adapter, so
+an application's adapter and the concern do not have to know each other.
+`intercept(middleware)` installs `middleware(next, url, init)`. It answers with the result
+shape, and `next(url, init)` hands the request on, so it can be called again to send the
+request once more. The confirmation of privileged actions (`webexpress.webui.Elevation`, see
+[Elevation](elevation.md)) is such a middleware.
+
+A network layer that sends requests of its own, not through `request()`, hands its sending to
+`through(url, init, send)`. That way the middlewares see those requests as well. The WebApp
+service layer does this for every query and write of its data controls. Its adapter declares
+`intercepts: true`, so a request of a WebUI control does not pass the middlewares twice.
 
 ## Syntax
 

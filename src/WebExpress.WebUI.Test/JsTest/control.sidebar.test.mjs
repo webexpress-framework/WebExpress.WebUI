@@ -508,6 +508,83 @@ test("wx-webui-sidebar honors data-scroll-active=false by leaving groups collaps
     assert.ok(!group.classList.contains("wx-expanded"), "the branch is not auto-expanded when scroll-active is disabled");
 });
 
+/**
+ * Builds a sidebar host with an id holding one group "branch" (row id "row-branch") with
+ * a child, and builds the controller on it.
+ * @param {object} rt - The loaded runtime.
+ * @param {object} [options] - expanded: the server state of the group; active: whether
+ * the child is the active row; persist: false to emit data-persist-expanded="false".
+ * @returns {object} The host and its group element.
+ */
+function rememberingSidebar(rt, options = {}) {
+    const child = link(rt, "child", null);
+    if (options.active) {
+        child.dataset.active = "active";
+    }
+
+    const branch = group(rt, "branch", [child]);
+    branch.id = "row-branch";
+    branch.dataset.uri = "/branch";
+    if (options.expanded) {
+        branch.dataset.expanded = "true";
+    }
+
+    const host = rt.document.createElement("div");
+    host.id = "nav";
+    if (options.persist === false) {
+        host.setAttribute("data-persist-expanded", "false");
+    }
+    host.appendChild(branch);
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    return { host, node: host.querySelector(".wx-sidebar-group") };
+}
+
+test("wx-webui-sidebar remembers a group opened by its caret on the next page", () => {
+    const first = loadSidebar();
+    const page = rememberingSidebar(first);
+    assert.ok(!page.node.classList.contains("wx-expanded"), "the group starts as rendered");
+
+    page.node.querySelector(".wx-sidebar-caret").click();
+    assert.deepEqual(JSON.parse(first.sandbox.localStorage.getItem("wx-sidebar-expanded-nav")), { "row-branch": 1 });
+
+    const next = loadWebUi({ browser: true, extraFiles: ["webexpress.webui.dropdown.js", "webexpress.webui.sidebar.js"], globals: { localStorage: first.sandbox.localStorage } });
+    const restored = rememberingSidebar(next);
+    assert.ok(restored.node.classList.contains("wx-expanded"), "the group is open again on the next page");
+    assert.equal(restored.node.querySelector(".wx-sidebar-caret").getAttribute("aria-expanded"), "true");
+});
+
+test("wx-webui-sidebar remembers a group closed by its caret over the rendered state", () => {
+    const first = loadSidebar();
+    rememberingSidebar(first, { expanded: true }).node.querySelector(".wx-sidebar-caret").click();
+
+    const next = loadWebUi({ browser: true, extraFiles: ["webexpress.webui.dropdown.js", "webexpress.webui.sidebar.js"], globals: { localStorage: first.sandbox.localStorage } });
+    const restored = rememberingSidebar(next, { expanded: true });
+    assert.ok(!restored.node.classList.contains("wx-expanded"), "the group the reader closed stays closed");
+});
+
+test("wx-webui-sidebar keeps the branch of the active row open whatever was remembered", () => {
+    const rt = loadSidebar();
+    rt.sandbox.localStorage.setItem("wx-sidebar-expanded-nav", JSON.stringify({ "row-branch": 0 }));
+
+    const page = rememberingSidebar(rt, { active: true });
+    assert.ok(page.node.classList.contains("wx-expanded"), "the current location stays visible");
+    assert.equal(page.node.querySelector(".wx-sidebar-caret").getAttribute("aria-expanded"), "true");
+});
+
+test("wx-webui-sidebar honors data-persist-expanded=false by remembering nothing", () => {
+    const rt = loadSidebar();
+    rt.sandbox.localStorage.setItem("wx-sidebar-expanded-nav", JSON.stringify({ "row-branch": 1 }));
+
+    const page = rememberingSidebar(rt, { persist: false });
+    assert.ok(!page.node.classList.contains("wx-expanded"), "the remembered state is ignored");
+
+    page.node.querySelector(".wx-sidebar-caret").click();
+    assert.deepEqual(JSON.parse(rt.sandbox.localStorage.getItem("wx-sidebar-expanded-nav")), { "row-branch": 1 }, "nothing is written");
+});
+
 test("wx-webui-sidebar expands the ancestor group of a nested active item", () => {
     const rt = loadSidebar();
     const host = rt.document.createElement("div");
@@ -547,4 +624,29 @@ test("wx-webui-sidebar applies text and background colors to the row", () => {
     const styledRow = rows.find(r => (r.style.cssText || "").includes("#222222"));
     assert.ok(styledRow, "the inline background style lands on the row");
     assert.ok(styledRow.style.cssText.includes("#111111"), "the inline text style lands on the row");
+});
+
+test("wx-webui-sidebar draws the badge of a header after its text", () => {
+    const rt = loadSidebar();
+    const host = rt.document.createElement("div");
+    const marked = header(rt, "Development");
+    marked.dataset.badge = "abstract";
+    marked.dataset.badgeColor = "text-bg-secondary";
+    host.appendChild(marked);
+    host.appendChild(link(rt, "one", null));
+    host.appendChild(header(rt, "Plain"));
+    rt.document.body.appendChild(host);
+
+    new rt.wx.SidebarCtrl(host);
+
+    const headers = host.querySelectorAll(".wx-sidebar-header");
+    assert.equal(headers.length, 2);
+
+    const badge = headers[0].querySelector(".wx-sidebar-header-badge");
+    assert.ok(badge, "the header carries the badge");
+    assert.equal(badge.textContent, "abstract");
+    assert.ok(badge.classList.contains("text-bg-secondary"), "the badge color lands on the pill");
+    assert.ok(headers[0].textContent.startsWith("Development"), "the text comes first");
+
+    assert.equal(headers[1].querySelector(".wx-sidebar-header-badge"), null, "a header without badge stays plain");
 });

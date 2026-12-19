@@ -87,24 +87,12 @@ webexpress.webui.Controller = new class {
         // wait for domcontentloaded event to ensure dom is ready
         document.addEventListener("DOMContentLoaded", () => {
             const filterPrimaryElements = document.querySelectorAll("[data-wx-primary-action='filter']");
-            const filterPrimaryDefs = Array.from(filterPrimaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => ({
-                id: el.id,
-                name: el.textContent.trim(),
-                group: el.dataset.wxPrimaryGroup || null,
-                exclusive: el.dataset.wxPrimaryExclusive === "true",
-                reset: el.dataset.wxPrimaryReset === "true"
-            }));
+            const filterPrimaryDefs = Array.from(filterPrimaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => this._quickfilterDefinition(el, "wxPrimary"));
             if (filterPrimaryDefs.length > 0) {
                 webexpress.webui.FilterRegistry.registerFilters(filterPrimaryDefs);
             }
             const filterSecondaryElements = document.querySelectorAll("[data-wx-secondary-action='filter']");
-            const filterSecondaryDefs = Array.from(filterSecondaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => ({
-                id: el.id,
-                name: el.textContent.trim(),
-                group: el.dataset.wxSecondaryGroup || null,
-                exclusive: el.dataset.wxSecondaryExclusive === "true",
-                reset: el.dataset.wxSecondaryReset === "true"
-            }));
+            const filterSecondaryDefs = Array.from(filterSecondaryElements).filter(el => !el.closest("[data-wx-quickbar-scope]")).map(el => this._quickfilterDefinition(el, "wxSecondary"));
             if (filterSecondaryDefs.length > 0) {
                 webexpress.webui.FilterRegistry.registerFilters(filterSecondaryDefs);
             }
@@ -621,8 +609,29 @@ webexpress.webui.Controller = new class {
     }
 
     /**
+     * Reads the definition of a quickfilter from the data attributes of the element that
+     * triggers it: id, name, group, exclusive, reset and the condition (field and value) a
+     * control holding its rows itself evaluates. The registration on page load and the one
+     * of an element inserted later read it alike, so a filter means the same either way.
+     * @param {HTMLElement} el - The quickfilter UI element.
+     * @param {string} prefix - The dataset prefix of the action: "wxPrimary" or "wxSecondary".
+     * @returns {Object} The filter definition.
+     */
+    _quickfilterDefinition(el, prefix) {
+        const data = el.dataset;
+        return {
+            id: el.id,
+            name: el.textContent.trim(),
+            group: data[`${prefix}Group`] || null,
+            exclusive: data[`${prefix}Exclusive`] === "true",
+            reset: data[`${prefix}Reset`] === "true",
+            field: data[`${prefix}Field`] || null,
+            value: data[`${prefix}Value`] ?? null
+        };
+    }
+
+    /**
      * Registers a quickfilter definition in the global FilterRegistry based on the given element.
-     * Extracts relevant filter properties (id, name, group, exclusive) from the element's data attributes.
      * This function is used in mutation observers to automatically register new quickfilter UI elements.
      * @param {HTMLElement} el - The quickfilter UI element (e.g., button or any filter-triggering element).
      */
@@ -631,15 +640,8 @@ webexpress.webui.Controller = new class {
         if (el.dataset.wxFilterId) {
             return;
         }
-        const filterDef = {
-            id: el.id,
-            name: el.textContent.trim(),
-            group: el.dataset.wxPrimaryGroup || null,
-            exclusive: el.dataset.wxPrimaryExclusive === "true",
-            reset: el.dataset.wxPrimaryReset === "true"
-        };
         // register the definition in the global FilterRegistry
-        webexpress.webui.FilterRegistry.forElement(el).registerFilters([filterDef]);
+        webexpress.webui.FilterRegistry.forElement(el).registerFilters([this._quickfilterDefinition(el, "wxPrimary")]);
     }
 };
 
@@ -823,6 +825,10 @@ webexpress.webui.FilterRegistry = new class FilterRegistry {
             reset: filter.reset === true,
             custom: filter.custom === true,
             criteria: filter.criteria ?? null,
+            // the condition a control holding its items itself evaluates: the items whose
+            // field carries the value; a filter without it is left to the server
+            field: filter.field || null,
+            value: filter.field && filter.value != null ? String(filter.value) : null,
             icon: filter.icon || null,
             color: filter.color || null,
             colorValue: filter.colorValue || null,
@@ -1033,6 +1039,42 @@ webexpress.webui.FilterRegistry = new class FilterRegistry {
      */
     getAllKnownFilters() {
         return Array.from(this._knownFilters.values());
+    }
+
+    /**
+     * Builds the test a control holding its items itself narrows them with: an item passes
+     * when, in every group of active filters, one of the group's filters names a field whose
+     * value the item carries. Filters of one group are alternatives, groups narrow each
+     * other; a filter without a field is left to the server and ignored here.
+     * @param {Array<Object>} definitions - The active filter definitions.
+     * @param {Function} valueOf - Reads the value of a field from an item: (item, field) => value.
+     * @returns {Function|null} The test (item) => boolean, or null when nothing narrows.
+     */
+    predicate(definitions, valueOf) {
+        const groups = new Map();
+
+        for (const definition of definitions || []) {
+            if (!definition || !definition.field || definition.value == null) {
+                continue;
+            }
+            const key = definition.group || definition.id;
+            if (!groups.has(key)) {
+                groups.set(key, []);
+            }
+            groups.get(key).push(definition);
+        }
+
+        if (groups.size === 0) {
+            return null;
+        }
+
+        const conditions = Array.from(groups.values());
+
+        return (item) => conditions.every((group) => group.some((definition) => {
+            const value = valueOf(item, definition.field);
+            const values = Array.isArray(value) ? value : [value];
+            return values.some((x) => x != null && String(x) === definition.value);
+        }));
     }
 
     /**
@@ -3398,6 +3440,11 @@ webexpress.webui.FetchTransport = class {
      * @returns {object} The same result.
      */
     _report(result, init) {
+        // a challenge is answered by the confirmation prompt and is no failure to announce
+        if (webexpress.webui.Elevation && webexpress.webui.Elevation.isChallenge(result)) {
+            return result;
+        }
+
         document.dispatchEvent(new CustomEvent(webexpress.webui.FetchTransport.ERROR_EVENT, {
             detail: Object.assign({ operation: (init && init.method) || "GET", result: result }, result.error)
         }));
@@ -3422,6 +3469,11 @@ webexpress.webui.FetchTransport = class {
  * channel without the WebUI knowing that layer exists. The built-in adapter announces its
  * non-abort failures on the document as "webexpress.webui.transport.error", so a page that
  * has no service layer still sees them in one place.
+ *
+ * Between a control and the adapter sit the middlewares installed through intercept(): a
+ * concern that answers some responses by asking the user and sending the request again - the
+ * confirmation of a privileged action - lives there once, whichever adapter is installed and
+ * whichever control asked.
  */
 webexpress.webui.Transport = new class {
     /**
@@ -3430,6 +3482,7 @@ webexpress.webui.Transport = new class {
     constructor() {
         this._adapter = null;
         this._builtIn = new webexpress.webui.FetchTransport();
+        this._middlewares = [];
     }
 
     /**
@@ -3454,13 +3507,70 @@ webexpress.webui.Transport = new class {
     }
 
     /**
+     * Installs a middleware around every request. A middleware is called as
+     * middleware(next, url, init) and answers with the result shape; next(url, init) hands the
+     * request on - to the next middleware, finally to the adapter - and may be called more
+     * than once to send the request again. The first installed middleware is the outermost.
+     * @param {function} middleware - The middleware.
+     * @returns {this} The transport for chaining.
+     */
+    intercept(middleware) {
+        if (typeof middleware === "function" && !this._middlewares.includes(middleware)) {
+            this._middlewares.push(middleware);
+        }
+        return this;
+    }
+
+    /**
      * Performs a request.
      * @param {string} url - The request url.
      * @param {object} [init={}] - The fetch init: method, headers, body, signal, credentials.
      * @returns {Promise<object>} The normalised result; the promise never rejects.
      */
     request(url, init = {}) {
-        return (this._adapter || this._builtIn).request(url, init);
+        const adapter = this._adapter || this._builtIn;
+
+        // an adapter that is a network layer of its own runs the middlewares around every
+        // request it sends, its own included; running them here as well would ask twice
+        if (adapter.intercepts) {
+            return adapter.request(url, init);
+        }
+
+        return this.through(url, init, (nextUrl, nextInit) => adapter.request(nextUrl, nextInit));
+    }
+
+    /**
+     * Sends a request through the installed middlewares. A network layer that does not go
+     * through request() - the service layer of an application, sending what its data
+     * controls ask for - hands its sending here, so a middleware sees every request of the
+     * page and not only those of the WebUI controls.
+     * @param {string} url - The request url.
+     * @param {object} init - The fetch init.
+     * @param {function} send - Sends the request and answers with the result shape.
+     * @returns {Promise<object>} The normalised result; the promise never rejects.
+     */
+    through(url, init, send) {
+        const middlewares = this._middlewares.slice();
+
+        if (middlewares.length === 0) {
+            return send(url, init || {});
+        }
+
+        // a middleware or a sender that throws must not break the promise that never rejects
+        const failed = (error) => this.fail("network", 0, error ? error.message : "request failed", false);
+        // dispatched synchronously, so the request leaves in the same turn it would leave
+        // without middlewares
+        const dispatch = (index, nextUrl, nextInit) => {
+            try {
+                const result = index >= middlewares.length
+                    ? send(nextUrl, nextInit || {})
+                    : middlewares[index]((u, i) => dispatch(index + 1, u, i), nextUrl, nextInit || {});
+                return Promise.resolve(result).catch(failed);
+            } catch (error) {
+                return Promise.resolve(failed(error));
+            }
+        };
+        return dispatch(0, url, init || {});
     }
 
     /**
@@ -3611,6 +3721,21 @@ webexpress.webui.ContrastColor = class {
     static setsColor(cssText) {
         return /(?:^|;)\s*color\s*:/i.test(String(cssText || ""));
     }
+
+    /**
+     * Turns a single color value that came as data (a tag's color from a REST answer) into the
+     * declaration that fills an element with it. Only a plain color is accepted - a hex value, a
+     * color name or an rgb/hsl function - so a value cannot carry further declarations along.
+     * @param {string} color The color value.
+     * @returns {string|null} The declaration, or null when the value is no plain color.
+     */
+    static fill(color) {
+        const value = String(color || "").trim();
+        if (!/^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/+-]+\))$/i.test(value)) {
+            return null;
+        }
+        return `background-color: ${value}`;
+    }
 };
 
 /**
@@ -3656,9 +3781,19 @@ webexpress.webui.NativeMenu = class {
             menu.addEventListener("toggle", (event) => { if (event.target === menu) { describe(); } });
         }
         // tabbing out of a menu leaves it open behind the focus otherwise; a null relatedTarget
-        // is a click on a non-focusable spot inside the menu, not a departure
+        // is a click on a non-focusable spot inside the menu, not a departure. Neither is a
+        // focus change a press inside the menu caused: a click on its scrollbar or on a header
+        // hands the focus to the nearest focusable ancestor of the spot - which, for a menu in a
+        // tab pane (tabindex 0) or another focusable container, lies outside the menu. The mark
+        // lasts the task of the press, which is where the browser moves the focus
+        let pressed = false;
+        menu.addEventListener("pointerdown", () => {
+            pressed = true;
+            setTimeout(() => { pressed = false; });
+        });
         menu.addEventListener("focusout", (event) => {
             const next = event.relatedTarget;
+            if (pressed) { return; }
             if (next && !menu.contains(next) && next !== invoker && !invoker?.contains(next)) { this.hide(menu); }
         });
         menu.addEventListener("click", (event) => {

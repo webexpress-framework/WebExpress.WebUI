@@ -318,18 +318,18 @@
 .wx-quickbar-arrange-switch { margin-right: -0.15em; padding-left: 0.45em; padding-right: 0.45em; }
 .wx-quickbar-arrange-switch i { margin-right: 0; }
 
-/* an option with a star or an edit button: the entry choosing it and its buttons share a row */
+/* an option with a favorite toggle or an edit button: the entry choosing it and its buttons share a row */
 .wx-quickbar-arrange-row,
 .wx-quickbar-arrange-custom { display: flex; align-items: center; }
 .wx-quickbar-arrange-row > .dropdown-item,
 .wx-quickbar-arrange-custom > .dropdown-item { flex: 1 1 auto; min-width: 0; }
-/* the star shows on hover and focus; a starred option keeps it, in the warning colour */
-.wx-quickbar-arrange-star { border: 0; background: transparent; color: inherit; opacity: 0; margin-right: 0.35rem; }
-.wx-quickbar-arrange-row:hover .wx-quickbar-arrange-star,
-.wx-quickbar-arrange-star:focus-visible { opacity: 0.65; }
-.wx-quickbar-arrange-star:hover { opacity: 1; }
-.wx-quickbar-arrange-star.active { opacity: 1; color: var(--bs-warning); }
-.wx-quickbar-arrange-star i { margin-right: 0; }
+/* the favorite toggle shows on hover and focus; a favorite option keeps it, in the warning colour */
+.wx-quickbar-arrange-favorite { border: 0; background: transparent; color: inherit; opacity: 0; margin-right: 0.35rem; }
+.wx-quickbar-arrange-row:hover .wx-quickbar-arrange-favorite,
+.wx-quickbar-arrange-favorite:focus-visible { opacity: 0.65; }
+.wx-quickbar-arrange-favorite:hover { opacity: 1; }
+.wx-quickbar-arrange-favorite.active { opacity: 1; color: var(--bs-warning); }
+.wx-quickbar-arrange-favorite i { margin-right: 0; }
 /* the menu of an arrange item lists its options under their sections, the actions below */
 .wx-quickbar-arrange-menu { min-width: 16rem; }
 /* the menu bounds the height and scrolls the list alone (.wx-dropdown-scroll), so the list

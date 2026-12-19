@@ -39,6 +39,13 @@ namespace WebExpress.WebUI.WebNotification.Model
         public string Icon { get; set; }
 
         /// <summary>
+        /// Gets or sets the icon drawn in front of the heading: a symbolic name of the icon set
+        /// or a css class string. Can be null.
+        /// </summary>
+        [JsonPropertyName("headingIcon")]
+        public string HeadingIcon { get; set; }
+
+        /// <summary>
         /// Gets or sets the address the notification is about. Can be null.
         /// </summary>
         public string Link { get; set; }

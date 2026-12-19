@@ -17,6 +17,11 @@
  */
 webexpress.webui.TableReorderableCtrl = class extends webexpress.webui.TableCtrl {
 
+    /**
+     * The most row states a table remembers; the ones touched longest ago are forgotten first.
+     */
+    static TREE_LIMIT = 1000;
+
     // modal state
     _columnsModalEl = null;
     _columnsSidebarPanel = null;
@@ -45,6 +50,8 @@ webexpress.webui.TableReorderableCtrl = class extends webexpress.webui.TableCtrl
         this._movableRow = ds.movableRow === "true";
         this._allowColumnRemove = ds.allowColumnRemove === "true";
         this._persistKey = ds.persistKey || element.id || null;
+        // a key the server chose on purpose, as opposed to the id the element happens to have
+        this._explicitPersistKey = ds.persistKey || null;
 
         this._treeEnabled = ds.treeEnabled !== "false";
         this._treeMoveEnabled = ds.treeMoveEnabled !== "false";
@@ -278,6 +285,16 @@ webexpress.webui.TableReorderableCtrl = class extends webexpress.webui.TableCtrl
         const header = document.createElement("div");
         header.className = "wx-modal-header";
         header.textContent = this._i18n("webexpress.webui:table.columns.title", "Columns");
+
+        // the dialog shows the icon of the button that opens it, as an authored dialog does;
+        // without one an application's placeholder for client-built dialogs stood in its place
+        const icon = document.createElement("span");
+        icon.className = "wx-modal-icon";
+        icon.setAttribute("aria-hidden", "true");
+        const glyph = document.createElement("i");
+        glyph.className = this._iconClass("bars-vertical");
+        icon.appendChild(glyph);
+        header.prepend(icon);
 
         const content = document.createElement("div");
         content.className = "wx-modal-content";
@@ -961,18 +978,73 @@ webexpress.webui.TableReorderableCtrl = class extends webexpress.webui.TableCtrl
     }
 
     /**
-     * Collapses the rows a persisted state names as collapsed.
+     * Collapses the rows a persisted state names as collapsed, then lays the rows the
+     * reader opened or closed with their toggle over that (see {@link _treeKey}).
      * @param {Object|null} obj - The persisted state.
      */
     _restoreCollapsed(obj) {
-        if (!Array.isArray(obj?.tree?.collapsed)) return;
-        const set = new Set(obj.tree.collapsed);
+        const set = new Set(Array.isArray(obj?.tree?.collapsed) ? obj.tree.collapsed : []);
+        const toggled = this._loadTreeStates();
         const stack = [...this._rows];
         while (stack.length) {
             const r = stack.pop();
             if (set.has(r.id)) r.expanded = false;
+            if (r.id != null && Object.prototype.hasOwnProperty.call(toggled, r.id)) {
+                r.expanded = toggled[r.id] === 1;
+            }
             if (r.children) stack.push(...r.children);
         }
+    }
+
+    /**
+     * Remembers the expanded state of a row the reader toggled, so the next page and the
+     * next load of the rows show it the same way.
+     * @param {Object} row - The row whose expanded state changed.
+     */
+    _onTreeToggle(row) {
+        this._rememberTreeState(row?.id, row?.expanded !== false);
+    }
+
+    /**
+     * Gets the local storage key of the rows the reader opened or closed. The state lives
+     * apart from the column layout: it is a record of the reader's toggles by row id, kept
+     * whatever rows the table holds at the moment, so a row of another page or another
+     * load keeps its state when this one is written.
+     * @returns {string|null} The key, or null when the table has no memory.
+     */
+    _treeKey() {
+        return this._persistKey ? `wx-table-tree-${this._persistKey}` : null;
+    }
+
+    /**
+     * Reads the remembered row states.
+     * @returns {Object<string, number>} The states by row id: 1 open, 0 closed.
+     */
+    _loadTreeStates() {
+        const states = webexpress.webui.LocalStorage.getJson(this._treeKey());
+        return states && typeof states === "object" && !Array.isArray(states) ? states : {};
+    }
+
+    /**
+     * Remembers the state of a row as the one touched last; the rows touched longest ago
+     * are forgotten beyond {@link webexpress.webui.TableReorderableCtrl.TREE_LIMIT}.
+     * @param {string|null} id - The row id; a row without one is not remembered.
+     * @param {boolean} expanded - Whether the row is open now.
+     */
+    _rememberTreeState(id, expanded) {
+        const key = this._treeKey();
+        if (id == null || !key) return;
+
+        const states = this._loadTreeStates();
+        delete states[id];
+        states[id] = expanded ? 1 : 0;
+
+        const ids = Object.keys(states);
+        for (let i = 0; i < ids.length - webexpress.webui.TableReorderableCtrl.TREE_LIMIT; i++) {
+            delete states[ids[i]];
+        }
+
+        webexpress.webui.LocalStorage.setJson(key, states);
     }
 
     /**

@@ -119,21 +119,20 @@ namespace WebExpress.WebUI.Test.WebEditor
         }
 
         /// <summary>
-        /// Tests that a caret marker written with an empty value cannot be seen on the server,
-        /// because the html element model treats an empty attribute value as unset. Markers
-        /// are transient in the editor and are not part of a stored value, so this records the
-        /// difference to the client rather than papering over it.
+        /// Tests that a caret marker is removed whether it is written bare or with an empty
+        /// value; both are the same attribute to the client's [data-wx-caret] selector, and the
+        /// parser now keeps an empty value instead of dropping the attribute.
         /// </summary>
         [Fact]
         public void ReadDocumentWithValuedMarker()
         {
             // act
-            var visible = EditorContent.ReadDocument("<p>a<span data-wx-caret>M</span>b</p>");
-            var invisible = EditorContent.ReadDocument("<p>a<span data-wx-caret=\"\">M</span>b</p>");
+            var bare = EditorContent.ReadDocument("<p>a<span data-wx-caret>M</span>b</p>");
+            var valued = EditorContent.ReadDocument("<p>a<span data-wx-caret=\"\">M</span>b</p>");
 
             // validation
-            Assert.DoesNotContain("M", string.Concat(visible.Select(PlainText)));
-            Assert.Contains("M", string.Concat(invisible.Select(PlainText)));
+            Assert.DoesNotContain("M", string.Concat(bare.Select(PlainText)));
+            Assert.DoesNotContain("M", string.Concat(valued.Select(PlainText)));
         }
 
         /// <summary>
@@ -344,12 +343,12 @@ namespace WebExpress.WebUI.Test.WebEditor
         }
 
         /// <summary>
-        /// Tests that a paragraph holding a rule is content although it has no text. The case is
-        /// not in the shared fixture because a browser parser closes the paragraph before the
-        /// rule, while the editor's own rendering and the server's parser keep it inside.
+        /// Tests that a rule written inside a paragraph is kept. The server's parser, like a
+        /// browser, closes the paragraph before the rule; the paragraph left empty is dropped,
+        /// the rule stays content.
         /// </summary>
         [Fact]
-        public void ReadDocumentKeepsParagraphWithRule()
+        public void ReadDocumentKeepsRuleFromParagraph()
         {
             // arrange
             var html = "<div class=\"wx-addon-frame card\" contenteditable=\"false\">"
@@ -360,7 +359,8 @@ namespace WebExpress.WebUI.Test.WebEditor
             var nodes = EditorContent.ReadDocument(html);
 
             // validation
-            Assert.Single(nodes.OfType<HtmlElementTextContentP>());
+            Assert.Single(nodes.OfType<HtmlElementTextContentHr>());
+            Assert.Empty(nodes.OfType<HtmlElementTextContentP>());
         }
 
         /// <summary>

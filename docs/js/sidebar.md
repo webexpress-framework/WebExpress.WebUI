@@ -33,36 +33,37 @@ The `SidebarCtrl` component controls a responsive sidebar for web applications. 
 
 The sidebar is initialized at the host element using child elements and attributes. Several child element types are supported:
 
-| Element Class           | Description
-|-------------------------|-------------------------------------------------------------
-| `.wx-sidebar-link`      | Navigation entries or action links
-| `.wx-sidebar-separator` | Visual separator for structuring
-| `.wx-sidebar-header`    | Section header within the sidebar
-| `.wx-sidebar-panel`     | Panel with overlay functionality for additional content
-| `.wx-sidebar-children`  | Nested container inside a link that turns it into a collapsible group
-| `.wx-sidebar-options`   | Nested container inside a link holding the entries of its "..." options menu
+|Element Class           |Description
+|------------------------|-------------------------------------------------------------
+|`.wx-sidebar-link`      |Navigation entries or action links
+|`.wx-sidebar-separator` |Visual separator for structuring
+|`.wx-sidebar-header`    |Section header within the sidebar
+|`.wx-sidebar-panel`     |Panel with overlay functionality for additional content
+|`.wx-sidebar-children`  |Nested container inside a link that turns it into a collapsible group
+|`.wx-sidebar-options`   |Nested container inside a link holding the entries of its "..." options menu
 
 Supported attributes:
 
-| Attribute           | Description
-|---------------------|-------------------------------------------------------------
-| `data-mode`         | Controls compact mode ("hide" hides the element, "overlay" shows an overlay, "icon" keeps a link in the rail as its icon)
-| `data-icon`         | Icon class for the element (e.g. `cog`)
-| `data-image`        | Image URL for the element
-| `data-label`        | Label text of the element
-| `data-uri`          | Target URI for links
-| `data-tooltip`      | Tooltip text for the element
-| `data-removeable`   | Indicates whether the element can be removed
-| `data-color-css`              | Framework css class for the link text color (e.g. `text-danger`)
-| `data-color-style`            | Inline style for a custom link text color (e.g. `color:#ffffff;`)
-| `data-background-color-css`   | Framework css class for the link background (e.g. `bg-primary`)
-| `data-background-color-style` | Inline style for a custom link background (e.g. `background:#6f42c1;`)
-| `data-badge`                  | Badge text at the trailing edge of the link (e.g. an unread count)
-| `data-badge-color`            | Badge color css class, derived from the C# `BadgeColor` property for a system color (e.g. `text-bg-danger`)
-| `data-badge-style`            | Inline badge style, derived from the C# `BadgeColor` property for a user-defined color (e.g. `background:#7c3aed;`)
-| `data-breakpoint`   | Pixel value for switching between compact and normal view
-| `data-hover-expanded` | Set to `"false"` to disable the hover flyout in compact mode (enabled by default)
-| `data-scroll-active`  | Set to `"false"` to disable scrolling the first active item into view (enabled by default)
+|Attribute                     |Description
+|------------------------------|-------------------------------------------------------------
+|`data-mode`                   |Controls compact mode ("hide" hides the element, "overlay" shows an overlay, "icon" keeps a link in the rail as its icon)
+|`data-icon`                   |Icon class for the element (e.g. `cog`)
+|`data-image`                  |Image URL for the element
+|`data-label`                  |Label text of the element
+|`data-uri`                    |Target URI for links
+|`data-tooltip`                |Tooltip text for the element
+|`data-removeable`             |Indicates whether the element can be removed
+|`data-color-css`              |Framework css class for the link text color (e.g. `text-danger`)
+|`data-color-style`            |Inline style for a custom link text color (e.g. `color:#ffffff;`)
+|`data-background-color-css`   |Framework css class for the link background (e.g. `bg-primary`)
+|`data-background-color-style` |Inline style for a custom link background (e.g. `background:#6f42c1;`)
+|`data-badge`                  |Badge text at the trailing edge of the link (e.g. an unread count)
+|`data-badge-color`            |Badge color css class, derived from the C# `BadgeColor` property for a system color (e.g. `text-bg-danger`)
+|`data-badge-style`            |Inline badge style, derived from the C# `BadgeColor` property for a user-defined color (e.g. `background:#7c3aed;`)
+|`data-breakpoint`             |Pixel value for switching between compact and normal view
+|`data-hover-expanded`         |Set to `"false"` to disable the hover flyout in compact mode (enabled by default)
+|`data-scroll-active`          |Set to `"false"` to disable scrolling the first active item into view (enabled by default)
+|`data-persist-expanded`       |Set to `"false"` to stop remembering the open and closed groups across pages (enabled by default for a sidebar with an id)
 
 ## Functionality
 
@@ -73,6 +74,7 @@ The SidebarCtrl component parses the child elements, handles rendering and manag
 - **Rail Toolbar:** In the rail the footer toolbar stacks its tools one above the other, each in full view; the overflow control measures a column downwards, so a single tool is never folded into a "more" menu of its own. The pane holding the rail does not scroll sideways.
 - **Hover Flyout:** While the sidebar is reduced to its rail, resting the pointer on its item area for `SidebarCtrl.HOVER_OPEN_DELAY` (300 ms) reveals the full content as an offcanvas flyout that floats above the adjacent content; leaving it closes it after `SidebarCtrl.HOVER_CLOSE_DELAY` (250 ms), unless the pointer comes back in time. A pointer only crossing the rail therefore opens nothing. Resting on an icon of the rail shows its name and leaves the flyout shut (the icon is a destination of its own), and a press anywhere in the rail drops a pending open, so a click lands where it was aimed. Hovering the footer toolbar does not trigger the flyout; once it is open, moving between the items and the toolbar keeps it open until the pointer leaves the sidebar. Choosing a navigation entry or the split toggle inside the flyout, or pressing Escape, dismisses it; the reduced state is measured afresh on closing, so a pane widened from inside the flyout shows the expanded sidebar at once. The rail keeps its place in the layout (the element is lifted into a fixed overlay pinned over the rail), so the surrounding content never reflows. The behavior can be disabled via `data-hover-expanded="false"` (`HoverExpanded` in C#).
 - **Active Item Visibility:** After the items are built, the first active item is scrolled into the sidebar's visible area so the current location stays visible. If the active item sits inside a collapsed group, its ancestor groups are expanded first; the scroll is confined to the sidebar so the surrounding page does not move. The behavior can be disabled via `data-scroll-active="false"` (`ScrollActiveIntoView` in C#).
+- **Remembered Groups:** The links of a tree are navigations, so a branch the reader opened by hand would close again with every page. A sidebar with an id therefore remembers each group the reader opens or closes with its caret (or its row, for a group without a target) in the local storage under `wx-sidebar-expanded-{sidebar id}`, keyed by the id of the group's row (the `.wx-sidebar-link` id), and builds the group that way again on the next page, over its `data-expanded`. A group the reader never touched keeps its rendered state, a row without an id is not remembered, and the branch holding the active item is still opened (see above). At most `SidebarCtrl.EXPANDED_LIMIT` (500) groups are kept; the ones touched longest ago are forgotten first. A storage that is unavailable remembers nothing. The behavior can be disabled via `data-persist-expanded="false"` (`PersistExpanded` in C#).
 - **Overlay Panel:** Panels in overlay mode open an overlay window when clicked, positioned using CSS Anchor Positioning. The overlay can be closed by clicking outside or pressing the Escape key.
 - **Toolbar:** A toolbar at the bottom of the sidebar is automatically detected and integrated.
 - **Removable Elements:** Elements with `data-removeable="true"` receive a button for removal from the sidebar.

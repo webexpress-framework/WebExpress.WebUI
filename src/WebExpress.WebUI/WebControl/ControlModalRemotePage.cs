@@ -52,16 +52,12 @@ namespace WebExpress.WebUI.WebControl
         /// <returns>An HTML node representing the rendered control.</returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            var title = Header?.Invoke(renderContext);
             var size = Size?.Invoke(renderContext) ?? TypeModalSize.Default;
             var closeLabel = CloseLabel?.Invoke(renderContext);
             var uri = Uri?.Invoke(renderContext);
             var selector = Selector?.Invoke(renderContext);
 
-            var header = new HtmlElementTextContentDiv(new HtmlText(I18N.Translate(renderContext, title)))
-            {
-                Class = "wx-modal-header"
-            };
+            var header = RenderHeader(renderContext, visualTree);
 
             var content = new HtmlElementTextContentDiv([.. Content.Select(x => x.Render(renderContext, visualTree))])
             {

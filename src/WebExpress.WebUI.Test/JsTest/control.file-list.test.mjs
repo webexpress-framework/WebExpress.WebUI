@@ -223,3 +223,34 @@ test("a file without versions is rendered exactly as before", () => {
     assert.equal(element.querySelectorAll(".wx-file-version-toggle").length, 0,
         "nothing to unfold means no toggle");
 });
+
+test("a picture stands in for the glyph of its row, loaded lazily, and gives way to it when it fails", () => {
+    const rt = load();
+    const element = host(rt, []);
+    const ctrl = new rt.wx.FileListCtrl(element);
+
+    ctrl.files = [
+        { name: "Shelf.jpg", icon: "file-image", image: "/attachments/preview?id=3" },
+        { name: "Notes.txt", icon: "file-lines" }
+    ];
+
+    const [photo, notes] = element.querySelectorAll("tr");
+    const image = photo.querySelector("img");
+    assert.ok(image, "the picture is drawn");
+    assert.equal(image.src, "/attachments/preview?id=3");
+    assert.equal(image.loading, "lazy");
+    assert.equal(image.alt, "", "the link beside it names the file");
+    assert.equal(photo.querySelector("i"), null, "the glyph is not shown beside the picture");
+    assert.equal(notes.querySelector("img"), null);
+    assert.ok(notes.querySelector("i"));
+
+    image.dispatchEvent({ type: "error" });
+    assert.equal(photo.querySelector("img"), null, "a broken preview is removed");
+    assert.ok(photo.querySelector("i"), "the glyph takes its place");
+
+    // a file that brought only its picture falls back to the glyph of its extension
+    ctrl.files = [{ name: "Scan.png", image: "/attachments/preview?id=5" }];
+    const [scan] = element.querySelectorAll("tr");
+    scan.querySelector("img").dispatchEvent({ type: "error" });
+    assert.ok(scan.querySelector("i"), "the extension decides the glyph");
+});

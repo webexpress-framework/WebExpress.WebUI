@@ -51,3 +51,30 @@ test("the panel gives up its own inset when a section already stepped it in", ()
     assert.match(declarations, /padding-right:\s*0/);
     assert.match(cssRule(".wx-sla-group"), /padding:\s*0\.85rem 1rem/, "standalone it keeps the inset");
 });
+
+test("an open panel leaves the summary to the tiles and shows it only folded", () => {
+    // the summary condenses the tiles; while they are in view it repeats them, so it only
+    // stands in for them in the folded line - and only where the client can fold at all
+    const open = cssRule(".wx-sla-group-foldable:not(.wx-sla-group-collapsed) > .wx-sla-group-header > .wx-sla-summary");
+
+    assert.match(open, /display:\s*none/);
+    assert.doesNotMatch(cssRule(".wx-sla-summary"), /display:\s*none/, "without the client the summary stays");
+});
+
+test("the chevron keeps the right edge while the text takes the rest and the summary goes beneath", () => {
+    // a long agreement name must neither push the chevron aside nor run into the counts:
+    // the text column shrinks, the chevron column does not, and the summary takes a row
+    // of its own in the text column
+    const header = cssRule(".wx-sla-group-header");
+
+    assert.match(header, /display:\s*grid/);
+    assert.match(header, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/);
+    assert.match(cssRule(".wx-sla-group-label"), /grid-column:\s*1/);
+    assert.match(cssRule(".wx-sla-summary"), /grid-column:\s*1/);
+    assert.doesNotMatch(cssRule(".wx-sla-summary"), /margin-left:\s*auto/, "the summary no longer competes for the line");
+
+    const toggle = cssRule(".wx-sla-group-toggle");
+
+    assert.match(toggle, /grid-column:\s*2/);
+    assert.match(toggle, /grid-row:\s*1/);
+});

@@ -134,3 +134,56 @@ test("the panel stops listening when it is destroyed", () => {
 
     assert.equal(host.querySelector(".wx-sla-summary").textContent, "1 fulfilled", "the summary is no longer updated");
 });
+
+test("folding leaves the header line with the summary and hides the tiles", () => {
+    const runtime = load();
+    const { ctrl, host } = build(runtime, ["violated", "fulfilled"]);
+    const toggle = host.querySelector(".wx-sla-group-toggle");
+
+    assert.ok(!ctrl.collapsed, "the panel opens unfolded");
+    assert.ok(host.classList.contains("wx-sla-group-foldable"), "the stylesheet drops the summary of an open panel on this class");
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+
+    toggle.click();
+
+    assert.ok(ctrl.collapsed);
+    assert.ok(host.classList.contains("wx-sla-group-collapsed"), "the stylesheet hides the tiles on this class");
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(host.querySelector(".wx-sla-summary").textContent, "1 violated, 1 fulfilled", "the line still reports");
+    assert.ok(host.querySelector(".wx-sla-group-header").contains(toggle), "the way back sits in the remaining line");
+});
+
+test("the folded panel keeps its summary current", () => {
+    const runtime = load();
+    const { ctrl, host, items } = build(runtime, ["fulfilled"]);
+
+    ctrl.collapsed = true;
+    items[0].setAttribute("data-status", "violated");
+    host.dispatchEvent({ type: runtime.wx.Event.SLA_STATUS_CHANGE_EVENT, detail: { status: "violated" } });
+
+    assert.equal(host.querySelector(".wx-sla-summary").textContent, "1 violated");
+});
+
+test("the folded state is remembered for the next panel", () => {
+    const runtime = load();
+    build(runtime, ["fulfilled"]).ctrl.collapsed = true;
+
+    const next = build(runtime, ["fulfilled"]);
+
+    assert.ok(next.ctrl.collapsed, "the reader's choice follows to the next panel");
+    assert.ok(next.host.classList.contains("wx-sla-group-collapsed"));
+});
+
+test("a panel with a persist key of its own folds alone", () => {
+    const runtime = load();
+    const own = build(runtime, ["fulfilled"]);
+
+    // the stub keeps dataset apart from the attributes; the browser reads data-persist-key here
+    own.host.dataset.persistKey = "dashboard.sla";
+    own.ctrl.collapsed = true;
+
+    const shared = build(runtime, ["fulfilled"]);
+
+    assert.ok(!shared.ctrl.collapsed, "the shared key was left alone");
+    assert.equal(runtime.wx.LocalStorage.getJson("dashboard.sla"), true, "the choice is kept under the own key");
+});

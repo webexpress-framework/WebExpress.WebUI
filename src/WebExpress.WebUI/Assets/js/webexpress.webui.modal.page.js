@@ -20,6 +20,12 @@ webexpress.webui.ModalPageCtrl = class extends webexpress.webui.ModalCtrl {
         element.removeAttribute("data-uri");
         element.removeAttribute("data-selector");
 
+        // what the bars were authored with: a loaded page writes its own title onto the title
+        // bar and a loaded form its own sections and buttons onto both bars, so every opening
+        // starts again from what the dialog itself declared (see _resetBars)
+        this._authoredTitle = [...this._titleHeading.childNodes];
+        this._authoredFooter = [...this._footerDiv.childNodes].filter(node => node !== this._cancelButton);
+
         // load content dynamically after the modal is shown
         this._element.addEventListener(webexpress.webui.Event.MODAL_SHOW_EVENT, () => {
             // trigger event when data is requested
@@ -103,6 +109,7 @@ webexpress.webui.ModalPageCtrl = class extends webexpress.webui.ModalCtrl {
 
         this._bodyDiv.innerHTML = "";
         this._bodyDiv.appendChild(placeholder);
+        this._resetBars();
 
         this._element.replaceChildren(this._headerDiv, this._bodyDiv, this._footerDiv);
 
@@ -122,6 +129,24 @@ webexpress.webui.ModalPageCtrl = class extends webexpress.webui.ModalCtrl {
         }
 
         super.show();
+    }
+
+    /**
+     * Returns the title bar and the footer bar to what the dialog was authored with.
+     *
+     * The bars outlive an opening: the title, the icon and the badge a loaded form lifted onto
+     * them, and the submit buttons it moved to the footer, stay there until the next answer
+     * replaces them. A dialog shared by many openers would otherwise show the previous one's
+     * title and buttons - a delete button under a loading edit form - until the request
+     * returns, and a slow or failed one leaves them for good. The icon an opener lends is not
+     * touched: it is set for the opening just before this runs.
+     */
+    _resetBars() {
+        this._titleHeading.replaceChildren(...this._authoredTitle);
+        this._footerDiv.replaceChildren(...this._authoredFooter, this._cancelButton);
+
+        // the placeholder fills nothing; a loaded form that does reserves the body again
+        this._bodyDiv.classList.remove("wx-modal-fill");
     }
 
     /**

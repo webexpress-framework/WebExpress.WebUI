@@ -668,8 +668,8 @@ test("a search and a filter redraw the queryable widgets only, each with a new r
     const plainBody = host.querySelectorAll(".wx-dashboard-widget-card .card-body")[1];
 
     ctrl.search("mail", "wql");
-    ctrl.filter("qf_mine, qf_starred");
-    ctrl.filter(["qf_starred", "qf_mine"]);
+    ctrl.filter("qf_mine, qf_favorites");
+    ctrl.filter(["qf_favorites", "qf_mine"]);
 
     assert.equal(calls.queried.length, 4);
     assert.equal(calls.plain, 1, "a widget that does not follow the query is left alone");
@@ -677,7 +677,7 @@ test("a search and a filter redraw the queryable widgets only, each with a new r
     const [, searched, filtered, repeated] = calls.queried;
     assert.equal(searched.search, "mail");
     assert.equal(searched.searchType, "wql");
-    assert.deepEqual([...filtered.filters], ["qf_mine", "qf_starred"]);
+    assert.deepEqual([...filtered.filters], ["qf_favorites", "qf_mine"]);
     assert.deepEqual([...repeated.filters], [...filtered.filters], "a repeated selection reaches the widget");
     assert.ok(repeated.revision > filtered.revision && filtered.revision > searched.revision);
     assert.equal(host.querySelector(".wx-dashboard-widget-queryable .card-body").textContent, "q:mail");

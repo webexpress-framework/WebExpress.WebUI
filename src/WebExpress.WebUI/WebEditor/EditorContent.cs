@@ -90,11 +90,9 @@ namespace WebExpress.WebUI.WebEditor
         /// Reads a stored editor value and returns the nodes of the document, with the
         /// editing scaffolding removed.
         /// <para>
-        /// The nodes are returned rather than markup on purpose: serializing them back is
-        /// lossy, because <see cref="HtmlElementTableTable"/> renders from its own
-        /// <c>Rows</c> collection and not from the children a parser gives it, so a parsed
-        /// table would come back empty. Callers that want markup should render the nodes
-        /// themselves, or go through <see cref="ConvertToMarkdown"/> or
+        /// The nodes are returned rather than markup, so that callers can walk the document;
+        /// written back, parsed nodes reproduce the markup they were read from. Callers that
+        /// want another format go through <see cref="ConvertToMarkdown"/> or
         /// <see cref="ConvertToPdf"/>.
         /// </para>
         /// </summary>
@@ -269,12 +267,10 @@ namespace WebExpress.WebUI.WebEditor
         /// <returns>True when the element is scaffolding.</returns>
         private static bool IsChrome(HtmlElement element)
         {
-            // an attribute written without a value ("data-wx-caret=\"\"") does not survive
-            // parsing - HtmlElement treats an empty value as unset - so only the valueless
-            // form of the marker is visible here. Caret markers are transient in the editor
-            // and are not part of a stored value; both sides remove them defensively
+            // caret markers are transient in the editor and are not part of a stored value;
+            // both sides remove them defensively
             return Chrome.Any(x => HasClass(element, x))
-                || element.Attributes.Any(x => x.Name == "data-wx-caret");
+                || element.HasUserAttribute("data-wx-caret");
         }
 
         /// <summary>

@@ -16,6 +16,9 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
     // a second-level heading: a dialog is content of the page it opens on, whose first level
     // is taken, and a first level here would break the outline of that page
     _titleHeading = document.createElement("h2");
+    _icon = null;
+    _openerIcon = null;
+    _badge = null;
     _bodyDiv = document.createElement("div");
     _footerDiv = document.createElement("footer");
     _cancelButton = document.createElement("button");
@@ -51,6 +54,8 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
         this._titleHeading.className = "modal-title fs-5 flex-grow-1";
         this._footerDiv.className = "modal-footer";
 
+        this._icon = this._liftHeaderPart(this._element, "wx-modal-icon");
+        this._badge = this._liftHeaderPart(this._element, "wx-modal-badge");
         this.liftTitle(this._element);
 
         // extract and append all .wx-modal-content elements directly to body div
@@ -70,7 +75,16 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
         this.liftFooter(this._element);
 
         // create header content
+        if (this._icon) {
+            this._headerDiv.appendChild(this._icon);
+        }
         this._headerDiv.appendChild(this._titleHeading);
+        if (this._badge) {
+            // the badge follows the title closely, so the heading gives up the free space of
+            // the bar; the badge passes it on to the buttons (see webexpress.webui.modal.css)
+            this._titleHeading.classList.remove("flex-grow-1");
+            this._headerDiv.appendChild(this._badge);
+        }
 
         if (this._fullscreenMode && this._size !== "modal-fullscreen") {
             // create fullscreen toggle button
@@ -108,12 +122,29 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
 
         this._element.append(this._headerDiv, this._bodyDiv, this._footerDiv);
         this._titleHeading.id = this._element.id + "-title";
-        this._element.setAttribute("aria-labelledby", this._titleHeading.id);
+        if (this._badge) {
+            // the badge is text that says something about the dialog, so it joins the
+            // accessible name, which a heading of its own would otherwise leave it out of
+            this._badge.id ||= this._element.id + "-badge";
+            this._element.setAttribute("aria-labelledby", this._titleHeading.id + " " + this._badge.id);
+        } else {
+            this._element.setAttribute("aria-labelledby", this._titleHeading.id);
+        }
         this._element.addEventListener("cancel", (event) => {
             event.preventDefault();
             this.hide();
         });
         this._element.addEventListener("close", () => {
+            // the icon an opener lent the dialog belongs to that opening only; it stays until
+            // the dialog has faded out, since taking it away at once swaps the title bar's
+            // icon while the dialog is still visible. An opening that comes first keeps its own
+            const lent = this._openerIcon;
+            const fading = this._element.getAnimations().map(animation => animation.finished);
+            Promise.allSettled(fading).then(() => {
+                if (!this._element.open && this._openerIcon === lent) {
+                    this.openerIcon = null;
+                }
+            });
             this._dispatch(webexpress.webui.Event.MODAL_HIDE_EVENT, {});
         });
 
@@ -138,6 +169,26 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
      */
     liftTitle(root) {
         return this._lift(root, ".wx-modal-header", "header", this._titleHeading);
+    }
+
+    /**
+     * Takes a part the dialog was authored with - its icon or its badge - out of its header
+     * section.
+     *
+     * Such a part stands beside the heading instead of inside it: a remote dialog rewrites the
+     * heading with the title of what it loads, and icon and badge belong to the dialog, not to
+     * the page shown in it. A part of a dialog nested inside this one is left to that dialog.
+     *
+     * @param {HTMLElement} root - The element whose part is taken.
+     * @param {string} className - The class the part is marked with.
+     * @returns {HTMLElement|null} The part, or null when the dialog has none.
+     */
+    _liftHeaderPart(root, className) {
+        const owner = root.closest(webexpress.webui.ModalCtrl.DIALOG_SELECTOR);
+        const part = [...root.querySelectorAll(".wx-modal-header > ." + className)]
+            .find(element => element.closest(webexpress.webui.ModalCtrl.DIALOG_SELECTOR) === owner);
+
+        return part ? this._detachElement(part) : null;
     }
 
     /**
@@ -273,6 +324,40 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
         if (this._element.open) {
             this._element.close();
         }
+    }
+
+    /**
+     * Gets the icon the opener of the current opening lent the dialog, or null.
+     * @returns {HTMLElement|null} The icon element.
+     */
+    get openerIcon() {
+        return this._openerIcon?.firstElementChild ?? null;
+    }
+
+    /**
+     * Shows the icon of the button or menu entry that opens the dialog in front of its title.
+     *
+     * A dialog shared by many openers - the form dialog every add, edit and delete of a page
+     * loads its form into - cannot be authored with one icon that fits them all, while each
+     * opener shows the icon of its own action. The icon is lent for one opening: the next
+     * opener replaces it, and closing removes it. A dialog authored with an icon keeps its own.
+     *
+     * @param {HTMLElement|null} value - The icon element, or null to remove a lent icon.
+     */
+    set openerIcon(value) {
+        this._openerIcon?.remove();
+        this._openerIcon = null;
+
+        if (!value || this._icon) {
+            return;
+        }
+
+        const span = document.createElement("span");
+        span.className = "wx-modal-icon";
+        span.setAttribute("aria-hidden", "true");
+        span.appendChild(value);
+        this._headerDiv.prepend(span);
+        this._openerIcon = span;
     }
 
     /**

@@ -36,7 +36,7 @@ The `FileListCtrl` is designed as a lightweight, reactive component for displayi
 
 - **Declarative Setup:** Files are defined using .wx-webui-file elements with data- attributes for URI, size, date, and description.
 - **Icon Inference:** Icons are automatically selected based on file extension unless overridden via data-file-icon.
-- **Thumbnail Preview:** If data-file-image is set, a preview image is shown alongside the file entry.
+- **Thumbnail Preview:** If data-file-image is set, a small preview image (2em, cropped, loaded lazily) is shown in place of the file icon.
 - **Metadata Display:** File size, date, and description are rendered in a clean, responsive layout.
 - **Accessibility & Responsiveness:** The layout adapts to various screen sizes and supports keyboard navigation.
 

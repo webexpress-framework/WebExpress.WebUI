@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using WebExpress.WebCore.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebUI.WebControl
@@ -18,6 +19,23 @@ namespace WebExpress.WebUI.WebControl
         /// Gets or sets the header.
         /// </summary>
         Func<IRenderControlContext, string> Header { get; }
+
+        /// <summary>
+        /// Gets an optional icon shown in front of the header. None by default, so a modal
+        /// that implements this interface without it keeps compiling.
+        /// </summary>
+        Func<IRenderControlContext, IIcon> Icon => null;
+
+        /// <summary>
+        /// Gets an optional badge shown directly after the header. None by default, so a modal
+        /// that implements this interface without it keeps compiling.
+        /// </summary>
+        Func<IRenderControlContext, string> Badge => null;
+
+        /// <summary>
+        /// Gets the background color of the badge; the neutral secondary fill by default.
+        /// </summary>
+        Func<IRenderControlContext, PropertyColorBackgroundBadge> BadgeColor => null;
 
         /// <summary>
         /// Gets or sets the size of the modal dialog.

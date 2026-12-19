@@ -45,7 +45,7 @@ namespace WebExpress.WebUI.Test.WebNotification
         {
             var a = CreateInstance();
             var applicationA = a.ApplicationManager.GetApplications(typeof(TestApplication)).First();
-            var created = a.GetComponentManager<NotificationManager>().AddNotification(applicationA, "maintenance", -1, "heads up");
+            var created = a.GetComponentManager<NotificationManager>().AddNotification(applicationA, "maintenance", -1, "heads up", headingIcon: "triangle-exclamation");
 
             var b = CreateInstance();
             var applicationB = b.ApplicationManager.GetApplications(typeof(TestApplication)).First();
@@ -55,6 +55,7 @@ namespace WebExpress.WebUI.Test.WebNotification
             var seen = Assert.Single(managerB.GetNotifications(applicationB, request));
             Assert.Equal(created.Id, seen.Id);
             Assert.Equal("maintenance", seen.Message);
+            Assert.Equal("triangle-exclamation", seen.HeadingIcon);
             Assert.Equal(created.Created, seen.Created);
 
             managerB.RemoveNotifications(created.Id);
@@ -91,7 +92,7 @@ namespace WebExpress.WebUI.Test.WebNotification
             var a = CreateInstance();
             var applicationA = a.ApplicationManager.GetApplications(typeof(TestApplication)).First();
             var requestA = (Request)UnitTestControlFixture.CreateRequestMock("GET / HTTP/1.1\r\nCookie: session=\r\n\r\n");
-            var created = a.GetComponentManager<NotificationManager>().AddNotification(applicationA, requestA, "saved", 5000, type: TypeNotification.Success);
+            var created = a.GetComponentManager<NotificationManager>().AddNotification(applicationA, requestA, "saved", 5000, type: TypeNotification.Success, headingIcon: "circle-check");
             a.SessionManager.Commit(requestA.Session);
 
             var b = CreateInstance();
@@ -103,6 +104,7 @@ namespace WebExpress.WebUI.Test.WebNotification
             Assert.Equal("saved", seen.Message);
             Assert.Equal(TypeNotification.Success, seen.Type);
             Assert.Equal(5000, seen.Durability);
+            Assert.Equal("circle-check", seen.HeadingIcon);
         }
 
         /// <summary>

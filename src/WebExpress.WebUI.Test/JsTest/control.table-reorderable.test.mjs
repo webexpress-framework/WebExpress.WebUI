@@ -45,11 +45,47 @@ function table(config = {}) {
         cell.textContent = text;
         row.appendChild(cell);
     }
+    // a child row turns the row into a branch of a tree
+    if (config.tree) {
+        row.id = "parent";
+        const child = rt.document.createElement("div");
+        child.classList.add("wx-table-row");
+        child.id = "child";
+        for (const text of ["Ada", "7"]) {
+            const cell = rt.document.createElement("div");
+            cell.textContent = text;
+            child.appendChild(cell);
+        }
+        row.appendChild(child);
+    }
     element.appendChild(row);
 
     rt.document.body.appendChild(element);
     return { rt, ctrl: new rt.wx.TableReorderableCtrl(element) };
 }
+
+test("a row the reader closed by its toggle is remembered under the persist key", () => {
+    const { rt, ctrl } = table({ host: { persistKey: "crew" }, tree: true });
+    const parent = ctrl._rows[0];
+
+    ctrl._body.querySelector(".wx-tree-toggle").click();
+    assert.equal(parent.expanded, false);
+    assert.deepEqual(JSON.parse(rt.sandbox.localStorage.getItem("wx-table-tree-crew")), { parent: 0 });
+
+    // the next load of the rows sends the row open; the reader's choice wins
+    parent.expanded = true;
+    ctrl._restoreCollapsed(null);
+    assert.equal(parent.expanded, false, "the row is closed again");
+});
+
+test("a table without a persist key or id remembers no row", () => {
+    const { rt, ctrl } = table({ tree: true });
+
+    ctrl._body.querySelector(".wx-tree-toggle").click();
+    assert.equal(ctrl._rows[0].expanded, false);
+    assert.equal(ctrl._treeKey(), null);
+    assert.equal(rt.sandbox.localStorage.getItem("wx-table-tree-null"), null);
+});
 
 test("the header carries the column manager although no row has options", () => {
     const { ctrl } = table();
@@ -100,4 +136,27 @@ test("the column manager remains accessible when its native dialog opens", () =>
     // validation
     assert.equal(ctrl._columnsModalEl.open, true);
     assert.notEqual(ctrl._columnsModalEl.getAttribute("aria-hidden"), "true");
+});
+
+test("the column manager carries the icon of its opener in its title bar", () => {
+    // arrange
+    const { rt, ctrl } = table();
+    rt.wx.ModalSidebarPanelCtrl = class {
+        /**
+         * Accepts the dialog while keeping this test focused on its generated markup.
+         * @param {HTMLElement} element - The generated dialog.
+         */
+        constructor(element) {
+            this.element = element;
+        }
+    };
+
+    // act
+    ctrl._createColumnsModal();
+
+    // validation
+    const icon = ctrl._columnsModalEl.querySelector(".wx-modal-header > .wx-modal-icon > i");
+    assert.ok(icon, "the title bar is authored with an icon");
+    assert.equal(icon.className, ctrl._iconClass("bars-vertical"), "the icon is the one of the column button");
+    assert.match(ctrl._columnsModalEl.querySelector(".wx-modal-header").textContent, /Columns|Spalten/);
 });

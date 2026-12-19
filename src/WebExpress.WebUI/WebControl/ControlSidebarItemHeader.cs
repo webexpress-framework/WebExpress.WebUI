@@ -33,6 +33,18 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlContext, PropertyColorText> Color { get; set; }
 
         /// <summary>
+        /// Gets or sets the badge text shown after the header text, for example a state of
+        /// what the header names. When null or empty no badge is rendered.
+        /// </summary>
+        public Func<IRenderControlContext, string> Badge { get; set; }
+
+        /// <summary>
+        /// Gets or sets the badge background color. Without one the badge takes the muted
+        /// colors of the sidebar.
+        /// </summary>
+        public Func<IRenderControlContext, PropertyColorBackgroundBadge> BadgeColor { get; set; }
+
+        /// <summary>
         /// Gets or sets a value indicating whether the feature is disabled.
         /// </summary>
         public Func<IRenderControlContext, bool> Disabled { get; set; } = _ => false;
@@ -69,6 +81,8 @@ namespace WebExpress.WebUI.WebControl
             var tooltip = Tooltip?.Invoke(renderContext);
             var color = Color?.Invoke(renderContext);
             var disabled = Disabled?.Invoke(renderContext) ?? false;
+            var badge = Badge?.Invoke(renderContext);
+            var badgeColor = BadgeColor?.Invoke(renderContext);
 
             return new HtmlElementTextContentDiv()
             {
@@ -79,6 +93,9 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-title", I18N.Translate(renderContext, tooltip))
                 .AddUserAttribute("data-color-css", color?.ToClass())
                 .AddUserAttribute("data-color-style", color?.ToStyle())
+                .AddUserAttribute("data-badge", string.IsNullOrEmpty(badge) ? null : I18N.Translate(renderContext, badge))
+                .AddUserAttribute("data-badge-color", string.IsNullOrEmpty(badge) ? null : badgeColor?.ToClass())
+                .AddUserAttribute("data-badge-style", string.IsNullOrEmpty(badge) ? null : badgeColor?.ToStyle())
                 .AddUserAttribute(disabled ? "disabled" : null);
         }
     }

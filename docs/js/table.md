@@ -116,6 +116,25 @@ A field resolves to the fields a row carries (`data-wx-fields`, `ControlTableRow
 
 The REST table of WebExpress.WebApp arranges nothing on the page: it sends the arrangement to its endpoint as `o`/`d`, `g` and `h` and draws the groups and context rows of the response.
 
+## Filtering the rows
+
+`filter(ids, definitions)` narrows the rows to the active quickfilters, so a table needs no subclass to follow its bar. The WebUI quickbar bind calls it with the ids as a list and their definitions; on a WebApp page the WebApp's quickbar bind replaces it and hands the ids over as the comma-separated list its data controls send to their endpoint. Definitions that are not handed over are read from the registry of the table's scope, and a table bound to a quickbar starts with the filters already active there (restored from the last visit). A definition that names a `field` and a `value` (`ActionFilter.Field`/`Value` in C#, `data-wx-primary-field`/`data-wx-primary-value` on the button) admits the rows whose field - resolved like an arranging field - carries the value. Filters of one group are alternatives, groups narrow each other, and the search narrows within the filter; a definition without a field is left to a server and hides nothing. A tree row stays when a descendant matches, a selected row the filter hides is no longer selected, and an empty result shows the no-match row. `filter([], [])` shows every row again; the rows stay loaded, so no round trip is needed.
+
+```csharp
+var bar = new ControlQuickbar("states") { Scope = _ => "states" }
+    .Add(new ControlQuickfilterItemButton("states-active")
+    {
+        Text = _ => "Active",
+        PrimaryAction = _ => new ActionFilter() { Group = "states", Exclusive = true, Field = "state", Value = "Active" }
+    });
+
+var table = new ControlTable("plugins") { Bind = _ => new Binding().Add(new BindQuickbar() { Scope = "states" }) };
+var row = new ControlTableRow() { Class = _ => "my-inactive" };   // further classes of the row
+row.Fields["state"] = "Active";
+```
+
+The REST table of WebExpress.WebApp overrides `filter` and sends the ids to its endpoint instead.
+
 ## Programmatic Control
 
 Programmatic control allows you to interact with the table and customize its structure, data, and behavior directly via JavaScript APIs. This is especially useful for building dynamic applications, updating data on the fly, or integrating with other JavaScript modules.
@@ -172,6 +191,7 @@ Beyond its core functionality, the table control component offers a range of adv
 - **Column Modal:** Button in rightmost header cell opens a column management modal (reorder, show/hide, resize, sort). The button is there whenever the header is shown; hiding columns in it needs `data-allow-column-remove`. Can use an external DialogPanel via key `table-columns`.
 - **Column Visibility Management:** With `data-allow-column-remove`, hide or show columns via modal; modal can search/filter columns.
 - **Persistence:** View state (columns, widths, tree collapsed/expanded, sort) is saved in localStorage using `data-persist-key` and restored on initialization.
+- **Remembered Tree Rows:** A row the reader opens or closes with its toggle is remembered by its id in localStorage under `wx-table-tree-{persist key}`, apart from the column state, and laid over the rows each time they are restored (on initialization and, in the REST table, on every load). Rows the reader never toggled keep the state the data gives them; at most `TableReorderableCtrl.TREE_LIMIT` (1000) rows are kept, the ones touched longest ago are forgotten first. A table without a persist key or id remembers nothing.
 - **Row Reordering:** Drag handle (`≡`) in leftmost column when `data-movable-row="true"`; support for hierarchical drag and drop including reparenting.
 - **Auto-Expand on Row Hover:** When dragging a row, hovering for a second over a collapsed parent with children auto-expands the parent to enable dropping as a child.
 - **Action/Options Column:** Automatically handled; supports per-row or global action dropdowns for contextual table actions.

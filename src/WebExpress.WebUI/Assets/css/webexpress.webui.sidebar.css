@@ -137,6 +137,23 @@
     padding-top: clamp(0.5em, 0.75vw, 1em);
 }
 
+/* badge following the header text (for example a state of what the header names); it
+   keeps its own case and weight, the header's uppercase would shout it */
+.wx-sidebar .wx-sidebar-header-badge {
+    margin-left: 0.5em;
+    vertical-align: middle;
+    font-size: 0.75em;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    border-radius: 999px;
+}
+
+.wx-sidebar .wx-sidebar-header-badge:not([class*="text-bg-"]):not([class*="bg-"]) {
+    background-color: var(--wx-secondary-bg);
+    color: var(--wx-secondary-color);
+}
+
 /* sidebar divider */
 .wx-sidebar .wx-sidebar-divider {
     border-bottom: 1px solid #ececec;

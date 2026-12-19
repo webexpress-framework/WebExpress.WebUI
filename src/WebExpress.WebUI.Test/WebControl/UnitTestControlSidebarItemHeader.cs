@@ -114,6 +114,59 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
+        /// Tests the badge property of the sidebar item header control.
+        /// </summary>
+        [Theory]
+        [InlineData(null, @"<div class=""wx-sidebar-header""></div>")]
+        [InlineData("", @"<div class=""wx-sidebar-header""></div>")]
+        [InlineData("abstract", @"<div class=""wx-sidebar-header"" data-badge=""abstract""></div>")]
+        [InlineData("webexpress.WebUI:plugin.name", @"<div class=""wx-sidebar-header"" data-badge=""WebExpress.WebUI""></div>")]
+        public void Badge(string badge, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlSidebarItemHeader()
+            {
+                Badge = _ => badge
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
+        /// Tests the badge color property of the sidebar item header control; without a
+        /// badge the color is not emitted.
+        /// </summary>
+        [Theory]
+        [InlineData("1", TypeColorBackgroundBadge.Default, @"<div class=""wx-sidebar-header"" data-badge=""1""></div>")]
+        [InlineData("1", TypeColorBackgroundBadge.Secondary, @"<div class=""wx-sidebar-header"" data-badge=""1"" data-badge-color=""text-bg-secondary""></div>")]
+        [InlineData(null, TypeColorBackgroundBadge.Secondary, @"<div class=""wx-sidebar-header""></div>")]
+        public void BadgeColor(string badge, TypeColorBackgroundBadge color, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlSidebarItemHeader()
+            {
+                Badge = _ => badge,
+                BadgeColor = _ => new PropertyColorBackgroundBadge(color)
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
         /// Tests the disabled property of the sidebar item header control.
         /// </summary>
         [Theory]

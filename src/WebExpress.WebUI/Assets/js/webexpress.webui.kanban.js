@@ -67,6 +67,9 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
     // seeded from the loaded board (REST) or the static data-filter attribute
     _filter = "";
     _settingsDialog = null;
+    // the wql service ({ baseUri }) the filter prompts of the settings dialogs ask for
+    // suggestions; set by the data-bound board, null leaves the prompt highlighting only
+    _filterService = null;
     // aborts the inline swimlane rename in progress, or null
     _activeSwimlaneEdit = null;
 
@@ -2010,7 +2013,8 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
                 current.filter = settings.filter;
                 this._dispatchSwimlaneChange();
             },
-            this._i18n("webexpress.webui:kanban.settings.swimlane.title", "Swimlane settings")
+            this._i18n("webexpress.webui:kanban.settings.swimlane.title", "Swimlane settings"),
+            this._filterService
         );
     }
 
@@ -2046,7 +2050,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
         this._settingsDialog.open(settings, () => {
             this._filter = settings.filter;
             this._dispatchBoardSettings();
-        });
+        }, null, this._filterService);
     }
 
     /**

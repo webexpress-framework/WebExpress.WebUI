@@ -29,8 +29,8 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
         this._last = { sort: null, group: null, hierarchy: null };
         // the facets the user decided - none included - which a default no longer overrides
         this._chosen = new Set();
-        // the options the user starred per facet, read from the storage on first use
-        this._starred = null;
+        // the options the user marked as favorites per facet, read from the storage on first use
+        this._favorites = null;
         this._storageKey = scope ? `wx_quickbar:${scope}` : "wx_quickbar";
         this._saveTimer = null;
         this._debounceTime = 300;
@@ -350,64 +350,67 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
     }
 
     /**
-     * Answers whether the user starred an option.
+     * Answers whether the user marked an option as favorite.
      * @param {string} facet - "sort", "group" or "hierarchy".
      * @param {string} id - The option id.
-     * @returns {boolean} True when the option is starred.
+     * @returns {boolean} True when the option is a favorite.
      */
-    isStarred(facet, id) {
-        return this._starredOf(facet).has(String(id));
+    isFavorite(facet, id) {
+        return this._favoritesOf(facet).has(String(id));
     }
 
     /**
-     * Returns the ids of the options the user starred, in the order they were starred. An id
+     * Returns the ids of the user's favorite options, in the order they were marked. An id
      * the bar no longer offers stays remembered and is simply not listed.
      * @param {string} facet - "sort", "group" or "hierarchy".
      * @returns {Array<string>} The ids.
      */
-    getStarred(facet) {
-        return Array.from(this._starredOf(facet));
+    getFavorites(facet) {
+        return Array.from(this._favoritesOf(facet));
     }
 
     /**
-     * Stars an option or takes its star away, and remembers the choice across visits. A star
-     * changes how a menu lists the option, not the arrangement, so no change is announced.
+     * Marks an option as favorite or removes it from the favorites, and remembers the choice
+     * across visits. A favorite changes how a menu lists the option, not the arrangement, so no
+     * change is announced.
      * @param {string} facet - "sort", "group" or "hierarchy".
      * @param {string} id - The option id.
-     * @returns {boolean} Whether the option is starred now.
+     * @returns {boolean} Whether the option is a favorite now.
      */
-    toggleStar(facet, id) {
-        const starred = this._starredOf(facet);
+    toggleFavorite(facet, id) {
+        const favorites = this._favoritesOf(facet);
         const key = String(id);
 
-        if (starred.has(key)) {
-            starred.delete(key);
+        if (favorites.has(key)) {
+            favorites.delete(key);
         } else {
-            starred.add(key);
+            favorites.add(key);
         }
 
         this._scheduleSave();
 
-        return starred.has(key);
+        return favorites.has(key);
     }
 
     /**
-     * Returns the starred ids of a facet, reading every facet's from the storage once.
+     * Returns the favorite ids of a facet, reading every facet's from the storage once.
+     * Preferences saved before the favorites were named so are read from `starred`.
      * @param {string} facet - The facet.
-     * @returns {Set<string>} The starred ids.
+     * @returns {Set<string>} The favorite ids.
      */
-    _starredOf(facet) {
-        if (!this._starred) {
-            const saved = this._readState().starred;
-            this._starred = {};
+    _favoritesOf(facet) {
+        if (!this._favorites) {
+            const state = this._readState();
+            const saved = state.favorites || state.starred;
+            this._favorites = {};
 
             for (const name of ArrangeRegistry.FACETS) {
                 const ids = saved && Array.isArray(saved[name]) ? saved[name] : [];
-                this._starred[name] = new Set(ids.filter((x) => typeof x === "string"));
+                this._favorites[name] = new Set(ids.filter((x) => typeof x === "string"));
             }
         }
 
-        return this._starred[facet] || new Set();
+        return this._favorites[facet] || new Set();
     }
 
     /**
@@ -514,19 +517,19 @@ webexpress.webui.ArrangeRegistry = new class ArrangeRegistry {
             state.last = last;
         }
 
-        // the stars are read before they are written, so a save never drops them
-        const starred = {};
+        // the favorites are read before they are written, so a save never drops them
+        const favorites = {};
 
         for (const facet of ArrangeRegistry.FACETS) {
-            const ids = Array.from(this._starredOf(facet));
+            const ids = Array.from(this._favoritesOf(facet));
 
             if (ids.length) {
-                starred[facet] = ids;
+                favorites[facet] = ids;
             }
         }
 
-        if (Object.keys(starred).length) {
-            state.starred = starred;
+        if (Object.keys(favorites).length) {
+            state.favorites = favorites;
         }
 
         webexpress.webui.LocalStorage.setJson(this._storageKey, state);

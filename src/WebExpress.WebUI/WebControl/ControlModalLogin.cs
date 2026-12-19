@@ -91,17 +91,13 @@ namespace WebExpress.WebUI.WebControl
         /// <returns>An HTML node representing the rendered control.</returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            var title = Header?.Invoke(renderContext);
             var size = Size?.Invoke(renderContext) ?? TypeModalSize.Default;
             var closeLabel = CloseLabel?.Invoke(renderContext);
             var scrollable = Scrollable?.Invoke(renderContext) ?? true;
             var autoShow = (AutoShow?.Invoke(renderContext) ?? false) ||
                 renderContext.Request?.GetParameter("wx-auth-error") is not null;
 
-            var header = new HtmlElementTextContentDiv(new HtmlText(I18N.Translate(renderContext, title)))
-            {
-                Class = "wx-modal-header"
-            };
+            var header = RenderHeader(renderContext, visualTree);
 
             // the login leads the content; what a page adds - a hint, a link to a
             // password reset - reads below the fields

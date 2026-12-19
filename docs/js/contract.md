@@ -82,6 +82,15 @@ The state of a field is five properties. Each is answered by the control when it
 - A control may implement `dirty`, `markPristine()` and `reset()` itself. Its own `markPristine` must not call `Field.markPristine(this)`, which would hand the call back to it.
 - A form is dirty while what it would send differs from what it was rendered with, last loaded or last saved (`RestFormCtrl.dirty`).
 
+## Changed Fields
+
+`webexpress.webui.ChangedFields` marks the box of every field of a form whose value differs from its baseline with the class `wx-changed`, which tints it with the primary colour (`--wx-form-changed-bg` in a theme). A box is an element of the class `form-control` or `form-select` inside a `form`. Whether it was changed is answered by `Field.isDirty`: of the control around the box when it is a field of the same form, else of the native input, select or textarea. A value changed back to its baseline loses the mark. Disabled and read-only fields, checkboxes, radios, the title input of a dialog header (`wx-modal-title-input`) and filters inside a dropdown are never marked. Neither is anything of a control that edits content rather than holding a value - the wysiwyg editor, the code, spreadsheet and graph editors, the condition builders, the comment composer - nor of an element marked `data-wx-changed="off"`; an application excludes a control of its own with `ChangedFields.exclude("<class it is adopted by>")`, which covers controls derived from it as well.
+
+- The baseline of a control is taken when the controller creates it, that of a native field when the marker first looks at it, which is when the field appears. A form that fills its fields in code takes the baseline of every field, native ones included, once it is done (`RestFormCtrl.markPristine()`), so loaded values are no change.
+- The marks follow `input`, `change`, `CHANGE_VALUE_EVENT` and `SAVED_EVENT`, a form's `reset`, added content and changes of a `value`, `disabled` or `readonly` attribute, judged once per frame. A control therefore needs nothing beyond the change rule above.
+- A container that writes native fields in code without an event announces the change on itself afterwards, as the REST form does after loading and resetting; the whole form is judged again.
+- `ChangedFields.refresh(element)` judges a form or the forms inside an element at once.
+
 ## Saving
 
 A saving control stores data itself, in these steps; one an application saves in code offers them as `save()`:

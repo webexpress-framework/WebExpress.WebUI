@@ -171,3 +171,14 @@
 
 .wx-login { background: var(--wx-tertiary-bg); color: var(--wx-body-color); }
 .wx-login > .card { background: var(--wx-body-bg); color: var(--wx-body-color); }
+
+/* a field of a form whose value was changed (marked by webexpress.webui.ChangedFields) is
+   tinted with the primary colour, so what is about to be saved stands apart from what was
+   loaded. A theme sets --wx-form-changed-bg to choose its own tint. The selector carries the
+   weight of three classes and this sheet loads after the controls' sheets, so the tint wins
+   over the background a control (a date picker in the dark theme, say) gives its box; a
+   focused field keeps the tint, a disabled one shows its own state */
+.form-control.wx-changed:not(:disabled),
+.form-select.wx-changed:not(:disabled) {
+    background-color: var(--wx-form-changed-bg, color-mix(in srgb, var(--wx-primary) 10%, var(--wx-body-bg)));
+}

@@ -62,3 +62,4 @@ A contribution is shown while its source has a box: once the source or one of it
 
 - [View](view.md): `data-switch-target` places the toolbar with the switch (`ControlView.SwitchTarget`).
 - [Kanban](kanban.md) and the dashboard: `data-menu-target` places the board `…` menu (`ControlDataKanban.MenuTarget`, `ControlDataDashboard.MenuTarget`), behind the view switch.
+- The scrum backlog (WebApp): `data-menu-target` places its `…` menu (`ControlDataScrumBacklog.MenuTarget`: create a sprint, edit and complete the active sprint or start the next planned one) and drops the toolbar row above the sprints; without the target the row stays.

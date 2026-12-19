@@ -11,6 +11,26 @@ namespace WebExpress.WebUI.Test.WebSpreadsheet
     public class UnitTestSpreadsheetWorkbook
     {
         /// <summary>
+        /// Tests that a sheet built in code as JSON nodes keeps its dimensions and sizes, which
+        /// such nodes hold as integers rather than as parsed numbers.
+        /// </summary>
+        [Fact]
+        public void SheetFromCreatedNodesKeepsItsDimensions()
+        {
+            var sheet = SpreadsheetSheet.FromJson(new JsonObject
+            {
+                ["name"] = "Plan",
+                ["rowCount"] = 5,
+                ["colCount"] = 3,
+                ["cols"] = new JsonObject { ["0"] = new JsonObject { ["size"] = 120 } }
+            });
+
+            Assert.Equal(5, sheet.RowCount);
+            Assert.Equal(3, sheet.ColumnCount);
+            Assert.Equal(120, sheet.ColumnWidths[0]);
+        }
+
+        /// <summary>
         /// Tests that column letters and indices convert both ways.
         /// </summary>
         [Theory]

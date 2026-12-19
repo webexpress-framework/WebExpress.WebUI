@@ -936,6 +936,10 @@ legend {
     border-radius: var(--wx-border-radius) !important;
 }
 
+.rounded-0 {
+    border-radius: 0 !important;
+}
+
 .rounded-circle {
     border-radius: 50% !important;
 }
@@ -2708,6 +2712,14 @@ legend {
 
 .border-top-0 {
     border-top: 0 !important;
+}
+
+.border-start-0 {
+    border-left: 0 !important;
+}
+
+.border-end-0 {
+    border-right: 0 !important;
 }
 
 .form-range:focus-visible {
