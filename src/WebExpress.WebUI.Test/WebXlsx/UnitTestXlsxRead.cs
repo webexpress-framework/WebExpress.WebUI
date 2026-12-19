@@ -166,6 +166,33 @@ namespace WebExpress.WebUI.Test.WebXlsx
         }
 
         /// <summary>
+        /// Tests that a sheet whose name the control would trim keeps its references: a sheet
+        /// named as the control accepts keeps its name, the other one gets a free name, and
+        /// formulas, defined names and lists follow it.
+        /// </summary>
+        [Fact]
+        public void ReferencesFollowSheetsRenamedOnImport()
+        {
+            var workbook = new XlsxWorkbook();
+            var padded = workbook.AddWorksheet(" Sales ");
+            var plain = workbook.AddWorksheet("Sales");
+            padded["A1"].Value = "padded";
+            padded["A2"].Value = "x";
+            plain["A1"].Value = "plain";
+            plain["B1"].Formula = "' Sales '!A1&Sales!A1";
+            plain.AddDataValidation(new XlsxDataValidation("C1") { Type = XlsxDataValidationType.List, Formula1 = "' Sales '!$A$2" });
+            workbook.DefineName("First", "' Sales '!$A$1");
+
+            var read = XlsxWorkbook.ReadSpreadsheet(workbook.ToArray());
+
+            Assert.Equal(new[] { "Sheet1", "Sales" }, read.Sheets.Select(x => x.Name));
+            Assert.Equal("='Sheet1'!A1&Sales!A1", read["Sales"]["B1"].Formula);
+            Assert.Equal("'Sheet1'!$A$1", read.Names["First"]);
+            Assert.Equal("list", read["Sales"]["C1"].Type);
+            Assert.Contains("x", read["Sales"]["C1"].Meta.ToJsonString());
+        }
+
+        /// <summary>
         /// Tests that a formula shared down a column and across a row reaches every cell with
         /// its references moved, and that newer functions lose their prefixes.
         /// </summary>

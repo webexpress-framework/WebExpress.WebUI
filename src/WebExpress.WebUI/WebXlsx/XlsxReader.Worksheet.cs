@@ -242,7 +242,7 @@ namespace WebExpress.WebUI.WebXlsx
         /// <param name="column">The zero-based column of the cell.</param>
         /// <param name="shared">The shared formulas read so far.</param>
         /// <returns>The formula starting with "=", or null.</returns>
-        private static string ReadFormula(XElement element, int row, int column, Dictionary<string, (int Row, int Column, string Formula)> shared)
+        private string ReadFormula(XElement element, int row, int column, Dictionary<string, (int Row, int Column, string Formula)> shared)
         {
             if (element is null || Attribute(element, "t") == "dataTable")
             {
@@ -269,19 +269,19 @@ namespace WebExpress.WebUI.WebXlsx
         }
 
         /// <summary>
-        /// Prefixes a formula with "=", as the control writes it; one beyond its length limit
-        /// is dropped and the cell keeps its last value.
+        /// Prefixes a formula with "=", as the control writes it, and refers to the sheets by the
+        /// names they got; one beyond its length limit is dropped and the cell keeps its last value.
         /// </summary>
         /// <param name="text">The formula without "=".</param>
         /// <returns>The formula, or null.</returns>
-        private static string Formula(string text)
+        private string Formula(string text)
         {
             if (string.IsNullOrWhiteSpace(text))
             {
                 return null;
             }
 
-            var formula = "=" + text.Trim();
+            var formula = "=" + RenameSheets(text.Trim());
 
             return formula.Length <= 8192 ? formula : null;
         }
@@ -504,7 +504,8 @@ namespace WebExpress.WebUI.WebXlsx
             var reference = source.TrimStart('=');
             var named = _workbook.Names.FirstOrDefault(n => string.Equals(n.Key, reference, StringComparison.OrdinalIgnoreCase)).Value;
 
-            XlsxReference.SplitSheet(named ?? reference, out var sheetName, out var range);
+            // a defined name already refers to the sheets by the names they got
+            XlsxReference.SplitSheet(named ?? RenameSheets(reference), out var sheetName, out var range);
 
             var target = sheetName is null ? sheet : _workbook.GetSheet(sheetName);
             var options = new List<string>();

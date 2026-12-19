@@ -47,6 +47,9 @@ namespace WebExpress.WebUI.WebXlsx
         private long _budget;
         private int _cells;
         private bool _date1904;
+        private readonly Dictionary<string, string> _sheetNames = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _sheetNamesLoose = new(StringComparer.OrdinalIgnoreCase);
+        private bool _sheetsRenamed;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -207,17 +210,22 @@ namespace WebExpress.WebUI.WebXlsx
             var tabs = new List<SpreadsheetSheet>();
             var parts = new List<(SpreadsheetSheet Sheet, string Path)>();
 
-            foreach (var element in Children(Child(root, "sheets"), "sheet"))
-            {
-                var relationship = relationships.FirstOrDefault(r => r.Id == RelationshipId(element));
+            var worksheets = Children(Child(root, "sheets"), "sheet")
+                .Select(x => (Element: x, Relationship: relationships.FirstOrDefault(r => r.Id == RelationshipId(x))))
+                .Select(x => (x.Element, Relationship: x.Relationship is not null && IsType(x.Relationship.Type, "worksheet") ? x.Relationship : null))
+                .ToList();
+            var names = SheetNames([.. worksheets.Where(x => x.Relationship is not null).Select(x => Attribute(x.Element, "name"))]);
+            var index = 0;
 
-                if (relationship is null || !IsType(relationship.Type, "worksheet"))
+            foreach (var (element, relationship) in worksheets)
+            {
+                if (relationship is null)
                 {
                     tabs.Add(null);
                     continue;
                 }
 
-                var sheet = new SpreadsheetSheet(SheetName(Attribute(element, "name")))
+                var sheet = new SpreadsheetSheet(names[index++])
                 {
                     Hidden = Attribute(element, "state") is "hidden" or "veryHidden"
                 };
@@ -258,21 +266,60 @@ namespace WebExpress.WebUI.WebXlsx
         }
 
         /// <summary>
-        /// Returns a sheet name the spreadsheet accepts; a name it refuses or that is taken
-        /// becomes the next free "SheetN", as when the client reads a workbook.
+        /// Returns the names the sheets get, in their order, and notes which name of the file
+        /// became which, so formulas, defined names and lists follow a renamed sheet. A name the
+        /// spreadsheet accepts as written is kept; only then are the others trimmed, as the
+        /// control trims a name, and a name it still refuses or that is taken becomes the next
+        /// free "SheetN", as when the client reads a workbook.
         /// </summary>
-        /// <param name="name">The name in the file.</param>
-        /// <returns>The name.</returns>
-        private string SheetName(string name)
+        /// <param name="written">The names in the file, of the worksheets only.</param>
+        /// <returns>The names.</returns>
+        private string[] SheetNames(IReadOnlyList<string> written)
         {
-            var candidate = name?.Trim();
+            // the workbook holds no sheet yet, so it judges the form of a name alone
+            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var names = written.Select(x => x is not null && x == x.Trim() && _workbook.IsValidSheetName(x) && taken.Add(x) ? x : null).ToArray();
 
-            for (var n = _workbook.Sheets.Count + 1; !_workbook.IsValidSheetName(candidate); n++)
+            for (var i = 0; i < names.Length; i++)
             {
-                candidate = "Sheet" + n.ToString(CultureInfo.InvariantCulture);
+                var candidate = written[i]?.Trim();
+
+                for (var n = i + 1; names[i] is null; n++)
+                {
+                    if (_workbook.IsValidSheetName(candidate) && taken.Add(candidate))
+                    {
+                        names[i] = candidate;
+                    }
+
+                    candidate = "Sheet" + n.ToString(CultureInfo.InvariantCulture);
+                }
+
+                if (written[i] is not null)
+                {
+                    // the first sheet of a name wins, as Excel itself refuses a second one
+                    _sheetNames.TryAdd(written[i], names[i]);
+                    _sheetNamesLoose.TryAdd(written[i], names[i]);
+                }
             }
 
-            return candidate;
+            _sheetsRenamed = _sheetNames.Any(x => x.Key != x.Value);
+
+            return names;
+        }
+
+        /// <summary>
+        /// Refers to the sheets of a formula or a reference by the names they got.
+        /// </summary>
+        /// <param name="formula">The formula or reference, as written in the file.</param>
+        /// <returns>The formula; unchanged when no sheet was renamed.</returns>
+        private string RenameSheets(string formula)
+        {
+            if (!_sheetsRenamed)
+            {
+                return formula;
+            }
+
+            return XlsxFormula.RenameSheets(formula, x => _sheetNames.GetValueOrDefault(x) ?? _sheetNamesLoose.GetValueOrDefault(x));
         }
 
         /// <summary>
@@ -285,7 +332,7 @@ namespace WebExpress.WebUI.WebXlsx
         {
             var names = Children(Child(root, "definedNames"), "definedName")
                 .Where(n => !Flag(n, "hidden"))
-                .Select(n => (Name: Attribute(n, "name"), Scoped: Attribute(n, "localSheetId") is not null, Reference: XlsxFormula.Translate(n.Value.Trim().TrimStart('='), 0, 0)))
+                .Select(n => (Name: Attribute(n, "name"), Scoped: Attribute(n, "localSheetId") is not null, Reference: RenameSheets(XlsxFormula.Translate(n.Value.Trim().TrimStart('='), 0, 0))))
                 .Where(n => n.Name is not null && !n.Name.StartsWith("_xlnm.", StringComparison.OrdinalIgnoreCase) && SpreadsheetWorkbook.IsValidName(n.Name))
                 .Where(n => n.Reference.Length is > 0 and <= 1000)
                 .ToList();
