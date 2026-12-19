@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Net;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebHtml.Parser;
 using WebExpress.WebUI.WebPdf.Element;
@@ -100,7 +99,7 @@ namespace WebExpress.WebUI.WebPdf
             // inline content cannot be split around a picture, so it is named instead
             return result
                 .Select(x => x is ImagePlaceholder p
-                    ? new PdfInlineElementText($"[{(string.IsNullOrWhiteSpace(p.Image.Alt) ? "Image" : WebUtility.HtmlDecode(p.Image.Alt))}]", style with { Italic = true })
+                    ? new PdfInlineElementText($"[{(string.IsNullOrWhiteSpace(p.Image.Alt) ? "Image" : p.Image.Alt)}]", style with { Italic = true })
                     : x)
                 .ToList();
         }
@@ -289,7 +288,7 @@ namespace WebExpress.WebUI.WebPdf
         private static string PluginName(HtmlElement element, HashSet<string> classes)
         {
             return classes.Contains("wx-plugin") && element.GetUserAttribute("data-plugin") is { Length: > 0 } name
-                ? WebUtility.HtmlDecode(name)
+                ? name
                 : null;
         }
 
@@ -307,7 +306,7 @@ namespace WebExpress.WebUI.WebPdf
                 .OfType<HtmlAttribute>()
                 .Where(x => x.Name?.Length > prefix.Length && x.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .GroupBy(x => x.Name[prefix.Length..], StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => WebUtility.HtmlDecode(g.First().Value ?? ""), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(g => g.Key, g => g.First().Value ?? "", StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -531,7 +530,7 @@ namespace WebExpress.WebUI.WebPdf
                 HtmlElementTextSemanticsSup => style with { Superscript = true },
                 HtmlElementTextSemanticsSub => style with { Subscript = true },
                 HtmlElementTextSemanticsSmall => style with { Scale = style.Scale * 0.85f },
-                HtmlElementTextSemanticsA link => style with { Link = WebUtility.HtmlDecode(link.Href ?? ""), Underline = true },
+                HtmlElementTextSemanticsA link => style with { Link = link.Href ?? "", Underline = true },
                 _ => style
             };
         }
@@ -704,7 +703,7 @@ namespace WebExpress.WebUI.WebPdf
         /// <returns>The picture block.</returns>
         private static PdfBlockElementImage ConvertImage(HtmlElementMultimediaImg image, Css css, Context context)
         {
-            return new PdfBlockElementImage(WebUtility.HtmlDecode(image.Src ?? ""), WebUtility.HtmlDecode(image.Alt ?? ""))
+            return new PdfBlockElementImage(image.Src ?? "", image.Alt ?? "")
             {
                 Width = css.Width ?? (image.Width > 0 ? image.Width * 0.75f : null),
                 Height = css.Height ?? (image.Height > 0 ? image.Height * 0.75f : null),
@@ -837,7 +836,7 @@ namespace WebExpress.WebUI.WebPdf
             {
                 var declarations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-                foreach (var declaration in WebUtility.HtmlDecode(style ?? "").Split(';'))
+                foreach (var declaration in (style ?? "").Split(';'))
                 {
                     var colon = declaration.IndexOf(':');
 
