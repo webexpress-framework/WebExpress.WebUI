@@ -266,5 +266,76 @@ namespace WebExpress.WebUI.WebXlsx
 
             return false;
         }
+
+        /// <summary>
+        /// Determines whether a format shows a number as a day of the calendar, with or without
+        /// its time, rather than as a time or a duration alone. Only a day depends on the date
+        /// system of a workbook: a duration such as [h]:mm of 0.5 is twelve hours in either.
+        /// </summary>
+        /// <param name="code">The format code.</param>
+        /// <returns>True when the code holds a day, a month or a year.</returns>
+        internal static bool IsCalendarFormat(string code)
+        {
+            if (string.IsNullOrEmpty(code))
+            {
+                return false;
+            }
+
+            var time = false;
+            var shortM = false;
+
+            for (var i = 0; i < code.Length; i++)
+            {
+                var ch = char.ToLowerInvariant(code[i]);
+
+                switch (ch)
+                {
+                    case '"':
+                        i = code.IndexOf('"', i + 1) is var end and >= 0 ? end : code.Length;
+                        break;
+                    case '\\' or '_' or '*':
+                        i++;
+                        break;
+                    case '[':
+                        // elapsed time is a time; colors, conditions and locales name nothing
+                        var close = code.IndexOf(']', i + 1);
+                        var bracket = close > i ? code[(i + 1)..close].ToLowerInvariant() : "";
+                        time |= bracket.Length > 0 && bracket.Trim('h', 'm', 's').Length == 0;
+                        i = close > i ? close : code.Length;
+                        break;
+                    case 'a' when string.Compare(code, i, "AM/PM", 0, 5, StringComparison.OrdinalIgnoreCase) == 0:
+                        i += 4;
+                        break;
+                    case 'a' when string.Compare(code, i, "A/P", 0, 3, StringComparison.OrdinalIgnoreCase) == 0:
+                        i += 2;
+                        break;
+                    case 'd' or 'y':
+                        return true;
+                    case 'h' or 's':
+                        time = true;
+                        break;
+                    case 'm':
+                        var run = 1;
+
+                        while (i + run < code.Length && char.ToLowerInvariant(code[i + run]) == 'm')
+                        {
+                            run++;
+                        }
+
+                        // three letters and more spell the month
+                        if (run >= 3)
+                        {
+                            return true;
+                        }
+
+                        shortM = true;
+                        i += run - 1;
+                        break;
+                }
+            }
+
+            // one or two letters are the minutes beside an hour or a second, else the month
+            return shortM && !time;
+        }
     }
 }

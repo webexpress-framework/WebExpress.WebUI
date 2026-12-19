@@ -143,6 +143,29 @@ namespace WebExpress.WebUI.Test.WebXlsx
         }
 
         /// <summary>
+        /// Tests that a 1904 workbook moves its dates to the 1900 system of the control, but not
+        /// a time or a duration, which counts from no day.
+        /// </summary>
+        [Fact]
+        public void DurationsOfThe1904SystemKeepTheirValue()
+        {
+            var workbook = new XlsxWorkbook { Date1904 = true };
+            var sheet = workbook.AddWorksheet("Data");
+            sheet["A1"].Value = 0.5;
+            sheet["A1"].Style = new XlsxStyle { NumberFormat = "[h]:mm:ss" };
+            sheet["A2"].Value = 0.5;
+            sheet["A2"].Style = new XlsxStyle { NumberFormat = "hh:mm" };
+            sheet["A3"].Value = 1.0;
+            sheet["A3"].Style = new XlsxStyle { NumberFormat = "dd.mm.yyyy" };
+
+            var read = XlsxWorkbook.ReadSpreadsheet(workbook.ToArray())["Data"];
+
+            Assert.Equal(0.5, read.GetValue("A1"));
+            Assert.Equal(0.5, read.GetValue("A2"));
+            Assert.Equal(1463.0, read.GetValue("A3"));
+        }
+
+        /// <summary>
         /// Tests that a formula shared down a column and across a row reaches every cell with
         /// its references moved, and that newer functions lose their prefixes.
         /// </summary>

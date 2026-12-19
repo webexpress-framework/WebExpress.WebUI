@@ -33,7 +33,7 @@ namespace WebExpress.WebUI.WebXlsx
         private readonly string[] _theme = ["FFFFFF", "000000", "E7E6E6", "44546A", "4472C4", "ED7D31", "A5A5A5", "FFC000", "5B9BD5", "70AD47", "0563C1", "954F72"];
         private string[] _palette = _defaultPalette;
         private readonly List<SpreadsheetStyle> _styles = [];
-        private readonly List<bool> _dateStyles = [];
+        private readonly List<bool> _calendarStyles = [];
 
         /// <summary>
         /// Reads the colors of the theme.
@@ -143,7 +143,7 @@ namespace WebExpress.WebUI.WebXlsx
 
                 // reading through the validation of the control drops what it would refuse
                 _styles.Add(SpreadsheetStyle.FromJson(style.ToJson()));
-                _dateStyles.Add(XlsxNumberFormat.IsDateFormat(style.NumberFormat));
+                _calendarStyles.Add(XlsxNumberFormat.IsCalendarFormat(style.NumberFormat));
             }
         }
 
@@ -159,11 +159,11 @@ namespace WebExpress.WebUI.WebXlsx
         }
 
         /// <summary>
-        /// Determines whether a cell format shows numbers as dates.
+        /// Determines whether a cell format shows numbers as days of the calendar.
         /// </summary>
         /// <param name="index">The index of the cell format.</param>
-        /// <returns>True for a date or time format.</returns>
-        private bool IsDateStyle(int index) => index >= 0 && index < _dateStyles.Count && _dateStyles[index];
+        /// <returns>True for a date format, with or without a time; false for a time or a duration alone.</returns>
+        private bool IsCalendarStyle(int index) => index >= 0 && index < _calendarStyles.Count && _calendarStyles[index];
 
         /// <summary>
         /// Reads a font into the font properties of a style.

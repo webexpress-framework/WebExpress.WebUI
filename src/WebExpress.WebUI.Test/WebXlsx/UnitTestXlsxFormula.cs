@@ -55,5 +55,28 @@ namespace WebExpress.WebUI.Test.WebXlsx
         {
             Assert.Equal(expected, XlsxNumberFormat.IsDateFormat(code));
         }
+
+        /// <summary>
+        /// Tests that only formats naming a day, a month or a year count as days of the calendar,
+        /// while a time of day or a duration does not.
+        /// </summary>
+        [Theory]
+        [InlineData("dd.mm.yyyy", true)]
+        [InlineData("yyyy-mm-dd hh:mm", true)]
+        [InlineData("mmm", true)]
+        [InlineData("mmmm yy", true)]
+        [InlineData("m", true)]
+        [InlineData("[h]:mm:ss", false)]
+        [InlineData("[mm]:ss", false)]
+        [InlineData("hh:mm", false)]
+        [InlineData("mm:ss", false)]
+        [InlineData("[$-409]h:mm AM/PM", false)]
+        [InlineData("\"day \"0", false)]
+        [InlineData("General", false)]
+        [InlineData(null, false)]
+        public void CalendarFormatsAreRecognized(string code, bool expected)
+        {
+            Assert.Equal(expected, XlsxNumberFormat.IsCalendarFormat(code));
+        }
     }
 }

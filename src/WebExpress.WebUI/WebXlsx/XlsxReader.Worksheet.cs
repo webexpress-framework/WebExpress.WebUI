@@ -199,8 +199,9 @@ namespace WebExpress.WebUI.WebXlsx
                 "b" => raw is null ? null : raw is "1" or "true",
                 "e" => raw is null ? null : Limit(raw, 16),
                 "d" => IsoDate(raw, cell),
-                // a 1904 workbook counts days from 1904; the control, like Excel by default, from 1900
-                _ => Number(raw) is double number ? (_date1904 && IsDateStyle(styleIndex) ? number + 1462 : number) : null
+                // a 1904 workbook counts days from 1904; the control, like Excel by default, from 1900.
+                // a time or a duration counts from no day, so it keeps its value
+                _ => Number(raw) is double number ? (_date1904 && IsCalendarStyle(styleIndex) ? number + 1462 : number) : null
             };
 
             var formula = ReadFormula(Child(element, "f"), row, column, shared);
