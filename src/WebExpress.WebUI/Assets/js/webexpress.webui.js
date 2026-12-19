@@ -3781,9 +3781,19 @@ webexpress.webui.NativeMenu = class {
             menu.addEventListener("toggle", (event) => { if (event.target === menu) { describe(); } });
         }
         // tabbing out of a menu leaves it open behind the focus otherwise; a null relatedTarget
-        // is a click on a non-focusable spot inside the menu, not a departure
+        // is a click on a non-focusable spot inside the menu, not a departure. Neither is a
+        // focus change a press inside the menu caused: a click on its scrollbar or on a header
+        // hands the focus to the nearest focusable ancestor of the spot - which, for a menu in a
+        // tab pane (tabindex 0) or another focusable container, lies outside the menu. The mark
+        // lasts the task of the press, which is where the browser moves the focus
+        let pressed = false;
+        menu.addEventListener("pointerdown", () => {
+            pressed = true;
+            setTimeout(() => { pressed = false; });
+        });
         menu.addEventListener("focusout", (event) => {
             const next = event.relatedTarget;
+            if (pressed) { return; }
             if (next && !menu.contains(next) && next !== invoker && !invoker?.contains(next)) { this.hide(menu); }
         });
         menu.addEventListener("click", (event) => {

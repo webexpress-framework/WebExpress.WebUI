@@ -72,3 +72,20 @@ test("selection options do not submit the containing form", () => {
     assert.ok(option);
     assert.equal(option.type, "button");
 });
+
+test("a press inside a menu keeps it open although the focus moves to a focusable ancestor", async () => {
+    const { wx, document, createElement, host, menu } = setup();
+    // a tab pane carries tabindex 0, so a click on the menu's scrollbar or on a header - spots
+    // that take no focus - hands the focus to it, which lies outside the menu in the DOM
+    const pane = createElement("div");
+    pane.setAttribute("tabindex", "0");
+    document.body.appendChild(pane);
+    pane.appendChild(host);
+    wx.NativeMenu.show(menu);
+    menu.dispatchEvent({ type: "pointerdown" });
+    menu.dispatchEvent({ type: "focusout", relatedTarget: pane });
+    assert.equal(menu.matches(":popover-open"), true, "the press was inside the menu, not a departure");
+    await new Promise(resolve => setTimeout(resolve, 0));
+    menu.dispatchEvent({ type: "focusout", relatedTarget: pane });
+    assert.equal(menu.matches(":popover-open"), false, "without a press, focus on the pane leaves the menu");
+});
