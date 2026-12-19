@@ -471,7 +471,7 @@ namespace WebExpress.WebUI.WebSpreadsheet
                     continue;
                 }
 
-                if (entry["size"] is JsonValue s && s.TryGetValue<double>(out var size) && size >= 0)
+                if (SpreadsheetCell.FromNode(entry["size"]) is double size && size >= 0)
                 {
                     sizes[index] = (int)Math.Min(2000, Math.Round(size));
                 }
@@ -497,7 +497,7 @@ namespace WebExpress.WebUI.WebSpreadsheet
         /// <returns>The dimension.</returns>
         private static int Dimension(JsonNode node, int fallback, int max)
         {
-            return node is JsonValue v && v.TryGetValue<double>(out var d) && d >= 0 && d == Math.Floor(d) ? (int)Math.Min(d, max) : fallback;
+            return SpreadsheetCell.FromNode(node) is double d && d >= 0 && d == Math.Floor(d) ? (int)Math.Min(d, max) : fallback;
         }
 
         /// <summary>
