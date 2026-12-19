@@ -66,6 +66,47 @@ namespace WebExpress.WebUI.Test.WebXlsx
         }
 
         /// <summary>
+        /// Tests that a name the control accepts but that is longer than Excel allows is cut to a
+        /// name Excel accepts too: not ending on an apostrophe, not reserved, no half character.
+        /// </summary>
+        /// <param name="name">The name in the control.</param>
+        /// <param name="expected">The name in the workbook.</param>
+        [Theory]
+        [InlineData("Quarterly results 123456789012'24", "Quarterly results 123456789012")]
+        [InlineData("History" + "''''''''''''''''''''''''" + "x", "Sheet")]
+        [InlineData("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\U0001F600", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
+        public void LongSheetNamesAreCutToValidNames(string name, string expected)
+        {
+            var spreadsheet = new SpreadsheetWorkbook();
+            spreadsheet.Sheets.Add(new SpreadsheetSheet(name));
+
+            var workbook = XlsxWorkbook.FromSpreadsheet(spreadsheet);
+
+            Assert.Equal(expected, workbook.Worksheets.Single().Name);
+            Assert.NotEmpty(workbook.ToArray());
+        }
+
+        /// <summary>
+        /// Tests that a value built in code as a JSON node is written like one read from the
+        /// control, whatever number type it holds.
+        /// </summary>
+        [Fact]
+        public void CreatedJsonValuesAreConverted()
+        {
+            var spreadsheet = new SpreadsheetWorkbook();
+            var sheet = spreadsheet.AddSheet("Plan");
+            sheet.SetCell(0, 0, new SpreadsheetCell { Value = System.Text.Json.Nodes.JsonValue.Create(1) });
+            sheet.SetCell(0, 1, new SpreadsheetCell { Value = System.Text.Json.Nodes.JsonValue.Create(2.5m) });
+            sheet.SetCell(0, 2, new SpreadsheetCell { Value = System.Text.Json.Nodes.JsonValue.Create("text") });
+
+            var workbook = XlsxWorkbook.FromSpreadsheet(spreadsheet);
+
+            Assert.Equal(1d, workbook["Plan"]["A1"].Value);
+            Assert.Equal(2.5d, workbook["Plan"]["B1"].Value);
+            Assert.Equal("text", workbook["Plan"]["C1"].Value);
+        }
+
+        /// <summary>
         /// Tests that formulas and defined names follow a sheet whose name was cleaned, even one
         /// further on, while a name that is no sheet, a text and another workbook stay as written.
         /// </summary>

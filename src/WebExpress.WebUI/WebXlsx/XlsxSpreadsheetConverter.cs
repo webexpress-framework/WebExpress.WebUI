@@ -341,9 +341,7 @@ namespace WebExpress.WebUI.WebXlsx
         {
             return value switch
             {
-                JsonValue json when json.GetValueKind() == JsonValueKind.Number => json.GetValue<double>(),
-                JsonValue json when json.GetValueKind() == JsonValueKind.String => json.GetValue<string>(),
-                JsonValue json when json.GetValueKind() is JsonValueKind.True or JsonValueKind.False => json.GetValue<bool>(),
+                JsonValue json when json.GetValueKind() is JsonValueKind.Number or JsonValueKind.String or JsonValueKind.True or JsonValueKind.False => SpreadsheetCell.FromNode(json),
                 JsonNode node => node.GetValueKind() == JsonValueKind.Null ? null : node.ToJsonString(),
                 JsonElement element => element.ValueKind switch
                 {
@@ -403,22 +401,41 @@ namespace WebExpress.WebUI.WebXlsx
         {
             var cleaned = new string([.. (name ?? "").Select(x => ":\\/?*[]".Contains(x) || char.IsControl(x) ? '_' : x)]).Trim().Trim('\'');
 
+            // the cut may end the name on an apostrophe, or leave just "history", so both are
+            // checked on the name as it is written
+            cleaned = Cut(cleaned, XlsxWorkbook.MaxSheetNameLength).TrimEnd().TrimEnd('\'');
+
             if (cleaned.Length == 0 || cleaned.Equals("History", StringComparison.OrdinalIgnoreCase))
             {
                 cleaned = "Sheet";
             }
-
-            cleaned = cleaned.Length > XlsxWorkbook.MaxSheetNameLength ? cleaned[..XlsxWorkbook.MaxSheetNameLength] : cleaned;
 
             var candidate = cleaned;
 
             for (var n = 2; workbook.GetWorksheet(candidate) is not null; n++)
             {
                 var suffix = " (" + n.ToString(CultureInfo.InvariantCulture) + ")";
-                candidate = (cleaned.Length + suffix.Length > XlsxWorkbook.MaxSheetNameLength ? cleaned[..(XlsxWorkbook.MaxSheetNameLength - suffix.Length)] : cleaned) + suffix;
+                candidate = Cut(cleaned, XlsxWorkbook.MaxSheetNameLength - suffix.Length) + suffix;
             }
 
             return candidate;
+        }
+
+        /// <summary>
+        /// Shortens a text to a length without splitting a character made of two surrogates,
+        /// whose halves alone are no valid text in the workbook.
+        /// </summary>
+        /// <param name="text">The text.</param>
+        /// <param name="length">The largest length.</param>
+        /// <returns>The text, or its start.</returns>
+        private static string Cut(string text, int length)
+        {
+            if (text.Length <= length)
+            {
+                return text;
+            }
+
+            return text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)];
         }
 
         /// <summary>
