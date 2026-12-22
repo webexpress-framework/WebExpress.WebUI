@@ -2,8 +2,19 @@
  * Imports HTML at the input boundary. Only schema data reaches the editor model.
  */
 webexpress.webui.EditorHtml = class {
-    /** Escapes configuration in renderer templates before the browser can parse it. */
+    /**
+     * Renders an add-on. An add-on that builds elements (build) gets its configuration as it
+     * is; one that writes markup (renderer) gets it escaped, before the browser can parse it.
+     * @param {object} def - The add-on definition.
+     * @param {object} data - The configuration.
+     * @returns {DocumentFragment} The cleaned content.
+     */
     static widget(def, data) {
+        if (typeof def.build === "function") {
+            const built = document.createDocumentFragment();
+            built.appendChild(def.build(data));
+            return this.clean(built);
+        }
         const safe = {};
         for (const [key, value] of Object.entries(data)) safe[key] = String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         const template = document.createElement("template");
@@ -12,6 +23,20 @@ webexpress.webui.EditorHtml = class {
         const result = document.createDocumentFragment();
         while (fragment.firstChild) result.appendChild(fragment.firstChild);
         return result;
+    }
+    /**
+     * Returns the initial content of a container add-on as markup the editor reads.
+     * @param {object} def - The add-on definition.
+     * @param {object} data - The configuration.
+     * @returns {string} The markup.
+     */
+    static initial(def, data) {
+        if (typeof def.build === "function") {
+            const built = document.createElement("div");
+            built.appendChild(def.build(data || {}));
+            return built.innerHTML;
+        }
+        return typeof def.renderer === "function" ? def.renderer(data) : def.content || "";
     }
     /**
      * Removes executable markup from parsed, still inert HTML. Markup that is shown as it stands
@@ -145,7 +170,7 @@ webexpress.webui.EditorHtml = class {
             const def = webexpress.webui.EditorAddOns?.get(node.attrs.name);
             if (!def?.isContainer) continue;
             node.attrs.container = true;
-            if (!node.children.length) node.children = this.read(typeof def.renderer === "function" ? def.renderer(node.attrs.data) : def.content || "").nodes;
+            if (!node.children.length) node.children = this.read(this.initial(def, node.attrs.data)).nodes;
             changed = true;
         }
         return changed ? Model.validate(state) : state;

@@ -982,3 +982,15 @@ test("the first swimlane takes in every card, including those naming a lane that
     assert.equal(ctrl._cards[0].swimlaneId, ctrl._swimlanes[0].id);
     assert.equal(host.querySelectorAll(".wx-kanban-card").length, 1, "the card stays on the board");
 });
+
+test("a card shows its key and text as they are written", () => {
+    const runtime = load();
+    const { ctrl } = buildBoard(runtime, {});
+    const card = ctrl._buildCardElement
+        ? ctrl._buildCardElement({ id: "1", label: "L", key: "DEV-1", text: "<b>x</b>" }, null, null)
+        : null;
+
+    assert.ok(card);
+    const content = card.querySelector(".card-text");
+    assert.deepEqual(Array.from(content.childNodes).map((x) => x.textContent), ["DEV-1", "<b>x</b>"]);
+});

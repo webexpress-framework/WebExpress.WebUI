@@ -488,6 +488,8 @@ webexpress.webui.EditorAddOns.register("alert-box", {
 });
 ```
 
+A widget that shows data builds elements instead of markup: `build: (data) => Node` takes the place of `renderer`. Its texts are set as `textContent`, so nothing has to be encoded, and it receives the values of the document unchanged.
+
 AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion. A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; every other `type` becomes an input of that type.
 
 Semantic containers include Info, Warning, Error and Success. Their bodies support ordinary text editing, paragraphs, formatting and nested content. The `bodyClass` definition supplies presentation classes shared by the editor and reading view, keeping the alert appearance separate from authored text. The former Card Container is no longer offered in the catalog.

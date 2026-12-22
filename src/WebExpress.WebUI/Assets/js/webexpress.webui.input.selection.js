@@ -489,6 +489,20 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
     }
 
     /**
+     * Shows the content of an option: a node as it is, a string as sanitized markup.
+     * @param {HTMLElement} target - The element receiving the content.
+     * @param {Node|string} content - The content.
+     */
+    _showContent(target, content) {
+        if (content instanceof Node) {
+            // the list is drawn anew while the reader types, the option keeps its node
+            target.appendChild(content.cloneNode(true));
+        } else {
+            target.innerHTML = webexpress.webui.Html.sanitize(content);
+        }
+    }
+
+    /**
      * Renders the selection control options and current selection.
      */
     render() {
@@ -505,7 +519,7 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
             } else if (item.type === "header") {
                 const li = document.createElement("li");
                 li.className = "dropdown-header";
-                li.innerHTML = webexpress.webui.Html.sanitize(item.content);
+                this._showContent(li, item.content);
                 fragment.appendChild(li);
             } else {
                 const li = document.createElement("li");
@@ -522,7 +536,7 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
                 if (item.disabled) {
                     contentWrapper.setAttribute("disabled", "disabled");
                 }
-                contentWrapper.innerHTML = webexpress.webui.Html.sanitize(item.content);
+                this._showContent(contentWrapper, item.content || document.createTextNode(item.label ?? ""));
 
                 if (item.icon) {
                     const icon = document.createElement("i");

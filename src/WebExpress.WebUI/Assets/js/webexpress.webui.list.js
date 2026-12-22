@@ -1316,7 +1316,7 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
                         if (result instanceof Node) {
                             contentWrap.appendChild(result);
                         } else {
-                            contentWrap.innerHTML = String(result ?? "");
+                            contentWrap.textContent = String(result ?? "");
                         }
                     } catch (e) {
                         console.error("ListCtrl renderer error:", e);

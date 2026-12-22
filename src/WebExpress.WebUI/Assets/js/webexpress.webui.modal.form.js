@@ -326,8 +326,14 @@ webexpress.webui.ModalFormCtrl = class extends webexpress.webui.ModalPageCtrl {
         alert.className = "alert alert-danger wx-validation-alert";
         alert.role = "alert";
 
-        const text = errors.map(err => err.message).join("<br>");
-        alert.innerHTML = `<strong>${this._i18n("webexpress.webui:modal.form.correct", "Please correct the following:")}</strong><br>${text}`;
+        const intro = document.createElement("strong");
+        intro.textContent = this._i18n("webexpress.webui:modal.form.correct", "Please correct the following:");
+        alert.appendChild(intro);
+        // a message may quote what the user entered, so each one is a text
+        errors.forEach((error) => {
+            alert.appendChild(document.createElement("br"));
+            alert.appendChild(document.createTextNode(error.message ?? ""));
+        });
 
         errors.forEach(error => {
             const input = this._form.querySelector(`[name="${error.field}"]`);

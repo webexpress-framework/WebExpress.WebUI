@@ -354,6 +354,83 @@
 }
 
 /* --- Content Wrappers & Images --- */
+/* a value that runs an action reads like a link in the text of its cell */
+.wx-table-action.btn {
+    padding: 0;
+    border: 0;
+    vertical-align: baseline;
+    text-align: inherit;
+    text-decoration: none;
+}
+
+/* --- Chips --- */
+.wx-table-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+}
+
+.wx-table-chip {
+    --wx-chip-color: var(--wx-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.1rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--wx-chip-color) 30%, transparent);
+    border-radius: 999px;
+    font-size: 0.8125em;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--wx-chip-color);
+    background: color-mix(in srgb, var(--wx-chip-color) 12%, transparent);
+}
+
+.wx-table-chip::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--wx-chip-color);
+}
+
+.wx-table-chip-pictured::before {
+    content: none;
+}
+
+.wx-table-chip-image {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.15rem;
+    object-fit: contain;
+}
+
+.wx-table-chip-secondary { --wx-chip-color: var(--wx-secondary-color); }
+.wx-table-chip-success { --wx-chip-color: var(--wx-success); }
+.wx-table-chip-info { --wx-chip-color: var(--wx-info-text-emphasis); }
+.wx-table-chip-warning { --wx-chip-color: var(--wx-warning-text-emphasis); }
+.wx-table-chip-danger { --wx-chip-color: var(--wx-danger); }
+.wx-table-chip-custom { color: inherit; }
+
+/* --- Moments, codes and links --- */
+.wx-table-datetime {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.wx-table-code,
+.wx-table-link {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wx-table-code {
+    color: inherit;
+}
+
 .wx-cell-content {
     display: flex;
     align-items: center;

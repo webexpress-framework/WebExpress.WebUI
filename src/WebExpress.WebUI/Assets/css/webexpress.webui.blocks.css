@@ -1,0 +1,372 @@
+/*
+ * Block editor.
+ *
+ * A sequence has to read from top to bottom like the steps it describes, and a nested step has
+ * to be seen as belonging to its branch without counting indentation. Blocks are therefore
+ * cards that stand one below the other, and the branches of a container are lanes framed by a
+ * coloured rule on their left, headed by what they mean ("then", "else"). A collapsed card reads
+ * as a sentence; the fields only appear when the card is opened, so a long flow stays short.
+ */
+
+.wx-blocks {
+    display: block;
+}
+
+.wx-blocks-canvas {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+}
+
+/* ------------------------------------------------------------------ lanes */
+
+.wx-blocks-lane {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+}
+
+.wx-blocks-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-height: 0.5em;
+}
+
+.wx-blocks-empty {
+    color: var(--wx-secondary-color);
+    font-style: italic;
+    padding: 0.25em 0;
+}
+
+.wx-blocks-lane-top > .wx-blocks-empty {
+    border: var(--wx-border-width) dashed var(--wx-border-color);
+    border-radius: var(--wx-border-radius);
+    padding: 1em;
+    text-align: center;
+}
+
+/* ------------------------------------------------------------------ blocks */
+
+.wx-blocks-block {
+    border: var(--wx-border-width) solid var(--wx-border-color);
+    border-radius: var(--wx-border-radius);
+    background-color: var(--wx-body-bg);
+    padding: 0.35em 0.5em;
+}
+
+.wx-blocks-block.wx-blocks-incomplete {
+    border-color: var(--wx-warning);
+}
+
+.wx-blocks-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    min-width: 0;
+}
+
+.wx-blocks-handle {
+    cursor: grab;
+    color: var(--wx-secondary-color);
+}
+
+.wx-blocks-icon {
+    color: var(--wx-primary);
+    flex: none;
+}
+
+/* the title is the button that opens the card; it takes the room the buttons leave */
+.wx-blocks-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    padding: 0.15em 0;
+    text-align: left;
+    color: inherit;
+}
+
+.wx-blocks-label {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.wx-blocks-summary {
+    color: var(--wx-secondary-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.wx-blocks-missing {
+    display: none;
+    color: var(--wx-warning);
+}
+
+.wx-blocks-incomplete > .wx-blocks-head > .wx-blocks-missing,
+.wx-blocks-incomplete > .wx-blocks-head-wrap > .wx-blocks-head > .wx-blocks-missing {
+    display: inline-block;
+}
+
+/* the buttons of a card stay out of the way until the card is pointed at or focused */
+.wx-blocks-actions {
+    display: flex;
+    gap: 0.1em;
+    opacity: 0.35;
+    transition: opacity 0.15s;
+}
+
+.wx-blocks-block:hover > .wx-blocks-head > .wx-blocks-actions,
+.wx-blocks-block:hover > .wx-blocks-head-wrap > .wx-blocks-head > .wx-blocks-actions,
+.wx-blocks-actions:focus-within {
+    opacity: 1;
+}
+
+.wx-blocks-icon-button {
+    border: 0;
+    background: none;
+    padding: 0.15em 0.35em;
+    color: var(--wx-secondary-color);
+}
+
+.wx-blocks-icon-button:hover:not(:disabled) {
+    color: var(--wx-body-color);
+}
+
+.wx-blocks-icon-button:disabled {
+    opacity: 0.4;
+}
+
+.wx-blocks-text-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.15em 0.25em;
+    text-decoration: none;
+}
+
+/* ------------------------------------------------------------------ fields */
+
+.wx-blocks-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+    padding: 0.6em 0.25em 0.4em 1.75em;
+}
+
+.wx-blocks-field-label {
+    margin-bottom: 0.2em;
+    font-size: 0.875em;
+}
+
+.wx-blocks-required {
+    color: var(--wx-danger);
+    margin-left: 0.15em;
+}
+
+.wx-blocks-insertable {
+    display: flex;
+    gap: 0.35em;
+    align-items: flex-start;
+}
+
+.wx-blocks-insertable > .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+.wx-blocks-insert-value {
+    width: auto;
+    max-width: 14em;
+    flex: none;
+}
+
+/* ------------------------------------------------------------------ branches */
+
+.wx-blocks-branch {
+    margin: 0.4em 0 0.2em 0.6em;
+    padding: 0.1em 0 0.2em 0.75em;
+    border-left: 3px solid var(--wx-primary);
+}
+
+.wx-blocks-branch + .wx-blocks-branch {
+    border-left-color: var(--wx-secondary);
+}
+
+.wx-blocks-branch-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+}
+
+.wx-blocks-branch-label {
+    font-size: 0.8em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--wx-secondary-color);
+}
+
+.wx-blocks-branch-fields {
+    padding-left: 0;
+}
+
+.wx-blocks-branch-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    margin: 0.2em 0 0 1.35em;
+}
+
+/* ------------------------------------------------------------------ conditions */
+
+.wx-blocks-condition {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35em;
+}
+
+.wx-blocks-condition-intro {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+}
+
+.wx-blocks-condition-match {
+    width: auto;
+}
+
+.wx-blocks-rule {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+}
+
+.wx-blocks-rule > .form-select,
+.wx-blocks-rule > .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+.wx-blocks-rule > .wx-blocks-rule-op {
+    flex: 0 1 12em;
+}
+
+.wx-blocks-condition-always {
+    color: var(--wx-secondary-color);
+    font-style: italic;
+}
+
+.wx-blocks-condition-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75em;
+}
+
+/* ------------------------------------------------------------------ palette */
+
+.wx-blocks-add {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35em;
+}
+
+.wx-blocks-add-after {
+    margin-top: 0.4em;
+}
+
+.wx-blocks-palette {
+    align-self: stretch;
+    border: var(--wx-border-width) solid var(--wx-border-color);
+    border-radius: var(--wx-border-radius);
+    background-color: var(--wx-body-bg);
+    box-shadow: 0 0.25em 0.75em rgba(0, 0, 0, 0.08);
+    padding: 0.5em;
+}
+
+.wx-blocks-palette-head {
+    display: flex;
+    gap: 0.35em;
+    align-items: center;
+    margin-bottom: 0.5em;
+}
+
+.wx-blocks-palette-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+    max-height: 22em;
+    overflow-y: auto;
+}
+
+.wx-blocks-palette-category {
+    font-size: 0.8em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--wx-secondary-color);
+    margin-bottom: 0.2em;
+}
+
+/* the entries are tiles in as many columns as fit, so a long catalog stays one look away */
+.wx-blocks-palette-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15em, 1fr));
+    gap: 0.35em;
+}
+
+.wx-blocks-palette-category {
+    grid-column: 1 / -1;
+}
+
+.wx-blocks-palette-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6em;
+    border: var(--wx-border-width) solid var(--wx-border-color);
+    border-radius: var(--wx-border-radius);
+    background: none;
+    color: inherit;
+    padding: 0.45em 0.6em;
+    text-align: left;
+}
+
+.wx-blocks-palette-item:hover,
+.wx-blocks-palette-item:focus-visible {
+    border-color: var(--wx-primary);
+    background-color: rgba(var(--wx-primary-rgb), 0.06);
+}
+
+.wx-blocks-palette-item > i {
+    color: var(--wx-primary);
+    margin-top: 0.15em;
+}
+
+.wx-blocks-palette-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.wx-blocks-palette-label {
+    font-weight: 600;
+}
+
+.wx-blocks-palette-description {
+    font-size: 0.85em;
+    color: var(--wx-secondary-color);
+}
+
+.wx-blocks-palette-none {
+    color: var(--wx-secondary-color);
+    font-style: italic;
+}

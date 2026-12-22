@@ -151,6 +151,79 @@ webexpress.webui.TableTemplates.register("tag", (val, table, row, cell, name, op
     return container;
 });
 
+// Chip renderer
+webexpress.webui.TableTemplates.register("chip", (val, table, row, cell, name, opts) => {
+    opts = opts || {};
+
+    // a string is one chip whatever it contains; several travel as an array, and a text
+    // with chips behind it as { text, chips }; a chip is an id, or describes itself as
+    // { text, image, icon, color }
+    const described = val !== null && typeof val === "object" && !Array.isArray(val);
+    const text = described ? val.text : null;
+    const chips = [].concat((described ? val.chips : val) ?? [])
+        .map((x) => typeof x === "object" && x !== null ? { ...x, text: String(x.text ?? "") } : String(x))
+        .filter((x) => (x.text ?? x) !== "");
+
+    if (chips.length === 0) {
+        return text ?? "";
+    }
+
+    let items = opts.items || [];
+    if (typeof items === "string") {
+        try {
+            items = JSON.parse(items);
+        } catch (e) {
+            items = [];
+        }
+    }
+
+    const container = document.createElement("div");
+    container.className = "wx-table-chips";
+
+    if (text) {
+        const label = document.createElement("span");
+        label.textContent = text;
+        container.appendChild(label);
+    }
+
+    const solid = opts.solid === true || opts.solid === "true";
+    for (const entry of chips) {
+        // a value the column does not know is shown as it is
+        const item = typeof entry === "object" ? entry : items.find((x) => String(x.id) === entry) || {};
+        const named = String(item.color || opts.color || "primary");
+        const chip = document.createElement("span");
+        if (/^#[0-9a-f]{3,8}$/i.test(named)) {
+            // a color of the application colors the dot and the frame; the text keeps the color
+            // of the page, since nobody checked the contrast
+            chip.className = "wx-table-chip wx-table-chip-custom";
+            chip.style.setProperty("--wx-chip-color", named);
+        } else {
+            const color = named.replace(/[^a-z0-9-]/gi, "");
+            chip.className = solid
+                ? `badge rounded-pill text-bg-${color}`
+                : `wx-table-chip wx-table-chip-${color}`;
+        }
+        chip.textContent = typeof entry === "object" ? entry.text : item.label || entry;
+        if (item.image || item.icon) {
+            // the picture stands in place of the dot; the name beside it already says what it is
+            const picture = document.createElement(item.image ? "img" : "i");
+            if (item.image) {
+                picture.className = "wx-table-chip-image";
+                picture.src = item.image;
+                picture.alt = "";
+            } else {
+                picture.className = webexpress.webui.IconSet.resolve(item.icon);
+                picture.setAttribute("aria-hidden", "true");
+            }
+            chip.classList.add("wx-table-chip-pictured");
+            chip.insertBefore(picture, chip.firstChild);
+        }
+        container.appendChild(chip);
+    }
+
+    return container;
+});
+
 // Selection renderer
 webexpress.webui.TableTemplates.register("selection", (val, table, row, cell, name, opts) => {
     opts = opts || {};
@@ -347,7 +420,8 @@ webexpress.webui.TableTemplates.register("combo", (val, table, row, cell, name, 
 // Avatar renderer
 // A column of people: the cell value is the person's id, the options name the people
 // ({ value, text, image }). Read-only the cell is the person's avatar (AvatarCtrl: the picture
-// or the initials in a circle, the name beside it); editable it offers the people in the
+// or the initials in a circle, the name beside it); a cell may also name the person itself
+// as { text, image }, so the column need not list everyone. Editable it offers the people in the
 // selection input, each with the picture or the initials in a circle, and the read view of
 // the inline edit shows the avatar too.
 webexpress.webui.TableTemplates.register("avatar", (val, table, row, cell, name, opts) => {
@@ -399,8 +473,11 @@ webexpress.webui.TableTemplates.register("avatar", (val, table, row, cell, name,
         webexpress.webui.TableTemplates.bindInlineEdit(container, row, name);
         new webexpress.webui.SmartEditCtrl(container);
     } else {
-        const valStr = String(val);
-        const match = options.find((o) => String(o.value) === valStr);
+        const valStr = String(typeof val === "object" ? val.text ?? "" : val);
+        if (valStr === "") {
+            return "";
+        }
+        const match = typeof val === "object" ? val : options.find((o) => String(o.value) === valStr);
         container.appendChild(webexpress.webui.AvatarCtrl.create({
             name: match ? (match.text || match.label || valStr) : valStr,
             image: match?.image || null
@@ -700,6 +777,7 @@ webexpress.webui.TableTemplates.register("traffic-light", (val, table, row, cell
 
 // Check renderer: a check mark for a true value, an empty cell for anything else. The
 // value arrives as text ("True", "true", "1") or as a boolean, depending on the endpoint.
+// opts.icon names another icon than the check mark, opts.label what the mark says.
 webexpress.webui.TableTemplates.register("check", (val, table, row, cell, name, opts) => {
     const text = String(val ?? "").trim().toLowerCase();
 
@@ -710,11 +788,14 @@ webexpress.webui.TableTemplates.register("check", (val, table, row, cell, name, 
     const container = document.createElement("span");
     container.className = "wx-table-check";
     container.setAttribute("role", "img");
-    container.setAttribute("aria-label", typeof table?._i18n === "function"
+    container.setAttribute("aria-label", opts?.label || (typeof table?._i18n === "function"
         ? table._i18n("webexpress.webui:check.true", "Yes")
-        : "Yes");
+        : "Yes"));
+    if (opts?.label) {
+        container.title = opts.label;
+    }
 
-    const icon = webexpress.webui.Icon.create(webexpress.webui.IconSet.resolve("check"));
+    const icon = webexpress.webui.Icon.create(webexpress.webui.IconSet.resolve(opts?.icon || "check"));
     if (icon) {
         icon.setAttribute("aria-hidden", "true");
         container.appendChild(icon);
@@ -1014,9 +1095,9 @@ webexpress.webui.TableTemplates.register("markdown", (val, table, row, cell, nam
     return container;
 });
 
-// Html renderer - renders the cell value as raw HTML. The content must come
-// from a trusted source such as the server; data that may contain user input
-// belongs in the text or markdown template, which escape the value. Read-only.
+// Html renderer - renders the cell value as HTML, reduced to what the sanitizer keeps: no
+// script, no event handler, no foreign scheme. Data somebody entered belongs in the text or
+// markdown template, which never interpret it as markup. Read-only.
 webexpress.webui.TableTemplates.register("html", (val, table, row, cell, name, opts) => {
     if (val === null || val === undefined || val === "") {
         return "";
@@ -1024,7 +1105,140 @@ webexpress.webui.TableTemplates.register("html", (val, table, row, cell, name, o
 
     const container = document.createElement("div");
     container.className = "wx-table-html";
-    container.innerHTML = val;
+    container.innerHTML = webexpress.webui.Html.sanitize(String(val));
+
+    return container;
+});
+
+/**
+ * Writes a moment for the reader: in the language of the page, in the time zone of
+ * opts.timeZone or else of the browser, the date by the pattern opts.format (yyyy, MM, dd and
+ * their short and long forms) or else as the language writes it.
+ *
+ * @param {Date} moment - The moment.
+ * @param {Object} opts - The options of the column: timeZone, format, show ("datetime", "date"
+ * or "time") and seconds.
+ * @returns {string} The text.
+ */
+webexpress.webui.TableTemplates.formatMoment = (moment, opts) => {
+    const lang = document.documentElement?.getAttribute("lang") || navigator.language || undefined;
+    const intl = (options) => {
+        try {
+            return new Intl.DateTimeFormat(lang, Object.assign({ timeZone: opts.timeZone || undefined }, options));
+        } catch (e) {
+            // a zone the browser does not know falls back to its own
+            return new Intl.DateTimeFormat(undefined, options);
+        }
+    };
+
+    const seconds = opts.seconds === true || opts.seconds === "true";
+    const time = () => intl(Object.assign({ hour: "2-digit", minute: "2-digit" }, seconds ? { second: "2-digit" } : {})).format(moment);
+    const date = () => {
+        if (!opts.format) {
+            return intl({ year: "numeric", month: "2-digit", day: "2-digit" }).format(moment);
+        }
+
+        const part = (options, type) => intl(options).formatToParts(moment).find((x) => x.type === type)?.value ?? "";
+        const tokens = {
+            yyyy: () => part({ year: "numeric" }, "year"),
+            yy: () => part({ year: "2-digit" }, "year"),
+            MMMM: () => part({ month: "long", day: "numeric" }, "month"),
+            MMM: () => part({ month: "short", day: "numeric" }, "month"),
+            MM: () => part({ month: "numeric" }, "month").padStart(2, "0"),
+            M: () => part({ month: "numeric" }, "month"),
+            dd: () => part({ day: "numeric" }, "day").padStart(2, "0"),
+            d: () => part({ day: "numeric" }, "day")
+        };
+
+        return String(opts.format).replace(/yyyy|yy|MMMM|MMM|MM|M|dd|d/g, (token) => tokens[token]());
+    };
+
+    switch (opts.show) {
+        case "date":
+            return date();
+        case "time":
+            return time();
+        default:
+            return `${date()} ${time()}`;
+    }
+};
+
+// Moment renderer
+// The cell carries a moment as ISO 8601 with its offset ("2026-12-22T17:16:54Z"); the reader
+// sees it in the own time zone. With opts.relative it reads "3 hours ago" and names the moment
+// in the tooltip. A value that is no moment is shown as it is.
+webexpress.webui.TableTemplates.register("datetime", (val, table, row, cell, name, opts) => {
+    opts = opts || {};
+
+    if (val === null || val === undefined || val === "") {
+        return "";
+    }
+
+    const moment = new Date(val);
+    if (Number.isNaN(moment.getTime())) {
+        return String(val);
+    }
+
+    const absolute = webexpress.webui.TableTemplates.formatMoment(moment, opts);
+    const container = document.createElement("time");
+    container.className = "wx-table-datetime";
+    container.setAttribute("datetime", moment.toISOString());
+    container.textContent = absolute;
+
+    if (opts.relative === true || opts.relative === "true") {
+        const elapsed = (moment.getTime() - Date.now()) / 1000;
+        const [unit, length] = [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]]
+            .find(([, x]) => Math.abs(elapsed) >= x) || ["second", 1];
+        const lang = document.documentElement?.getAttribute("lang") || navigator.language || undefined;
+
+        container.textContent = new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(Math.trunc(elapsed / length), unit);
+        container.title = absolute;
+    }
+
+    return container;
+});
+
+// Code renderer
+// A value written for a machine - a query, a key, an address - in the fixed-width font. It
+// stays on one line; the tooltip shows what the cell cuts off.
+webexpress.webui.TableTemplates.register("code", (val, table, row, cell, name, opts) => {
+    if (val === null || val === undefined || val === "") {
+        return "";
+    }
+
+    const container = document.createElement("code");
+    container.className = "wx-table-code";
+    container.textContent = String(val);
+    container.title = String(val);
+
+    return container;
+});
+
+// Link renderer
+// The value is the address the link opens. Only http(s) and relative addresses become a link;
+// an address that leaves the site opens in a new tab.
+webexpress.webui.TableTemplates.register("link", (val, table, row, cell, name, opts) => {
+    const address = String(val ?? "").trim();
+
+    if (address === "") {
+        return "";
+    }
+
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(address.replace(/[\u0000-\u0020]/g, ""));
+    if (scheme && !/^https?$/i.test(scheme[1])) {
+        return address;
+    }
+
+    const container = document.createElement("a");
+    container.className = "wx-table-link";
+    container.setAttribute("href", address);
+    container.textContent = address;
+    container.title = address;
+
+    if (scheme || address.startsWith("//")) {
+        container.setAttribute("target", "_blank");
+        container.setAttribute("rel", "noopener noreferrer");
+    }
 
     return container;
 });

@@ -81,6 +81,75 @@ namespace WebExpress.WebUI.WebEditor
         }
 
         /// <summary>
+        /// Reads a document as elements, for a page composed on the server. Nothing of the document
+        /// is interpreted as markup: every text is a text node and every address is checked.
+        /// </summary>
+        /// <param name="value">The serialized editor document.</param>
+        /// <returns>The elements in document order.</returns>
+        /// <exception cref="JsonException">The value is not a supported document.</exception>
+        public static IReadOnlyList<IHtmlNode> ToNodes(string value)
+        {
+            using var json = Parse(value);
+            var count = 0;
+
+            return Read(Child(json.RootElement, "doc"), ref count, PrepareContents(Child(json.RootElement, "doc")));
+        }
+
+        /// <summary>
+        /// Returns the addresses of the pictures a document shows, in document order.
+        /// </summary>
+        /// <param name="value">The serialized editor document.</param>
+        /// <returns>The allowed addresses.</returns>
+        /// <exception cref="JsonException">The value is not a supported document.</exception>
+        public static IReadOnlyList<string> Images(string value)
+        {
+            using var json = Parse(value);
+
+            return [.. Descendants(Child(json.RootElement, "doc"))
+                .Where(x => Text(x, "type") == "image")
+                .Select(x => Url(Text(Child(x, "attrs"), "src"), true))
+                .Where(x => x.Length > 0)];
+        }
+
+        /// <summary>
+        /// Writes plain text as a document, one paragraph per line. Markup in the text stays the
+        /// text it is.
+        /// </summary>
+        /// <param name="text">The plain text.</param>
+        /// <returns>The serialized editor document.</returns>
+        public static string FromText(string text)
+        {
+            return EditorStateImport.Serialize((text ?? string.Empty).ReplaceLineEndings("\n").Split('\n')
+                .Select(x => EditorStateImport.Paragraph(x)));
+        }
+
+        /// <summary>
+        /// Converts markup an application stored before it used documents. Elements the editor
+        /// does not know lose their tag and keep their content; scripts and styles are dropped.
+        /// </summary>
+        /// <param name="html">The stored markup.</param>
+        /// <returns>The serialized editor document.</returns>
+        public static string FromHtml(string html)
+        {
+            return EditorStateImport.Serialize(EditorStateImport.Blocks(EditorContent.ReadDocument(html)));
+        }
+
+        /// <summary>
+        /// Enumerates a subtree in document order.
+        /// </summary>
+        /// <param name="node">The root of the subtree.</param>
+        /// <returns>The root and everything below it.</returns>
+        private static IEnumerable<JsonElement> Descendants(JsonElement node)
+        {
+            yield return node;
+
+            foreach (var child in Children(node).SelectMany(Descendants))
+            {
+                yield return child;
+            }
+        }
+
+        /// <summary>
         /// Counts document text rather than JSON metadata when applying form length constraints.
         /// Atom content contributes one position, matching the editor's selection model.
         /// </summary>

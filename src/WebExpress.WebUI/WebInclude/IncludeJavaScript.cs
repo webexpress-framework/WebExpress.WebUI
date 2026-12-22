@@ -49,6 +49,8 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/js/webexpress.webui.heatmap.js")]
     [Asset("/assets/js/webexpress.webui.input.avatar.js")]
     [Asset("/assets/js/webexpress.webui.input.barcode.js")]
+    [Asset("/assets/js/webexpress.webui.input.blocks.model.js")]
+    [Asset("/assets/js/webexpress.webui.input.blocks.js")]
     [Asset("/assets/js/webexpress.webui.input.calendar.js")]
     [Asset("/assets/js/webexpress.webui.input.cascading.js")]
     [Asset("/assets/js/webexpress.webui.input.choice.js")]

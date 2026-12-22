@@ -1,3 +1,5 @@
+using System;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebPage;
 
@@ -14,6 +16,16 @@ namespace WebExpress.WebUI.WebControl
         /// Gets or sets the unique identifier for the object.
         /// </summary>
         public string Id { get; set; }
+
+        /// <summary>
+        /// Gets or sets the name of the icon that marks a true value, for example "star", or null for the check mark.
+        /// </summary>
+        public Func<IRenderControlContext, string> Icon { get; set; }
+
+        /// <summary>
+        /// Gets or sets what the mark says to a screen reader and in the tooltip, or null for "Yes".
+        /// </summary>
+        public Func<IRenderControlContext, string> Label { get; set; }
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -36,7 +48,9 @@ namespace WebExpress.WebUI.WebControl
             {
                 Id = Id
             }
-                .AddUserAttribute("data-type", "check");
+                .AddUserAttribute("data-type", "check")
+                .AddUserAttribute("data-icon", Icon?.Invoke(renderContext))
+                .AddUserAttribute("data-label", I18N.Translate(renderContext, Label?.Invoke(renderContext)));
         }
     }
 }

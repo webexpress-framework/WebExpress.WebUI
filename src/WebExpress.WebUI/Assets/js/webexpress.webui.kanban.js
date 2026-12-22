@@ -2169,8 +2169,20 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
 
         cardEl.appendChild(header);
 
-        // build card content
-        if (card.html) {
+        // build card content: a key and a text are shown as they are written, only an
+        // application that needs markup of its own sends html
+        if (card.key || card.text) {
+            const content = document.createElement("div");
+            content.className = "card-text";
+            for (const [tag, value] of [["strong", card.key], ["div", card.text]]) {
+                if (value) {
+                    const part = document.createElement(tag);
+                    part.textContent = value;
+                    content.appendChild(part);
+                }
+            }
+            cardEl.appendChild(content);
+        } else if (card.html) {
             const content = document.createElement("div");
             content.className = "card-text";
             // the html arrives as data an application wrote from user input

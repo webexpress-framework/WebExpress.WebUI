@@ -40,6 +40,8 @@ A column, a swimlane and a card each accept an optional `data-badge` (with `data
 
 ### Card fields
 
+In the `data-options` / REST form a card describes its body with `key` (shown bold) and `text`, both plain text; `html` remains for bodies that need markup and is sanitized.
+
 A card is a child node carrying the class `wx-kanban-card` (or a `data-card-id`).
 
 | Attribute                | Description
@@ -159,7 +161,7 @@ The host is marked `wx-fill`, and a flex column host then drives the board: it g
     "swimlanes": [{ "id": "melee", "label": "Mêlée Island", "expanded": true, "filter": "team = 'a'", "color": "#198754", "badge": "3", "badgeColor": "text-bg-secondary" }],
     "items": [{
         "id": "k1", "columnId": "todo", "swimlaneId": "melee",
-        "label": "Steal the Idol", "html": "…", "colorCss": "border-danger",
+        "label": "Steal the Idol", "key": "ARK-1", "text": "Take the idol.", "colorCss": "border-danger",
         "assigneeId": "elaine", "assigneeName": "Elaine Marley",
         "assigneeInitials": "EM", "assigneeColor": "#7c3aed", "assigneeImage": null,
         "badge": "#42", "badgeColor": "text-bg-primary",

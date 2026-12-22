@@ -369,7 +369,8 @@ webexpress.webui.SmartEditCtrl = class extends webexpress.webui.Ctrl {
             } else if (["INPUT", "TEXTAREA"].includes(this._editor.tagName)) {
                 this._editor.value = value;
             } else {
-                this._editor.innerHTML = value ?? "";
+                // what somebody entered is a text, never markup
+                this._editor.textContent = value ?? "";
             }
         }
 
@@ -788,7 +789,8 @@ webexpress.webui.SmartEditCtrl = class extends webexpress.webui.Ctrl {
             } else if (["INPUT", "TEXTAREA"].includes(this._editor.tagName)) {
                 this._editor.value = value;
             } else {
-                this._editor.innerHTML = value ?? "";
+                // what somebody entered is a text, never markup
+                this._editor.textContent = value ?? "";
             }
         }
 

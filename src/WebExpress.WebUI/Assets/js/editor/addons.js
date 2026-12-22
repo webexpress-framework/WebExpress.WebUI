@@ -337,7 +337,7 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         const editor = this._currentEditor;
         if (!editor || editor.disabled) return;
         const Model = webexpress.webui.EditorModel;
-        const content = addon.isContainer ? webexpress.webui.EditorHtml.read(typeof addon.renderer === "function" ? addon.renderer(data) : addon.content || "").nodes : [];
+        const content = addon.isContainer ? webexpress.webui.EditorHtml.read(webexpress.webui.EditorHtml.initial(addon, data)).nodes : [];
         const node = Model.node("addon", content, { name: addon.id, data: data || {}, inline: addon.type === "inline", container: !!addon.isContainer });
         editor.dispatch({ type: "insertNodes", nodes: [node], selection: this._insertionSelection || editor.selection });
         this._insertionSelection = null;
