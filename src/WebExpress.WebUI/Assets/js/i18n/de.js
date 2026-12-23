@@ -252,6 +252,7 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
 
     "selection.filter": "Filter",
     "selection.filter.clear": "Filter löschen",
+    "selection.more": "Nur die ersten Einträge werden angezeigt. Weitere über die Suche finden.",
     "selection.remove": "{0} entfernen",
 
     "dnf.and": "und",

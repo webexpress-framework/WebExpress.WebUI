@@ -103,10 +103,9 @@ test("combo resolves the label from the embedded options JSON read-only", () => 
     assert.equal(unmatched.textContent, "manager", "an unmatched value falls back to the raw value");
 });
 
-test("combo renders a select with the embedded options in edit mode", () => {
+test("combo renders a searchable selection with the embedded options in edit mode", () => {
     const rt = loadRuntime();
-    // the smartedit read view iterates select.options, which the headless dom
-    // stub does not model; the renderer output is what is under test here
+    // the renderer output is what is under test here, not the inline edit around it
     rt.wx.SmartEditCtrl = class { };
     const options = JSON.stringify([
         { value: "developer", text: "Developer" },
@@ -114,13 +113,12 @@ test("combo renders a select with the embedded options in edit mode", () => {
     ]);
 
     const node = render(rt, "combo", "designer", { editable: true, options: options });
-    const select = node.firstChild;
+    const ctrl = node.firstChild._wx_controller;
 
-    assert.equal(select.tagName, "SELECT");
-    assert.equal(select.childNodes.length, 2);
-    assert.equal(select.childNodes[0].value, "developer");
-    assert.equal(select.childNodes[1].value, "designer");
-    assert.equal(select.childNodes[1].selected, true, "the current value is preselected");
+    assert.ok(ctrl instanceof rt.wx.InputSelectionCtrl);
+    assert.deepEqual(Array.from(ctrl.options, (x) => x.id), ["developer", "designer"]);
+    assert.deepEqual(Array.from(ctrl.value), ["designer"], "the current value is preselected");
+    assert.equal(ctrl.stickySelection, true, "a cell without an empty choice always holds a value");
 });
 
 test("an editable tag cell keeps its editor when the last tag was removed", () => {

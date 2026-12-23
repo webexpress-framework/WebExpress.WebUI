@@ -8,7 +8,7 @@
  * the consumer's notation only.
  *
  * The types are the definitions the server declared: { key, label, fields, branches }, a branch
- * { key, label, fields, repeatable, optional }. The model keeps the branches of a block in the
+ * { key, label, fields, repeatable, optional, accepts }. The model keeps the branches of a block in the
  * order they are declared, so a repeatable branch ("else if") stays before the ones declared
  * after it ("else") whatever the user added last.
  */
@@ -199,6 +199,27 @@ webexpress.webui.BlocksModel = class {
             }
             for (const b of block.branches || []) {
                 const found = webexpress.webui.BlocksModel.locate(b.blocks, id, block, b);
+                if (found) {
+                    return found;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Finds the branch a list belongs to.
+     * @param {Array<object>} tree - The tree.
+     * @param {Array<object>} list - The list.
+     * @returns {object|null} { block, branch }, or null for the top list.
+     */
+    static owner(tree, list) {
+        for (const block of tree) {
+            for (const branch of block.branches || []) {
+                const found = branch.blocks === list
+                    ? { block: block, branch: branch }
+                    : webexpress.webui.BlocksModel.owner(branch.blocks, list);
                 if (found) {
                     return found;
                 }

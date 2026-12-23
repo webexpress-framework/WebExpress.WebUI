@@ -251,3 +251,16 @@ test("the column insertion line is a rendered part of the table that a render le
     assert.equal(indicator.parentNode, ctrl._table);
     assert.equal(indicator.style.display, "block");
 });
+
+test("a column keeps the least width it names, in pixels or as a length", () => {
+    const { ctrl } = table();
+    const first = ctrl._columns[0];
+    const last = ctrl._columns[ctrl._columns.length - 1];
+    first.width = null;
+    first.minWidth = 160;
+    last.minWidth = "12rem";
+    ctrl._syncColumnWidths();
+    const template = ctrl._table.style.getPropertyValue("--wx-grid-template");
+    assert.match(template, /minmax\(160px, 1fr\)/);
+    assert.match(template, /minmax\(12rem, 1fr\)/);
+});

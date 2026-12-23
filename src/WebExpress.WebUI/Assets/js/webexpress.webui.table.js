@@ -2373,6 +2373,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         const visibleCols = this._columns.filter(c => c.visible);
         const lastVisibleId = visibleCols.length > 0 ? visibleCols[visibleCols.length - 1].id : null;
         const minDefault = `${webexpress.webui.TableCtrl.MIN_COL_WIDTH}px`;
+        // a server names the minimum in pixels, a script may use any CSS length
+        const minOf = (c) => !c.minWidth ? null : isNaN(Number(c.minWidth)) ? String(c.minWidth) : `${Number(c.minWidth)}px`;
 
         for (const c of this._columns) {
             if (!c.visible) {
@@ -2380,7 +2382,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             }
 
             if (c.id === lastVisibleId) {
-                const min = c.minWidth || minDefault;
+                const min = minOf(c) || minDefault;
                 parts.push(`minmax(${min}, 1fr)`);
                 continue;
             }
@@ -2399,8 +2401,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
                 }
             }
 
-            if (c.minWidth) {
-                val = `minmax(${c.minWidth}, ${val})`;
+            if (minOf(c)) {
+                val = `minmax(${minOf(c)}, ${val})`;
             } else if (val === "1fr" || val === "auto") {
                 val = `minmax(${minDefault}, ${val})`;
             }

@@ -1156,14 +1156,15 @@ export function createEditorDocument() {
         document: doc,
         window,
         getComputedStyle: window.getComputedStyle,
-        Node: {
+        // the constructor itself, so a control can ask whether a content is a node
+        Node: Object.assign(EditorNode, {
             ELEMENT_NODE,
             TEXT_NODE,
             DOCUMENT_POSITION_PRECEDING: 2,
             DOCUMENT_POSITION_FOLLOWING: 4,
             DOCUMENT_POSITION_CONTAINS: 8,
             DOCUMENT_POSITION_CONTAINED_BY: 16
-        },
+        }),
         NodeFilter: { SHOW_TEXT: 4 },
         Range: EditorRange
     };

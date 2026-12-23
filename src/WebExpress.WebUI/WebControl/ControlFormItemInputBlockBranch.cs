@@ -38,6 +38,12 @@ namespace WebExpress.WebUI.WebControl
         public bool Optional { get; set; }
 
         /// <summary>
+        /// Gets the keys of the types the lane takes; empty for every type. The palette offers no
+        /// other, and no other is dropped there.
+        /// </summary>
+        public List<string> Accepts { get; } = [];
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         public ControlFormItemInputBlockBranch()

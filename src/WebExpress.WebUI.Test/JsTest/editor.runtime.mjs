@@ -74,7 +74,9 @@ export function loadEditor(options = {}) {
     }
     const contrastStart = core.indexOf("webexpress.webui.ContrastColor = class");
     vm.runInContext(core.slice(contrastStart, core.indexOf("\n};", contrastStart) + 3), sandbox, { filename: "ContrastColor" });
-    ["webexpress.webui.input.color.js", "webexpress.webui.ot.js", "webexpress.webui.editor.model.js", "webexpress.webui.editor.view.js", "webexpress.webui.editor.js", ...(options.files || [])].forEach(load);
+    // the part of the field registry a control asks whether its host is rendered disabled
+    wx.Field ||= { _markedDisabled: (element) => element.hasAttribute("disabled") };
+    ["webexpress.webui.input.selection.js", "webexpress.webui.input.color.js", "webexpress.webui.ot.js", "webexpress.webui.editor.model.js", "webexpress.webui.editor.view.js", "webexpress.webui.editor.js", ...(options.files || [])].forEach(load);
     if (options.addons) Object.entries(options.addons).forEach(([id, def]) => wx.EditorAddOns.register(id, def));
     const form = document.createElement("form"), host = document.createElement("div");
     host.setAttribute("name", "document");

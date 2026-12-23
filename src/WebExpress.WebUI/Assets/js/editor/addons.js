@@ -254,10 +254,10 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             label.className = "form-label";
             label.textContent = prop.label;
 
-            const input = this._createPropertyInput(prop);
+            const inputId = this._propModal.id + "-" + prop.name;
+            const input = this._createPropertyInput(prop, inputId);
             input.dataset.propName = prop.name;
-            input.id = this._propModal.id + "-" + prop.name;
-            label.setAttribute("for", input.id);
+            label.setAttribute("for", inputId);
             const value = values[prop.name] || prop.default || "";
             if (prop.type === "color") input.dataset.value = value;
             else input.value = value;
@@ -279,26 +279,25 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
 
     /**
      * Builds the form field of a property. A property with a fixed set of values declares
-     * `type: "select"` and its `options` as `{ value, label }` pairs. Color properties
+     * `type: "select"` and its `options` as `{ value, label }` pairs, which are offered in a
+     * searchable selection. Color properties
      * receive a host for InputColorCtrl; remaining types use native input fields.
      * @param {object} prop - The property definition.
+     * @param {string} id - The id the label of the property points at.
      * @returns {HTMLElement} The field element.
      */
-    _createPropertyInput: function(prop) {
-        if (prop.type === "color") return document.createElement("div");
+    _createPropertyInput: function(prop, id) {
+        if (prop.type === "color") {
+            const host = document.createElement("div");
+            host.id = id;
+            return host;
+        }
         if (prop.type === "select") {
-            const select = document.createElement("select");
-            select.className = "form-select";
-            (prop.options || []).forEach(option => {
-                const item = document.createElement("option");
-                item.value = option.value;
-                item.textContent = option.label != null ? option.label : option.value;
-                select.appendChild(item);
-            });
-            return select;
+            return webexpress.webui.InputSelectionCtrl.create({ id: id, choices: prop.options });
         }
 
         const input = document.createElement("input");
+        input.id = id;
         input.className = "form-control";
         input.type = prop.type || "text";
         return input;

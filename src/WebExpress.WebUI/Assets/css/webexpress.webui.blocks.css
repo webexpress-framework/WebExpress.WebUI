@@ -106,7 +106,8 @@
     min-width: 0;
 }
 
-.wx-blocks-missing {
+/* named with its parent: the class of the icon itself, loaded later, sets a display too */
+.wx-blocks-head > .wx-blocks-missing {
     display: none;
     color: var(--wx-warning);
 }
@@ -184,9 +185,7 @@
 }
 
 .wx-blocks-insert-value {
-    width: auto;
-    max-width: 14em;
-    flex: none;
+    flex: 0 0 14em;
 }
 
 /* ------------------------------------------------------------------ branches */
@@ -241,7 +240,7 @@
 }
 
 .wx-blocks-condition-match {
-    width: auto;
+    flex: 0 0 8em;
 }
 
 .wx-blocks-rule {
@@ -250,7 +249,7 @@
     gap: 0.35em;
 }
 
-.wx-blocks-rule > .form-select,
+.wx-blocks-rule > .wx-selection,
 .wx-blocks-rule > .form-control {
     flex: 1;
     min-width: 0;

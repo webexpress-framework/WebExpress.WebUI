@@ -127,6 +127,8 @@
     line-height: 1;
 }
 
+.wx-toolbar-combo .wx-selection { flex: 1 1 10rem; }
+
 .wx-toolbar-combo label {
     display: inline-flex;
     align-items: center;
@@ -135,7 +137,7 @@
     color: var(--wx-dark); /* Use dark text color */
 }
 
-.wx-toolbar-combo .form-select {
+.wx-toolbar-combo .wx-selection > .form-control {
     font-size: 14px; /* Set font size */
     background-color: var(--wx-light); /* Use light background for combobox */
     border: none; /* Remove border for a flat design */
@@ -143,23 +145,23 @@
     transition: background-color 0.2s ease-in-out, opacity 0.2s ease-in-out; /* Add transition effects */
 }
 
-.wx-toolbar-combo .active {
+.wx-toolbar-combo .wx-selection.active > .form-control {
     background-color: var(--wx-primary);
     color: var(--wx-white);
 }
 
-.wx-toolbar-combo .form-select:focus {
+.wx-toolbar-combo .wx-selection > .form-control:focus {
     background-color: var(--wx-secondary-bg);
     border: 0;
     outline: 0;
     box-shadow: none;
 }
 
-.wx-toolbar-combo .form-select:hover {
+.wx-toolbar-combo .wx-selection > .form-control:hover {
     background-color: var(--wx-secondary-bg);
 }
 
-.wx-toolbar-combo .form-select:disabled {
+.wx-toolbar-combo .wx-selection.disabled > .form-control {
     cursor: not-allowed; /* Prevent interaction */
     opacity: 0.65;
 }
@@ -209,7 +211,7 @@
 @scope ([data-wx-theme="dark"]) to ([data-wx-theme="light"]) {
 :scope .wx-toolbar-button,
 :scope .wx-toolbar-dropdown,
-:scope .wx-toolbar-combo .form-select,
+:scope .wx-toolbar-combo .wx-selection > .form-control,
 :scope .wx-toolbar-label,
 :scope label {
     color: var(--wx-light);

@@ -54,6 +54,7 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
         this._operands = read(element.dataset.operands, []);
         this._operators = read(element.dataset.operators, []);
         this._insertions = read(element.dataset.insertions, []);
+        this._accepted = read(element.dataset.accepts, []);
         this._placeholder = element.getAttribute("placeholder")
             || this._i18n("webexpress.webui:blocks.empty", "No steps yet.");
         this._disabled = element.classList.contains("disabled") || element.hasAttribute("disabled");
@@ -100,7 +101,7 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
                 return;
             }
             const source = this._canvas.querySelector(`[data-wx-drag="${drag.id}"]`);
-            if (!source || (source !== target && source.contains(target))) {
+            if (!source || (source !== target && source.contains(target)) || !this._takes(e.detail.target.id, drag.id)) {
                 e.preventDefault();
             }
         };
@@ -156,11 +157,12 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
      * @param {string} typeKey - The key of the type.
      * @param {Array<object>} [list] - The lane; the top lane when left out.
      * @param {number} [index] - The place in the lane; its end when left out.
-     * @returns {object|null} The new block, or null for an unknown type.
+     * @returns {object|null} The new block, or null for a type that is unknown or that the lane
+     * does not take.
      */
     add(typeKey, list = this._tree, index = list.length) {
         const type = this._types.get(typeKey);
-        if (!type || this._disabled) {
+        if (!type || this._disabled || !this._accepts(list, typeKey)) {
             return null;
         }
 
@@ -208,7 +210,7 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
     _drop(detail) {
         const source = (detail?.sources || [])[0];
         const target = detail?.target;
-        if (!source || !target || this._disabled) {
+        if (!source || !target || this._disabled || !this._takes(target.id, source.id)) {
             return;
         }
 
@@ -244,6 +246,40 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
         const found = webexpress.webui.BlocksModel.locate(this._tree, parts[1]);
         const branch = found ? found.block.branches[Number(parts[2])] : null;
         return branch ? branch.blocks : null;
+    }
+
+    /**
+     * Tells whether a lane takes blocks of a type. A lane that names no types takes every one.
+     * @param {Array<object>} list - The lane.
+     * @param {string} typeKey - The key of the type.
+     * @returns {boolean} True when the type may stand there.
+     */
+    _accepts(list, typeKey) {
+        let accepted = this._accepted;
+
+        if (list !== this._tree) {
+            const owner = webexpress.webui.BlocksModel.owner(this._tree, list);
+            const type = owner ? this._types.get(owner.block.type) : null;
+            accepted = (type?.branches || []).find((b) => b.key === owner.branch.key)?.accepts;
+        }
+
+        return !Array.isArray(accepted) || accepted.length === 0 || accepted.includes(typeKey);
+    }
+
+    /**
+     * Tells whether a dragged block may be dropped on a target. Within its own lane a block is
+     * always moved, also one that would not be taken anew.
+     * @param {string} targetId - The id of the target, a block or a lane.
+     * @param {string} blockId - The id of the dragged block.
+     * @returns {boolean} True when the target's lane takes the block.
+     */
+    _takes(targetId, blockId) {
+        const dragged = webexpress.webui.BlocksModel.locate(this._tree, blockId);
+        const list = String(targetId).startsWith("lane:")
+            ? this._laneOf(targetId)
+            : webexpress.webui.BlocksModel.locate(this._tree, targetId)?.list;
+
+        return !dragged || !list || dragged.list === list || this._accepts(list, dragged.block.type);
     }
 
     /**
@@ -358,7 +394,7 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
 
         const fill = () => {
             body.innerHTML = "";
-            const groups = this._paletteGroups(this._palette.filter);
+            const groups = this._paletteGroups(this._palette.filter, this._palette.list);
             if (groups.length === 0) {
                 const none = document.createElement("div");
                 none.className = "wx-blocks-palette-none";
@@ -395,18 +431,19 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Groups the types the palette offers by category, filtered by a search; types without a
-     * category come last, under "Other".
+     * Groups the types the palette offers by category, filtered by what the lane takes and by a
+     * search; types without a category come last, under "Other".
      * @param {string} filter - The search.
+     * @param {Array<object>} [lane] - The lane the palette adds to; the top lane when left out.
      * @returns {Array<[string, Array<object>]>} The categories with their types.
      */
-    _paletteGroups(filter) {
+    _paletteGroups(filter, lane = this._tree) {
         const needle = String(filter || "").trim().toLowerCase();
         const other = this._i18n("webexpress.webui:blocks.category.other", "Other");
         const groups = new Map();
 
         for (const type of this._types.values()) {
-            if (type.hidden) {
+            if (type.hidden || !this._accepts(lane, type.key)) {
                 continue;
             }
             const text = `${type.label} ${type.description || ""} ${type.category || ""}`.toLowerCase();
@@ -829,15 +866,12 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
      * @returns {HTMLElement} The menu.
      */
     _renderInsertions(input, write) {
-        const select = document.createElement("select");
-        select.className = "form-select form-select-sm wx-blocks-insert-value";
-        select.setAttribute("aria-label", this._i18n("webexpress.webui:blocks.insertion", "Insert value"));
-
-        const first = document.createElement("option");
-        first.value = "";
-        first.textContent = this._i18n("webexpress.webui:blocks.insertion", "Insert value");
-        select.appendChild(first);
-        this._options(select, this._insertions);
+        const caption = this._i18n("webexpress.webui:blocks.insertion", "Insert value");
+        const select = webexpress.webui.InputSelectionCtrl.create({
+            className: "wx-selection-sm wx-blocks-insert-value",
+            label: caption,
+            choices: [{ value: "", text: caption }, ...this._insertions]
+        });
 
         select.addEventListener("change", (e) => {
             e.stopPropagation();
@@ -858,43 +892,15 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Adds choices to a select, grouped where they carry a group.
-     * @param {HTMLElement} select - The select.
-     * @param {Array<object>} choices - { value, text, group }.
-     */
-    _options(select, choices) {
-        const groups = new Map();
-        choices.forEach((choice) => {
-            const option = document.createElement("option");
-            option.value = choice.value;
-            option.textContent = choice.text ?? choice.value;
-            if (!choice.group) {
-                select.appendChild(option);
-                return;
-            }
-            if (!groups.has(choice.group)) {
-                const group = document.createElement("optgroup");
-                group.setAttribute("label", choice.group);
-                groups.set(choice.group, group);
-                select.appendChild(group);
-            }
-            groups.get(choice.group).appendChild(option);
-        });
-    }
-
-    /**
-     * Draws a select. A stored value no option names is kept as an option of its own, so opening
-     * a block never loses what it says.
-     * @param {string} inputId - The id of the select.
+     * Draws a choice as a searchable selection. A stored value no option names is kept as an
+     * option of its own, so opening a block never loses what it says.
+     * @param {string} inputId - The id the label points at.
      * @param {object} field - The field definition.
      * @param {*} value - The value.
      * @param {Function} write - Writes a new value.
-     * @returns {HTMLElement} The select.
+     * @returns {HTMLElement} The selection.
      */
     _renderSelect(inputId, field, value, write) {
-        const select = document.createElement("select");
-        select.id = inputId;
-        select.className = "form-select form-select-sm";
         const options = (field.options || []).slice();
         const current = value === null || value === undefined ? "" : String(value);
 
@@ -905,11 +911,13 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
             options.push({ value: current, text: current });
         }
 
-        this._options(select, options);
-        select.value = current;
-        if (this._disabled) {
-            select.disabled = true;
-        }
+        const select = webexpress.webui.InputSelectionCtrl.create({
+            id: inputId,
+            className: "wx-selection-sm",
+            choices: options,
+            value: current,
+            disabled: this._disabled
+        });
         select.addEventListener("change", (e) => {
             e.stopPropagation();
             write(e.target.value);
@@ -1005,21 +1013,24 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
 
         const intro = document.createElement("div");
         intro.className = "wx-blocks-condition-intro";
-        const match = document.createElement("select");
-        match.className = "form-select form-select-sm wx-blocks-condition-match";
-        this._options(match, [
-            { value: "all", text: this._i18n("webexpress.webui:blocks.condition.all", "all") },
-            { value: "any", text: this._i18n("webexpress.webui:blocks.condition.any", "any") }
-        ]);
-        match.value = condition.match;
-        match.disabled = this._disabled;
+        const suffixText = this._i18n("webexpress.webui:blocks.condition.suffix", "of these rules hold");
+        const match = webexpress.webui.InputSelectionCtrl.create({
+            className: "wx-selection-sm wx-blocks-condition-match",
+            label: suffixText,
+            choices: [
+                { value: "all", text: this._i18n("webexpress.webui:blocks.condition.all", "all") },
+                { value: "any", text: this._i18n("webexpress.webui:blocks.condition.any", "any") }
+            ],
+            value: condition.match,
+            disabled: this._disabled
+        });
         match.addEventListener("change", (e) => {
             e.stopPropagation();
             condition.match = e.target.value === "any" ? "any" : "all";
             changed();
         });
         const suffix = document.createElement("span");
-        suffix.textContent = this._i18n("webexpress.webui:blocks.condition.suffix", "of these rules hold");
+        suffix.textContent = suffixText;
         intro.appendChild(match);
         intro.appendChild(suffix);
         element.appendChild(intro);
@@ -1073,16 +1084,18 @@ webexpress.webui.InputBlocksCtrl = class extends webexpress.webui.Ctrl {
         row.className = "wx-blocks-rule";
 
         const pick = (cls, choices, current, label, onChange) => {
-            const select = document.createElement("select");
-            select.className = `form-select form-select-sm ${cls}`;
-            select.setAttribute("aria-label", label);
             const list = choices.slice();
             if (current !== "" && !list.some((o) => o.value === current)) {
                 list.unshift({ value: current, text: current });
             }
-            this._options(select, list);
-            select.value = current;
-            select.disabled = this._disabled;
+            const select = webexpress.webui.InputSelectionCtrl.create({
+                className: `wx-selection-sm ${cls}`,
+                label: label,
+                // a rule that lacks its part says so instead of showing the first choice as its own
+                choices: current === "" ? [{ value: "", text: label }, ...list] : list,
+                value: current,
+                disabled: this._disabled
+            });
             select.addEventListener("change", (e) => {
                 e.stopPropagation();
                 onChange(e.target.value);

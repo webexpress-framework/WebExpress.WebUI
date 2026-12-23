@@ -62,6 +62,13 @@ namespace WebExpress.WebUI.WebControl
         public List<ControlFormItemInputBlockOption> Insertions { get; } = [];
 
         /// <summary>
+        /// Gets the keys of the types the top lane takes; empty for every type. A type that only
+        /// makes sense inside another block is left out here and named by the branch that takes it
+        /// (<see cref="ControlFormItemInputBlockBranch.Accepts"/>).
+        /// </summary>
+        public List<string> Accepts { get; } = [];
+
+        /// <summary>
         /// Gets or sets the text shown while the sequence holds no block.
         /// </summary>
         public Func<IRenderControlContext, string> Placeholder { get; set; }
@@ -163,6 +170,8 @@ namespace WebExpress.WebUI.WebControl
                 value = x.Value,
                 text = Translate(x.Text) ?? x.Value,
                 group = Translate(x.Group),
+                icon = (x.Icon as Icon)?.Class,
+                image = (x.Icon as ImageIcon)?.Uri?.ToString(),
                 unary = x.Unary ? true : (bool?)null
             };
 
@@ -195,7 +204,8 @@ namespace WebExpress.WebUI.WebControl
                     label = Translate(b.Label),
                     fields = b.Fields.Select(Field).ToList(),
                     repeatable = b.Repeatable ? true : (bool?)null,
-                    optional = b.Optional ? true : (bool?)null
+                    optional = b.Optional ? true : (bool?)null,
+                    accepts = b.Accepts.Count > 0 ? b.Accepts : null
                 }).ToList()
             }).ToList();
 
@@ -209,6 +219,7 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-required", RequiredMark(renderContext))
                 .AddUserAttribute("placeholder", Translate(Placeholder?.Invoke(renderContext)))
                 .AddUserAttribute("data-types", types.Count > 0 ? JsonSerializer.Serialize(types, _json) : null)
+                .AddUserAttribute("data-accepts", Accepts.Count > 0 ? JsonSerializer.Serialize(Accepts, _json) : null)
                 .AddUserAttribute("data-operands", Operands.Count > 0 ? JsonSerializer.Serialize(Operands.Select(Option), _json) : null)
                 .AddUserAttribute("data-operators", Operators.Count > 0 ? JsonSerializer.Serialize(Operators.Select(Option), _json) : null)
                 .AddUserAttribute("data-insertions", Insertions.Count > 0 ? JsonSerializer.Serialize(Insertions.Select(Option), _json) : null)

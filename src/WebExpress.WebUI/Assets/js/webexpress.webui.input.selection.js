@@ -19,6 +19,9 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
     _multiselect = false;
     _stickySelection = false;
     _placeholder = "";
+    _maxItems = 25;
+    _moreAvailable = false;
+    _disabled = false;
     _dependsOn = null;
     _dependencyValue = null;
     _dependencyRoot = null;
@@ -39,6 +42,11 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
         this._multiselect = element.dataset.multiselection === "true";
         this._stickySelection = element.dataset.stickySelection === "true";
         this._dependsOn = element.dataset.dependsOn || null;
+        this._disabled = webexpress.webui.Field._markedDisabled(element);
+        const maxItems = parseInt(element.dataset.maxitems, 10);
+        if (maxItems > 0) {
+            this._maxItems = maxItems;
+        }
         this._values = [];
         this._items = [];
         // default filter logic
@@ -81,7 +89,12 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
         const trigger = this._trigger;
         this._initializeMenu(dropdown, dropdownMenu, trigger);
         dropdownMenu.addEventListener("toggle", (event) => {
-            if (event.newState === "open") { this._filterInput.focus({ preventScroll: true }); }
+            if (event.newState === "open") {
+                this._filterInput.focus({ preventScroll: true });
+            } else if (this._filterInput.value !== "") {
+                // the next look at the list starts with all of it, not with the rest of the last search
+                this._clearFilter();
+            }
         });
         // the trigger is named by the field label and by the box that shows what is chosen,
         // so it reads as "Country: Germany" rather than as a bare arrow
@@ -112,7 +125,9 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
         if (id) {
             hiddenInput.id = id;
         }
-        hiddenInput.name = name || "";
+        if (name) {
+            hiddenInput.name = name;
+        }
         this._hidden = hiddenInput;
         return hiddenInput;
     }
@@ -227,14 +242,21 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
         // clear filter and re-render when clear button is clicked
         clearButton.addEventListener("click", (e) => {
             e.stopPropagation();
-            filterInput.value = "";
-            this._dispatch(webexpress.webui.Event.CHANGE_FILTER_EVENT, { filter: "" });
-            this.render();
+            this._clearFilter();
         });
 
         this._filterInput = filterInput;
 
         return filterContainer;
+    }
+
+    /**
+     * Empties the filter and offers the whole list again.
+     */
+    _clearFilter() {
+        this._filterInput.value = "";
+        this._dispatch(webexpress.webui.Event.CHANGE_FILTER_EVENT, { filter: "" });
+        this.render();
     }
 
     /**
@@ -489,6 +511,30 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
     }
 
     /**
+     * Cuts the items of the menu after the most options shown at once. A list of thousands is
+     * neither read nor scrolled: the first entries give an idea of it, the filter reaches all
+     * the others.
+     * @param {Array<object>} items - The visible items in menu order.
+     * @returns {Array<object>} The items up to the last option shown.
+     */
+    _limitItems(items) {
+        let options = 0;
+
+        for (let index = 0; index < items.length; index++) {
+            if (items[index].type !== "divider" && items[index].type !== "header" && ++options > this._maxItems) {
+                let end = index;
+                // a caption or a rule right before the cut introduces nothing any more
+                while (end > 0 && (items[end - 1].type === "divider" || items[end - 1].type === "header")) {
+                    end--;
+                }
+                return items.slice(0, end);
+            }
+        }
+
+        return items;
+    }
+
+    /**
      * Shows the content of an option: a node as it is, a string as sanitized markup.
      * @param {HTMLElement} target - The element receiving the content.
      * @param {Node|string} content - The content.
@@ -508,10 +554,12 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
     render() {
         // use document fragment for performance
         const fragment = document.createDocumentFragment();
-        const filterText = this._filterInput ? this._filterInput.value : "";
+        const filterText = this._filterInput?.value || "";
 
-        // render each selection item or structural item
-        this._visibleItems(filterText).forEach((item) => {
+        // render each selection item or structural item, up to the most shown at once
+        const visible = this._visibleItems(filterText);
+        const shown = this._limitItems(visible);
+        shown.forEach((item) => {
             if (item.type === "divider") {
                 const li = document.createElement("li");
                 li.className = "dropdown-divider";
@@ -555,6 +603,14 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
             }
         });
 
+        // the reader is told that the list goes on, and how to get there
+        if (shown.length < visible.length || this._moreAvailable) {
+            const li = document.createElement("li");
+            li.className = "wx-selection-more";
+            li.textContent = this._i18n("webexpress.webui:selection.more", "Only the first entries are shown. Search to find more.");
+            fragment.appendChild(li);
+        }
+
         // update dom in one go
         this._dropdownoptions.innerHTML = "";
         this._dropdownoptions.appendChild(fragment);
@@ -595,7 +651,7 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
 
                 li.appendChild(span);
 
-                if (!isStickyActive) {
+                if (!isStickyActive && !this._disabled) {
                     const closeButton = document.createElement("button");
                     closeButton.type = "button";
                     closeButton.className = "wx-chip-remove";
@@ -632,6 +688,53 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
         if (this._hidden) {
             this._hidden.value = this._values.join(";");
         }
+
+        if (this._trigger) {
+            this._trigger.disabled = this._disabled;
+        }
+    }
+
+    /**
+     * Gets the most options the menu shows at once.
+     * @returns {number} The number of options.
+     */
+    get maxItems() {
+        return this._maxItems;
+    }
+
+    /**
+     * Sets the most options the menu shows at once; the others are found by the filter.
+     * @param {number} count - The number of options, at least one.
+     */
+    set maxItems(count) {
+        this._maxItems = Math.max(1, Number(count) || 25);
+        this.render();
+    }
+
+    /**
+     * Gets whether the selection only shows its value and cannot be changed.
+     * @returns {boolean} True for a disabled selection.
+     */
+    get disabled() {
+        return this._disabled || webexpress.webui.Field._markedDisabled(this._element);
+    }
+
+    /**
+     * Sets whether the selection only shows its value. As with a native field, a disabled
+     * selection is not submitted.
+     * @param {boolean} disabled - True to disable the selection.
+     */
+    set disabled(disabled) {
+        this._disabled = disabled === true;
+        this._element.classList.toggle("disabled", this._disabled);
+        if (!this._disabled) {
+            this._element.removeAttribute("disabled");
+            this._element.removeAttribute("aria-disabled");
+        }
+        if (this._hidden) {
+            this._hidden.disabled = this._disabled;
+        }
+        this.render();
     }
 
     /**
@@ -776,6 +879,150 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
             // is not offered, and the value it writes back has nothing left to drop
             this._reconcileDependency(true);
         }
+    }
+
+    /**
+     * Creates a selection that takes the place of a native select in a surface built by a
+     * script. The returned element answers like one: `value` is the chosen string, `disabled`
+     * and `choices` can be read and written, and a choice of the user, never one of the code,
+     * is announced by a bubbling `change`.
+     *
+     * A choice with an empty value stands for "nothing chosen": its text is the placeholder, and
+     * the user gets back to it by removing the chosen entry. Without one a value is always
+     * chosen, the first where none fits, as in a native select. `stickySelection` says it
+     * outright instead: then nothing is chosen until a value or the user does, and it decides
+     * whether the chosen entry can be removed again.
+     *
+     * With `search` the entries are found elsewhere, usually by the server: the function gets
+     * the term, assigns what it finds to `choices`, and the menu shows it as it is. An answer
+     * has to name the chosen entry as well, otherwise that one is no longer chosen.
+     *
+     * The events of the parts inside (the filter, the menu, the value of the control) stay
+     * inside, so a form or an editor around it hears of nothing but the choice.
+     * @param {object} [options] - The settings.
+     * @param {string} [options.id] - The id a label points at; it goes to the button opening the menu.
+     * @param {string} [options.name] - The name the value is posted by.
+     * @param {string} [options.className] - Further classes of the element.
+     * @param {string} [options.label] - The accessible name where no label element points at it.
+     * @param {string} [options.placeholder] - The text shown while nothing is chosen.
+     * @param {Array<object|string>} [options.choices] - { value, text, group, icon, image, disabled } or plain strings.
+     * @param {string} [options.value] - The chosen value.
+     * @param {boolean} [options.disabled] - True to only show the value.
+     * @param {boolean} [options.stickySelection] - True to keep the user from removing the chosen
+     * entry, false to allow it; left out, a choice without a value decides.
+     * @param {Function} [options.search] - Called with the term of the filter whenever it changes.
+     * @returns {HTMLElement} The element.
+     */
+    static create(options = {}) {
+        const host = document.createElement("div");
+        host.className = ["wx-selection-choice", options.className].filter(Boolean).join(" ");
+        if (options.name) {
+            host.setAttribute("name", options.name);
+        }
+        if (options.placeholder) {
+            host.setAttribute("placeholder", options.placeholder);
+        }
+        if (options.label) {
+            host.setAttribute("aria-label", options.label);
+        }
+
+        const ctrl = new webexpress.webui.InputSelectionCtrl(host);
+        webexpress.webui.Controller.instanceMap.set(host, ctrl);
+        const Event = webexpress.webui.Event;
+        const placeholder = ctrl._placeholder;
+        let choices = [];
+        let silent = false;
+
+        const write = (value) => {
+            const text = value === null || value === undefined ? "" : String(value);
+            const known = choices.some((choice) => choice.value === text);
+            const fallback = options.stickySelection === undefined && ctrl.stickySelection ? choices.find((choice) => !choice.disabled)?.value : "";
+            const next = known ? text : (fallback ?? "");
+            silent = true;
+            ctrl.value = next === "" ? [] : [next];
+            silent = false;
+        };
+
+        const offer = (list) => {
+            const current = ctrl.value[0] ?? "";
+            choices = (list || []).map((choice) => typeof choice === "object" && choice !== null
+                ? { ...choice, value: String(choice.value ?? ""), text: String(choice.text ?? choice.label ?? choice.value ?? "") }
+                : { value: String(choice), text: String(choice) });
+            const empty = choices.find((choice) => choice.value === "");
+            const groups = new Map([["", []]]);
+            choices.filter((choice) => choice !== empty).forEach((choice) => {
+                const group = choice.group || "";
+                if (!groups.has(group)) {
+                    groups.set(group, []);
+                }
+                groups.get(group).push({
+                    id: choice.value,
+                    label: choice.text,
+                    icon: choice.icon,
+                    image: choice.image,
+                    disabled: choice.disabled === true
+                });
+            });
+            const items = [];
+            groups.forEach((entries, group) => {
+                if (group) {
+                    items.push({ type: "header", content: document.createTextNode(group) });
+                }
+                items.push(...entries);
+            });
+            ctrl._placeholder = empty?.text || placeholder;
+            ctrl._stickySelection = options.stickySelection ?? !empty;
+            ctrl.options = items;
+            write(current);
+        };
+
+        Object.defineProperties(host, {
+            value: { configurable: true, get: () => ctrl.value[0] ?? "", set: write },
+            choices: { configurable: true, get: () => choices, set: offer },
+            disabled: { configurable: true, get: () => ctrl.disabled, set: (flag) => { ctrl.disabled = !!flag; } }
+        });
+        host.focus = (settings) => ctrl._trigger.focus(settings);
+
+        if (options.id) {
+            ctrl._trigger.id = options.id;
+        }
+
+        // the value stands beside the button, not in it, so it is what describes the button
+        ctrl._selection.id ||= "wx-selection-value-" + (++webexpress.webui.InputSelectionCtrl._nextId);
+        ctrl._trigger.setAttribute("aria-describedby", ctrl._selection.id);
+        ctrl._trigger.removeAttribute("aria-labelledby");
+        if (options.label) {
+            ctrl._trigger.setAttribute("aria-label", options.label);
+        } else {
+            ctrl._trigger.removeAttribute("aria-label");
+        }
+
+        for (const type of ["input", "change", Event.CHANGE_FILTER_EVENT, Event.DROPDOWN_SHOW_EVENT, Event.DROPDOWN_HIDDEN_EVENT]) {
+            host.addEventListener(type, (event) => {
+                if (event.target !== host || type !== "change") {
+                    event.stopPropagation();
+                }
+            });
+        }
+        if (options.search) {
+            // whoever searches may match more than the label shows, so nothing is filtered again
+            ctrl._optionfilter = () => true;
+            host.addEventListener(Event.CHANGE_FILTER_EVENT, (event) => options.search(event.detail?.filter ?? ""));
+        }
+        host.addEventListener(Event.CHANGE_VALUE_EVENT, (event) => {
+            event.stopPropagation();
+            if (!silent) {
+                host.dispatchEvent(new CustomEvent("change", { bubbles: true }));
+            }
+        });
+
+        offer(options.choices);
+        write(options.value);
+        if (options.disabled) {
+            ctrl.disabled = true;
+        }
+
+        return host;
     }
 };
 

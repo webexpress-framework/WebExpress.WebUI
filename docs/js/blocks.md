@@ -61,7 +61,7 @@ Texts are internationalization keys or plain text; they are translated when the 
 
 ### Field Kinds
 
-A field's kind decides the input a card draws for it and what the field holds in the tree. Every kind keeps what the user typed as it stands, so an unfinished entry is never lost on the way.
+A field's kind decides the input a card draws for it and what the field holds in the tree. Every kind keeps what the user typed as it stands, so an unfinished entry is never lost on the way. An option of a `Select` may carry an `Icon`; an `ImageIcon` shows its picture, such as the portrait of an account. In `data-types` they are the option's `icon` (a CSS class) and `image` (an address).
 
 | Field kind  | Input                       | Value in the tree
 |-------------|-----------------------------|----------------------------------------------------------------
@@ -79,6 +79,7 @@ Branches give a card lanes of their own. How many of a branch a card carries fol
 - A branch that is neither optional nor repeatable exists once and cannot be removed.
 - An optional branch is added and removed by the user; a repeatable one may occur several times.
 - Branches keep the order they are declared in, so "else if" always stands before "else".
+- A lane takes every type unless it names some: `Accepts` of a branch lists the types that branch takes, `Accepts` of the control those of the top lane. The palette offers no other, and no other can be dropped there; a loaded block that stands elsewhere is still shown.
 - A type marked `Hidden` is left out of the palette, but its blocks are still shown and edited: the place for a step a consumer could not read into a structured block.
 
 ## Declarative Configuration
@@ -89,6 +90,7 @@ On the page, the editor is a host element with the marker class, whose `data-` a
 |-------------------|-------------------------------------------------------------------------------------|--------------------------------------
 | `name`            | The name the tree is submitted under.                                               | `name="flow"`
 | `data-types`      | The types as JSON: `key`, `label`, `category`, `summary`, `fields`, `branches`.     | `data-types='[{"key":"say",…}]'`
+| `data-accepts`    | The keys of the types the top lane takes as JSON; left out, it takes every type. A branch carries the same list as `accepts`. | `data-accepts='["step"]'`
 | `data-operands`   | The operands of a condition's rules as JSON (`value`, `text`).                      | `data-operands='[{"value":"status","text":"Status"}]'`
 | `data-operators`  | The operators as JSON; `unary` marks one that takes no value.                       | `data-operators='[{"value":"empty","text":"is empty","unary":true}]'`
 | `data-insertions` | The values a text field with insertions offers, as JSON.                            | `data-insertions='[{"value":"{{key}}","text":"Key"}]'`

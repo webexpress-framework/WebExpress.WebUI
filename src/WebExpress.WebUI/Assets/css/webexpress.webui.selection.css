@@ -21,8 +21,8 @@
     margin-bottom: 0.2em;
     border-radius: 0.2em;
     padding-top: 0.1em;
-    padding-left: 0.3em;
-    padding-right: 0.3em;
+    padding-left: 0.5em;
+    padding-right: 0.5em;
     padding-bottom: 0.1em;
     white-space: nowrap;
 }
@@ -37,7 +37,7 @@
 .wx-selection > ul > li > span {
     display: inline-flex;
     align-items: center;
-    gap: 0.5em;
+    gap: 0.3em;
 }
 
 .wx-selection > ul > li > span > i {
@@ -69,10 +69,15 @@
     float: left;
     display: inline-flex;
     align-items: center;
-    padding: 0.2em;
+    padding: 0.2em 0.5em;
     border-radius: 0.2em;
     white-space: nowrap;
     gap: 0.2em;
+}
+
+/* the remove button brings its own room beside the cross */
+.wx-selection > div:nth-child(2) > ul > li:has(> .wx-chip-remove) {
+    padding-inline-end: 0.1em;
 }
 
 .wx-selection > div:nth-child(2) > ul > span,
@@ -84,7 +89,7 @@
 .wx-selection > div:nth-child(2) > ul > li > span {
     display: inline-flex;
     align-items: center;
-    gap: 0.5em;
+    gap: 0.3em;
 }
 
 .wx-selection > div:nth-child(2) > ul > li > span > i {
@@ -372,3 +377,28 @@
 .wx-selection-clear { border: 0; padding: 0.25rem; background: transparent; }
 .wx-selection-clear:hover, .wx-selection-clear:focus-visible { color: var(--wx-danger); }
 .wx-selection > .dropdown-menu { min-block-size: min(19rem, calc(100dvb - 1rem)); }
+
+/* the line under a list that goes on beyond the entries shown */
+.wx-selection > .dropdown-menu > ul > li.wx-selection-more {
+    padding: 0.35rem 1rem 0.5rem;
+    color: var(--wx-secondary-color);
+    font-size: 0.875em;
+}
+
+/* a selection that only shows its value */
+.wx-selection.disabled > .form-control {
+    background-color: var(--wx-secondary-bg);
+    cursor: default;
+}
+.wx-selection.disabled > .form-control > .wx-selection-trigger { cursor: default; opacity: 0.5; }
+
+/* a selection in the place of a native select: one line, a long entry is cut, and the menu is
+   wide enough for its search field however narrow the box is */
+.wx-selection-choice { min-width: 6rem; }
+.wx-selection-choice > .form-control { min-width: 0; }
+.wx-selection-choice > .form-control > ul { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow: hidden; }
+.wx-selection-choice > .form-control > ul > li { min-width: 0; max-width: 100%; }
+.wx-selection-choice > .form-control > ul > li > span { min-width: 0; overflow: hidden; }
+.wx-selection-choice > .form-control > ul > li > span > span { overflow: hidden; text-overflow: ellipsis; }
+.wx-selection-choice > .dropdown-menu { min-inline-size: max(anchor-size(inline), 14rem); }
+.wx-selection-sm > .form-control { min-height: 0; padding-block: 0; font-size: 0.875rem; }

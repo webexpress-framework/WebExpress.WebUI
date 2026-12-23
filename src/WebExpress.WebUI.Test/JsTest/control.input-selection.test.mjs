@@ -121,3 +121,138 @@ test("picking in a multiple choice adds to the value", () => {
 
     assert.deepEqual(JSON.parse(JSON.stringify(ctrl.value)), ["apple", "leek"]);
 });
+
+/**
+ * Builds a selection with many options in two groups.
+ */
+function long() {
+    const { rt, ctrl } = grouped();
+    const items = [{ type: "header", content: "First" }];
+    for (let i = 0; i < 25; i++) { items.push({ id: "a" + i, label: "Alpha " + i }); }
+    items.push({ type: "divider" }, { type: "header", content: "Second" });
+    for (let i = 0; i < 40; i++) { items.push({ id: "b" + i, label: "Beta " + i }); }
+    ctrl.options = items;
+    return { rt, ctrl };
+}
+
+test("a long list shows its first entries and says that the search finds the others", () => {
+    const { ctrl } = long();
+    const rows = [...ctrl._dropdownoptions.querySelectorAll("li")];
+
+    assert.equal(ctrl._dropdownoptions.querySelectorAll("li.dropdown-item").length, 25);
+    assert.ok(rows.at(-1).classList.contains("wx-selection-more"), "the hint ends the list");
+    assert.equal(rows.at(-2).dataset.id, "a24", "no caption or rule is left dangling before it");
+
+    ctrl._filterInput.value = "beta 39";
+    ctrl.render();
+    assert.deepEqual([...ctrl._dropdownoptions.querySelectorAll("li.dropdown-item")].map(x => x.dataset.id), ["b39"], "an entry far down is found");
+    assert.equal(ctrl._dropdownoptions.querySelector(".wx-selection-more"), null, "nothing is left out any more");
+});
+
+test("the number of entries shown at once can be set", () => {
+    const { ctrl } = long();
+    ctrl.maxItems = 3;
+    assert.equal(ctrl._dropdownoptions.querySelectorAll("li.dropdown-item").length, 3);
+});
+
+test("a disabled selection opens no menu, keeps its chip and is not posted", () => {
+    const { ctrl } = grouped();
+    ctrl.value = ["apple"];
+    ctrl.disabled = true;
+
+    assert.equal(ctrl._trigger.disabled, true);
+    assert.equal(ctrl._selection.querySelector(".wx-chip-remove"), null);
+    assert.equal(ctrl._hidden.disabled, true);
+
+    ctrl.disabled = false;
+    assert.equal(ctrl._trigger.disabled, false);
+    assert.equal(ctrl._hidden.disabled, false);
+});
+
+/**
+ * Creates the stand-in of a native select inside a form and records the changes it announces.
+ * The DOM stub does not bubble, so what is held back is checked by the stopped event itself.
+ */
+function choice(options) {
+    const rt = loadWebUi({ browser: true, extraFiles: ["webexpress.webui.input.selection.js"] });
+    const form = rt.createElement("form");
+    rt.document.body.appendChild(form);
+    const heard = [];
+    const element = rt.wx.InputSelectionCtrl.create(options);
+    element.addEventListener("change", (event) => heard.push([event.type, event.bubbles]));
+    form.appendChild(element);
+    return { rt, element, heard, ctrl: rt.wx.Controller.getInstanceByElement(element) };
+}
+
+test("create answers like a select: the first choice is chosen unless a value says otherwise", () => {
+    assert.equal(choice({ choices: ["a", "b"] }).element.value, "a");
+    assert.equal(choice({ choices: ["a", "b"], value: "b" }).element.value, "b");
+    assert.equal(choice({ choices: [{ value: "1", text: "One" }], value: 1 }).element.value, "1", "a number is compared as text");
+    assert.equal(choice({ choices: [{ value: "a", disabled: true }, { value: "b" }] }).element.value, "b");
+});
+
+test("create takes the choice without a value as the empty state", () => {
+    const { element, ctrl } = choice({ choices: [{ value: "", text: "Nobody" }, { value: "a", text: "Ann" }], value: "a" });
+
+    assert.equal(ctrl._dropdownoptions.querySelectorAll("li.dropdown-item").length, 0, "the empty choice is no entry of the menu");
+    assert.ok(ctrl._selection.querySelector(".wx-chip-remove"), "removing the entry is the way back to it");
+    element.value = "";
+    assert.equal(element.value, "");
+    assert.equal(ctrl._selection.textContent, "Nobody");
+});
+
+test("create announces a choice of the user by one change and keeps everything else inside", () => {
+    const { rt, element, heard, ctrl } = choice({ choices: ["a", "b"] });
+
+    element.value = "b";
+    assert.deepEqual(heard, [], "a value written by code is no choice");
+
+    for (const type of ["input", "change", rt.wx.Event.CHANGE_FILTER_EVENT]) {
+        let stopped = false;
+        element.dispatchEvent({ type, target: ctrl._filterInput, stopPropagation() { stopped = true; } });
+        assert.ok(stopped, `${type} of the search field stays inside`);
+    }
+    heard.length = 0;
+
+    pick(ctrl, "a");
+    assert.equal(element.value, "a");
+    assert.deepEqual(heard, [["change", true]]);
+});
+
+test("create groups its choices and gives the label the button to point at", () => {
+    const { element, ctrl } = choice({ id: "who", choices: [{ value: "g", text: "Team", group: "Groups" }, { value: "x", text: "Free" }, { value: "h", text: "Crew", group: "Groups" }], value: "x" });
+
+    assert.deepEqual(shape(ctrl), ["H", "g", "h"]);
+    assert.equal(element.querySelector(".wx-selection-trigger").id, "who");
+});
+
+test("create with stickySelection chooses nothing by itself and decides whether an entry can be removed", () => {
+    const kept = choice({ choices: ["a", "b"], stickySelection: true, placeholder: "Choose" });
+    assert.equal(kept.element.value, "");
+    assert.equal(kept.ctrl._selection.textContent, "Choose");
+    kept.element.value = "gone";
+    assert.equal(kept.element.value, "", "a value no choice names is none");
+    pick(kept.ctrl, "b");
+    assert.equal(kept.element.value, "b");
+    assert.equal(kept.ctrl._selection.querySelector(".wx-chip-remove"), null);
+
+    const free = choice({ choices: ["a", "b"], stickySelection: false, value: "a" });
+    assert.ok(free.ctrl._selection.querySelector(".wx-chip-remove"));
+    free.element.choices = ["b"];
+    assert.equal(free.element.value, "", "no other entry takes the place of one that is gone");
+});
+
+test("create with search hands on the term and shows the answer unfiltered", () => {
+    const terms = [];
+    const { element, heard, ctrl } = choice({ choices: ["a"], stickySelection: false, search: (term) => terms.push(term) });
+
+    ctrl._filterInput.value = "room";
+    ctrl._filterInput.dispatchEvent({ type: "input", stopPropagation() { } });
+    assert.deepEqual(terms, ["room"]);
+
+    element.choices = [{ value: "1", text: "Found by its class" }];
+    assert.deepEqual(shape(ctrl), ["1"]);
+    ctrl._clearFilter();
+    assert.deepEqual(terms, ["room", ""]);
+    assert.deepEqual(heard, [], "a search is no choice");
+});

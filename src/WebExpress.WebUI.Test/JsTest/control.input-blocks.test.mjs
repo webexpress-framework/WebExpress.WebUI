@@ -228,14 +228,14 @@ test("a typed value reaches the submitted tree and the summary without redrawing
     const ctrl = new rt.wx.InputBlocksCtrl(element);
     ctrl.add("say");
 
-    const text = element.querySelectorAll("input").find((x) => x.type === "text");
+    const text = element.querySelectorAll("input").find((x) => x.type === "text" && !x.closest(".wx-selection"));
     text.value = "Hello";
     text.dispatchEvent({ type: "input", target: text });
 
     assert.equal(JSON.parse(submitted(element).value)[0].fields.text, "Hello");
     assert.ok(element.querySelector(".wx-blocks-summary").textContent.endsWith("Hello"));
     assert.equal(element.querySelector(".wx-blocks-incomplete"), null, "the mark goes with the missing value");
-    assert.equal(element.querySelectorAll("input").find((x) => x.type === "text"), text, "the input kept its place");
+    assert.equal(element.querySelectorAll("input").find((x) => x.type === "text" && !x.closest(".wx-selection")), text, "the input kept its place");
 });
 
 test("a loaded tree is drawn with its nested blocks", () => {
@@ -302,7 +302,7 @@ test("opening a block draws its condition without writing one into the value", (
     assert.equal(JSON.stringify(ctrl.value), before, "drawing changed nothing");
     assert.equal(submitted(element).value, JSON.stringify(ctrl.value), "control and form agree");
 
-    const match = element.querySelector(".wx-blocks-condition").querySelectorAll("select")[0];
+    const match = element.querySelector(".wx-blocks-condition-match");
     match.value = "any";
     match.dispatchEvent({ type: "change", target: match });
 
@@ -324,4 +324,32 @@ test("a number field takes any number, decimals included", () => {
     const input = element.querySelectorAll("input").find((x) => x.type === "number");
     assert.ok(input, "the field is a number input");
     assert.equal(input.step, "any", "no step of one refuses 2.5");
+});
+
+test("a lane takes the types it names only", () => {
+    const rt = load();
+    const element = host(rt, [
+        { type: "say", fields: { text: "Hello" } },
+        { type: "if", branches: [{ key: "if", blocks: [{ type: "say", fields: { text: "Inner" } }] }] }
+    ]);
+    const limited = structuredClone(types);
+    limited[1].branches[0].accepts = ["say"];
+    element.dataset.types = JSON.stringify(limited);
+    element.dataset.accepts = JSON.stringify(["if"]);
+    const ctrl = new rt.wx.InputBlocksCtrl(element);
+    const lane = ctrl._tree[1].branches[0].blocks;
+    const keys = (list) => ctrl._paletteGroups("", list).flatMap(([, x]) => x.map((type) => type.key));
+
+    assert.deepEqual(keys(ctrl._tree), ["if"], "the palette of the top lane");
+    assert.deepEqual(keys(lane), ["say"], "the palette of the branch");
+    assert.equal(ctrl.add("say"), null, "no step is added at the top");
+    assert.equal(ctrl.add("if", lane), null, "no condition is added to the branch");
+
+    ctrl._drop({ sources: [{ id: lane[0]._id }], target: { id: "lane:root" } });
+    assert.equal(ctrl._tree.length, 2, "a step is not dropped at the top");
+    ctrl._drop({ sources: [{ id: ctrl._tree[0]._id }], target: { id: ctrl._tree[1]._id, position: "below" } });
+    assert.equal(ctrl._tree[1].type, "say", "a block already there still moves within its lane");
+    ctrl._drop({ sources: [{ id: ctrl._tree[1]._id }], target: { id: `lane:${ctrl._tree[0]._id}:0` } });
+    assert.equal(ctrl._tree.length, 1);
+    assert.equal(ctrl._tree[0].branches[0].blocks.length, 2, "and into the branch that takes it");
 });

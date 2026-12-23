@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WebExpress.WebUI.Test.Fixture;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
@@ -49,8 +50,10 @@ namespace WebExpress.WebUI.Test.WebControl
             var type = new ControlFormItemInputBlockType("if", "If") { Icon = new IconBolt(), Summary = "{condition}" };
             var branch = new ControlFormItemInputBlockBranch("else", "Else") { Optional = true };
             type.Fields.Add(new ControlFormItemInputBlockField("note", "Note", TypeBlockField.Multiline) { Required = true });
+            branch.Accepts.Add("say");
             type.Branches.Add(branch);
             var control = new ControlFormItemInputBlocks("flow", type);
+            control.Accepts.Add("if");
             control.Operators.Add(new ControlFormItemInputBlockOption("empty", "is empty") { Unary = true });
 
             // act
@@ -67,8 +70,42 @@ namespace WebExpress.WebUI.Test.WebControl
             Assert.True(first.GetProperty("fields")[0].GetProperty("required").GetBoolean());
             Assert.True(first.GetProperty("branches")[0].GetProperty("optional").GetBoolean());
             Assert.False(first.GetProperty("branches")[0].TryGetProperty("repeatable", out _));
+            Assert.Equal("say", first.GetProperty("branches")[0].GetProperty("accepts")[0].GetString());
+            Assert.Equal("[\"if\"]", Attribute(html, "data-accepts"));
             Assert.Contains("\"unary\":true", operators);
             Assert.DoesNotContain("data-operands", html);
+        }
+
+        /// <summary>
+        /// Tests that the options of a select field carry their icon or picture, and that one
+        /// without either names none.
+        /// </summary>
+        [Fact]
+        public void OptionIcons()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = new RenderControlFormContext(UnitTestControlFixture.CreateRenderContextMock(), new ControlForm());
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var type = new ControlFormItemInputBlockType("ask", "Ask");
+            var field = new ControlFormItemInputBlockField("who", "Who", TypeBlockField.Select);
+            field.Options.Add(new ControlFormItemInputBlockOption("team", "Team") { Icon = new IconBolt() });
+            field.Options.Add(new ControlFormItemInputBlockOption("ann", "Ann") { Icon = new ImageIcon(new UriEndpoint("/img/ann.png")) });
+            field.Options.Add(new ControlFormItemInputBlockOption("none", "None"));
+            type.Fields.Add(field);
+
+            // act
+            var html = new ControlFormItemInputBlocks("flow", type).Render(context, visualTree).ToString();
+
+            // validation
+            using var parsed = JsonDocument.Parse(Attribute(html, "data-types"));
+            var options = parsed.RootElement[0].GetProperty("fields")[0].GetProperty("options");
+            Assert.Equal("wx-icon-light wx-icon-light-bolt", options[0].GetProperty("icon").GetString());
+            Assert.False(options[0].TryGetProperty("image", out _));
+            Assert.Equal("/img/ann.png", options[1].GetProperty("image").GetString());
+            Assert.False(options[1].TryGetProperty("icon", out _));
+            Assert.False(options[2].TryGetProperty("icon", out _));
+            Assert.False(options[2].TryGetProperty("image", out _));
         }
 
         /// <summary>

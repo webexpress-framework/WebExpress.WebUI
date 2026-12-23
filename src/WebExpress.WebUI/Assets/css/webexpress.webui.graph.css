@@ -352,7 +352,7 @@
 .wx-graph-form-group label {
     display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: var(--wx-secondary-color);
 }
-.wx-graph-form-group input, .wx-graph-form-group select {
+.wx-graph-form-group > input {
     width: 100%; padding: 8px; border: 1px solid var(--wx-border-color); border-radius: 4px;
     font-size: 13px; box-sizing: border-box;
     background: var(--wx-body-bg); color: var(--wx-body-color);

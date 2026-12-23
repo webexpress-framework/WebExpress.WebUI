@@ -388,21 +388,24 @@ webexpress.webui.TableTemplates.register("combo", (val, table, row, cell, name, 
     }
 
     if (editable) {
-        const select = document.createElement("select");
-        select.className = "form-select";
-        select.id = "wx_" + Math.random().toString(36).slice(2, 7);
-
-        options.forEach((opt) => {
-            const optionEl = document.createElement("option");
-            optionEl.value = opt.value;
-            optionEl.textContent = opt.text;
-
-            if (String(opt.value) === String(val)) {
-                optionEl.selected = true;
-            }
-            select.appendChild(optionEl);
-        });
-        container.appendChild(select);
+        const editor = document.createElement("div");
+        editor.id = "wx_" + Math.random().toString(36).slice(2, 7);
+        const empty = options.find((opt) => String(opt.value ?? "") === "");
+        if (empty && empty.text) {
+            editor.setAttribute("placeholder", empty.text);
+        }
+        const inputCtrl = new webexpress.webui.InputSelectionCtrl(editor);
+        inputCtrl.options = options.filter((opt) => opt !== empty).map((opt) => ({
+            id: String(opt.value),
+            label: String(opt.text ?? opt.label ?? opt.value),
+            icon: opt.icon || null,
+            image: opt.image || null
+        }));
+        // without an empty choice a cell always holds one of the values
+        inputCtrl.stickySelection = !empty;
+        inputCtrl.value = val === null || val === undefined || val === "" ? [] : [String(val)];
+        editor._wx_controller = inputCtrl;
+        container.appendChild(editor);
         webexpress.webui.TableTemplates.bindInlineEdit(container, row, name);
         new webexpress.webui.SmartEditCtrl(container);
     } else {

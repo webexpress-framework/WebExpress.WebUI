@@ -1,3 +1,5 @@
+using WebExpress.WebCore.WebIcon;
+
 namespace WebExpress.WebUI.WebControl
 {
     /// <summary>
@@ -22,6 +24,13 @@ namespace WebExpress.WebUI.WebControl
         /// plain text; choices without a group are listed first.
         /// </summary>
         public string Group { get; set; }
+
+        /// <summary>
+        /// Gets or sets the icon the option of a select field is shown with; an
+        /// <see cref="WebIcon.ImageIcon"/> shows its picture, such as the portrait of an account.
+        /// Ignored for other choices.
+        /// </summary>
+        public IIcon Icon { get; set; }
 
         /// <summary>
         /// Gets or sets whether an operator takes no value on its right side, such as "is empty";
