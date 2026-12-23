@@ -40,6 +40,60 @@ webexpress.webui.EditorSelection = class {
 };
 
 /**
+ * Placement of the surfaces floating next to the caret: the bubble, the command palette, the
+ * inline pickers and the date picker.
+ */
+webexpress.webui.EditorPopup = class {
+    static MARGIN = 8;
+
+    /**
+     * Moves a floating element next to the editor it serves and brings it to the top layer.
+     * A modal dialog makes everything outside it inert, so a popup left on the body would
+     * neither show above the dialog nor take a click or the focus; the top layer alone draws it,
+     * but only the move into the open dialog makes it usable. An editor can move into a dialog
+     * after its popups were built, so the host is resolved on each show rather than once.
+     * @param {HTMLElement} element - The floating element.
+     * @param {object} editor - The editor the element is shown for.
+     */
+    static mount(element, editor) {
+        const host = editor?.getEditorElement().closest("dialog[open]") ?? document.body;
+        if (element.parentNode !== host) host.appendChild(element);
+        if (typeof element.showPopover !== "function") return;
+        element.setAttribute("popover", "manual");
+        if (!element.matches(":popover-open")) {
+            try { element.showPopover(); } catch { /* an element outside the document stays an ordinary fixed box */ }
+        }
+    }
+
+    /**
+     * Places an element below a rectangle, or above it when only there it fits the viewport.
+     * @param {HTMLElement} element - The shown floating element.
+     * @param {DOMRect|null} rect - The rectangle to stand next to, or null to centre the element.
+     */
+    static place(element, rect) {
+        const box = element.getBoundingClientRect(), margin = this.MARGIN;
+        const left = rect ? rect.left : (window.innerWidth - box.width) / 2;
+        let top = rect ? rect.bottom + 4 : margin * 6;
+        if (rect && top + box.height > window.innerHeight - margin) {
+            const above = rect.top - box.height - 4;
+            top = above > margin ? above : Math.max(margin, window.innerHeight - box.height - margin);
+        }
+        element.style.left = Math.max(margin, Math.min(window.innerWidth - box.width - margin, left)) + "px";
+        element.style.top = top + "px";
+    }
+
+    /**
+     * Hides an element and gives up its place in the top layer.
+     * @param {HTMLElement|null} element - The floating element.
+     */
+    static hide(element) {
+        if (!element) return;
+        element.style.display = "none";
+        if (element.getAttribute("popover") && element.matches(":popover-open")) element.hidePopover();
+    }
+};
+
+/**
  * Undo history of completed model transactions. It never stores DOM snapshots or delayed
  * typing, so restoring an entry always yields a state the reducer produced.
  */
@@ -180,6 +234,11 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
     static WHOLE_BLOCKS_TYPE = "application/x-webexpress-editor-blocks";
 
     /**
+     * How long a failure stays readable below the surface, in milliseconds.
+     */
+    static NOTICE_DELAY = 8000;
+
+    /**
      * Initializes a new instance of the class. The host is emptied and rebuilt, and its form
      * name moves to a hidden input, so the posted value is always the serialized model.
      * @param {HTMLElement} element - The host element carrying the initial value as JSON state or HTML.
@@ -203,7 +262,7 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
             this._formInput = document.createElement("input"); this._formInput.type = "hidden"; this._formInput.name = this._formFieldName; element.appendChild(this._formInput);
         }
         this._plugins = webexpress.webui.EditorPlugins.getAll().map(plugin => Object.assign({}, plugin));
-        this._createToolbar(element); this._createEditorArea(element); this._createStatusBar(element); this._initContextMenu();
+        this._createToolbar(element); this._createEditorArea(element); this._createStatusBar(element);
         // the label the form rendered for the host id names nothing on a div; it names the surface
         this._adoptFieldLabel(this._editorElement, element.id, element);
         this._history = new webexpress.webui.EditorHistory(this);
@@ -642,14 +701,21 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         this._view.render(this._state, this._editorElement);
         this._notifyPluginsContentChanged();
         this._applyDisabled();
-        if (restore && !this.disabled) {
-            const point = this._view.point(this._state.selection.focus);
-            const element = point.node.nodeType === 3 ? point.node.parentElement : point.node;
-            element.closest?.(".wx-editor-region")?.focus({ preventScroll: true });
-            this._view.restore(this._state.selection);
-        }
+        if (restore) this.focus();
         this._savedRange = webexpress.webui.EditorSelection.getRange(this._editorElement);
         this._updateUndoRedoStates();
+    }
+
+    /**
+     * Gives the focus back to the region holding the caret and shows the model selection. The
+     * surface itself is not focusable, only its regions are.
+     */
+    focus() {
+        if (this.disabled || this._destroyed) return;
+        const point = this._view.point(this._state.selection.focus);
+        const element = point.node.nodeType === 3 ? point.node.parentElement : point.node;
+        element.closest?.(".wx-editor-region")?.focus({ preventScroll: true });
+        this._view.restore(this._state.selection);
     }
 
     /**
@@ -668,7 +734,12 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
      */
     listen(target, type, handler, options) {
         target.addEventListener(type, handler, options);
-        const cleanup = () => target.removeEventListener(type, handler, options);
+        const cleanup = () => {
+            target.removeEventListener(type, handler, options);
+            // listeners of a single gesture would otherwise pile up until the teardown
+            const index = this._listeners.indexOf(cleanup);
+            if (index >= 0) this._listeners.splice(index, 1);
+        };
         this._listeners.push(cleanup); return cleanup;
     }
 
@@ -723,12 +794,15 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         for (const type of ["keydown", "beforeinput", "paste", "cut", "drop", "compositionstart"]) this.listen(root, type, e => {
             if (this.disabled) { e.preventDefault(); e.stopImmediatePropagation(); }
         }, true);
-        for (const type of ["blur", "mouseup", "keyup"]) this.listen(root, type, () => this._saveCurrentSelection());
-        this.listen(root, "mouseup", () => {
-            if (!this._paintMarks || this.disabled) return;
-            const marks = this._paintMarks; this._paintMarks = null;
-            this.dispatch({ type: "batch", source: "formatPainter", actions: [{ type: "format", mark: "removeformat" }, ...Object.entries(marks).map(([mark, value]) => ({ type: "format", mark, value }))] });
-        });
+        for (const type of ["mouseup", "keyup"]) this.listen(root, type, () => this._saveCurrentSelection());
+        // a selection dragged beyond the surface ends its press elsewhere, while a press that began
+        // elsewhere, such as on the painter button, is no selection to paint
+        let pressed = false, origin = null;
+        this.listen(root, "mousedown", e => { pressed = true; origin = e.target; });
+        this.listen(root, "mouseup", () => { pressed = false; this._paint(); });
+        this.listen(document, "mouseup", () => { if (pressed) { pressed = false; this._saveCurrentSelection(); this._paint(); } });
+        // a drag across text that ends in empty space reports a click there, but is a selection
+        this.listen(root, "click", e => { if (origin === e.target) this._onClick(e); });
         this.listen(document, "selectionchange", () => { if (!this._composing) this._saveCurrentSelection(); });
         this.listen(root, "keydown", e => this._onKeyDown(e));
         this.listen(root, "beforeinput", e => this._onBeforeInput(e));
@@ -760,18 +834,123 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Handles the formatting shortcuts and the tab key. Tab inserts a tab character in code and
-     * indents in lists; elsewhere it keeps moving the focus, so the surface is no keyboard trap.
+     * Arms the format painter, or disarms it, and lets the pointer show which.
+     * @param {object|null} marks - The formatting to transfer, or null to disarm.
+     */
+    _armPainter(marks) {
+        this._paintMarks = marks;
+        this._editorElement.classList.toggle("wx-editor-painting", !!marks);
+    }
+
+    /**
+     * Applies the armed formatting to the selection just made. A plain click selects nothing and
+     * leaves the painter armed.
+     */
+    _paint() {
+        if (!this._paintMarks || this.disabled || this._state.selection.anchor === this._state.selection.focus) return;
+        const marks = this._paintMarks;
+        this._armPainter(null);
+        this.dispatch({ type: "batch", source: "formatPainter", actions: [{ type: "format", mark: "removeformat" }, ...Object.entries(marks).map(([mark, value]) => ({ type: "format", mark, value }))] });
+    }
+
+    /**
+     * Turns a click into the empty space of a region into a caret. Where a table, an add-on or
+     * another block without text of its own stands at the edge, a paragraph is added, because
+     * nothing could be written there otherwise.
+     * @param {MouseEvent} e - The click event of the surface.
+     */
+    _onClick(e) {
+        if (this.disabled || this._composing || this._draggedId || e.defaultPrevented) return;
+        const root = this._editorElement, target = e.target;
+        if (target !== root && !target.matches?.(".wx-editor-row,.wx-editor-region")) return;
+        if (this._state.selection.anchor !== this._state.selection.focus && target !== root) return;
+        const element = target.matches(".wx-editor-region") ? target : Array.from(root.querySelectorAll(".wx-editor-region")).at(-1);
+        const Model = webexpress.webui.EditorModel, region = Model.find(this._state.doc, this.nodeId(element));
+        if (region?.node.type !== "region") return;
+        const blocks = Array.from(element.children).filter(child => region.node.children.some(node => node.id === this.nodeId(child)));
+        if (!blocks.length) return;
+        const below = e.clientY >= blocks.at(-1).getBoundingClientRect().bottom, above = e.clientY < blocks[0].getBoundingClientRect().top;
+        if (!below && !above) return;
+        const edge = region.node.children.at(below ? -1 : 0);
+        if (["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol"].includes(edge.type)) {
+            if (!below) return;
+            this._state.storedMarks = null;
+            this._state.selection = { anchor: region.end - 1, focus: region.end - 1 };
+            this.focus();
+        } else this.dispatch({ type: "insertParagraph", id: edge.id, after: below });
+    }
+
+    /**
+     * Compares the rendered lines of two positions, since moving vertically leaves a block from
+     * anywhere in its outermost line.
+     * @param {number} a - The first model position.
+     * @param {number} b - The second model position.
+     * @returns {boolean} True if both are drawn on the same line.
+     */
+    _sameLine(a, b) {
+        const [first, second] = [a, b].map(position => {
+            const { node, offset } = this._view.point(position), range = document.createRange();
+            range.setStart(node, offset); range.setEnd(node, offset);
+            return range.getBoundingClientRect?.();
+        });
+        // a position without a glyph of its own has no box to compare
+        return !!first?.height && !!second?.height && Math.abs(first.top - second.top) < first.height / 2;
+    }
+
+    /**
+     * Lets the arrow keys leave a table, an add-on, a quote or a code block standing at the edge
+     * of its container by adding the paragraph the caret would otherwise find.
+     * @param {string} key - The lower-case key name.
+     * @returns {boolean} True if a paragraph was added.
+     */
+    _leaveStructure(key) {
+        const Model = webexpress.webui.EditorModel, { anchor, focus } = this._state.selection;
+        const after = ["arrowdown", "arrowright"].includes(key), vertical = ["arrowdown", "arrowup"].includes(key);
+        const block = anchor === focus && Model.block(this._state.doc, focus);
+        const edge = block && (after ? block.end - 1 : block.start);
+        if (!block || focus !== edge && !(vertical && this._sameLine(focus, edge))) return false;
+        const path = [...block.ancestors, block.node];
+        const index = path.findLastIndex(n => ["table", "addon", "blockquote", "pre"].includes(n.type) && (n.type !== "pre" || block.parent.type !== "addon"));
+        if (index < 1) return false;
+        // every level up to the container has to end here; the cells of one row lie side by side,
+        // so moving vertically leaves the table from any of them
+        for (let i = index - 1; i < path.length - 1; i++) {
+            if (path[i].children.at(after ? -1 : 0) !== path[i + 1] && !(vertical && path[i].type === "tr")) return false;
+        }
+        return this.dispatch({ type: "insertParagraph", id: path[index].id, after });
+    }
+
+    /**
+     * Resolves a keystroke to the command it runs. Digits are read from the physical key, because
+     * shift turns them into punctuation that differs between keyboard layouts.
+     * @param {KeyboardEvent} e - The keydown event of the surface.
+     * @returns {Array|null} The command and its argument, or null.
+     */
+    _shortcut(e) {
+        if (!e.ctrlKey && !e.metaKey) return null;
+        const key = (e.key || "").toLowerCase();
+        if (!e.shiftKey) return { b: ["bold"], i: ["italic"], u: ["underline"], k: ["insertLink"] }[key] ?? null;
+        return key === "x" ? ["strikethrough"] : { Digit7: ["insertOrderedList"], Digit8: ["insertUnorderedList"], Digit9: ["formatBlock", "blockquote"] }[e.code] ?? null;
+    }
+
+    /**
+     * Handles the formatting shortcuts, the tab key and the arrow keys at the edge of a block
+     * without text behind it. Tab inserts a tab character in code and indents in lists; elsewhere
+     * it keeps moving the focus, so the surface is no keyboard trap.
      * @param {KeyboardEvent} e - The keydown event of the surface.
      */
     _onKeyDown(e) {
         if (!this.ownsInput(e) || e.defaultPrevented || e.isComposing || this._composing || e.altKey) return;
         const key = (e.key || "").toLowerCase();
-        const command = (e.ctrlKey || e.metaKey) && !e.shiftKey ? { b: "bold", i: "italic", u: "underline" }[key] : null;
-        if (command) { e.preventDefault(); this.execCommand(command); }
+        const command = this._shortcut(e);
+        if (command) { e.preventDefault(); this.execCommand(...command); }
+        else if (key.startsWith("arrow") && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+            this._saveCurrentSelection();
+            if (this._leaveStructure(key)) e.preventDefault();
+        }
         else if (key === "tab" && !e.ctrlKey && !e.metaKey) {
             this._saveCurrentSelection();
-            if (this._codeSelection() && !e.shiftKey) {
+            if (this._preformatted() && !e.shiftKey) {
                 e.preventDefault();
                 this.dispatch({ type: "insertText", text: "\t", marks: {} });
                 return;
@@ -799,7 +978,7 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         const formats = { formatBold: "bold", formatItalic: "italic", formatUnderline: "underline", formatStrikeThrough: "strikethrough", formatSuperscript: "superscript", formatSubscript: "subscript", formatRemove: "removeformat", formatFontColor: "forecolor", formatBackColor: "hilitecolor", formatFontName: "fontname", insertLink: "createlink" };
         if (e.cancelable === false) { this._nativeInput = { type: e.inputType, data: e.data, selection: { ...this._state.selection } }; return; }
         e.preventDefault();
-        if (this._codeSelection() && ["insertParagraph", "insertLineBreak"].includes(e.inputType)) {
+        if (this._codeSelection() && e.inputType === "insertParagraph" || this._preformatted() && e.inputType === "insertLineBreak") {
             this.dispatch({ type: "insertText", text: "\n", marks: {} });
             return;
         }
@@ -840,7 +1019,22 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
      * @param {DataTransfer} transfer - The clipboard or external drop payload.
      */
     _insertTransfer(transfer) {
+        if (this._plugins.some(plugin => plugin.onTransfer?.(this, transfer))) return;
+        if (this._linkSelection(transfer)) return;
         this.dispatch({ type: "insertNodes", nodes: this._transferNodes(transfer), whole: this._transferWhole(transfer), source: "paste" });
+    }
+
+    /**
+     * Links the selected text when nothing but a web address is pasted onto it, since replacing
+     * the text by its own destination is hardly ever meant.
+     * @param {DataTransfer} transfer - The clipboard or drop payload.
+     * @returns {boolean} True if the selection was linked.
+     */
+    _linkSelection(transfer) {
+        const text = (transfer.getData("text/plain") || "").trim();
+        if (this._state.selection.anchor === this._state.selection.focus || !/^https?:\/\/\S+$/i.test(text) || this._codeSelection() || transfer.getData("text/html")) return false;
+        const href = webexpress.webui.EditorModel.url(text);
+        return !!href && this.dispatch({ type: "format", mark: "link", value: { href, target: webexpress.webui.EditorLink?.external(href) ? "_blank" : "" } });
     }
 
     /**
@@ -878,6 +1072,7 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
     _onCopy(e, cut) {
         if (!this.ownsInput(e) || e.defaultPrevented || !e.clipboardData) return;
         this._saveCurrentSelection();
+        if (this._plugins.some(plugin => plugin.onCopy?.(this, e.clipboardData, cut))) { e.preventDefault(); return; }
         if (!this._writeSelection(e.clipboardData)) return;
         e.preventDefault();
         if (cut) this.dispatch({ type: "delete", source: "cut" });
@@ -928,12 +1123,30 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
             list.children.forEach(item => item.children.filter(isList).forEach(lift));
         };
         content.filter(isList).forEach(lift);
-        const doc = Model.node("doc", content);
-        const root = document.createElement("div"), view = new webexpress.webui.EditorView(this);
-        view.render({ doc }, root, true);
-        transfer.setData("text/html", root.innerHTML);
-        transfer.setData("text/plain", blocks.map(b => Model.leaves(b).map(n => n.type === "text" ? n.text : n.type === "br" ? "\n" : n.attrs?.text || "").join("")).join("\n"));
+        this.writeNodes(transfer, content, blocks.map(block => this.plainText(block)).join("\n"));
         return true;
+    }
+
+    /**
+     * Writes nodes into a payload as rendered HTML, free of the editing chrome, and as text.
+     * @param {DataTransfer} transfer - The clipboard or drag payload.
+     * @param {Array<object>} nodes - The model nodes.
+     * @param {string} text - The plain text standing for them.
+     */
+    writeNodes(transfer, nodes, text) {
+        const root = document.createElement("div"), view = new webexpress.webui.EditorView(this);
+        view.render({ doc: webexpress.webui.EditorModel.node("doc", nodes) }, root, true);
+        transfer.setData("text/html", root.innerHTML);
+        transfer.setData("text/plain", text);
+    }
+
+    /**
+     * Reads the text of a node the way it is copied.
+     * @param {object} node - The model node.
+     * @returns {string} The text, with a line feed for each line break.
+     */
+    plainText(node) {
+        return webexpress.webui.EditorModel.leaves(node).map(n => n.type === "text" ? n.text : n.type === "br" ? "\n" : n.attrs?.text || "").join("");
     }
 
     /**
@@ -955,12 +1168,16 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         }
         const moved = this._textDrag;
         this._textDrag = null;
-        if (!this.ownsInput(e) || e.defaultPrevented || !e.dataTransfer) return;
+        if (e.defaultPrevented || !e.dataTransfer) return;
+        const files = !moved && e.dataTransfer.types?.includes("Files");
+        // the browser would leave the page to show a file dropped anywhere it cannot be inserted
+        if (files) e.preventDefault();
+        if (!this.ownsInput(e)) { if (files) this._insertTransfer(e.dataTransfer); return; }
         if (e.dataTransfer.types?.includes("application/x-webexpress-editor-node")) { e.preventDefault(); return; }
         const position = document.caretPositionFromPoint?.(e.clientX, e.clientY);
         const range = !position && document.caretRangeFromPoint?.(e.clientX, e.clientY);
         const index = position ? this._view.index(position.offsetNode, position.offset) : range ? this._view.index(range.startContainer, range.startOffset) : null;
-        if (index === null) return;
+        if (index === null) { if (files) this._insertTransfer(e.dataTransfer); return; }
         e.preventDefault();
         this._state.selection = { anchor: index, focus: index };
         // ctrl copies on windows and linux, option on macos
@@ -1043,6 +1260,10 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
      */
     _onDragOver(event) {
         this._editorElement.querySelectorAll("[data-wx-drop]").forEach(node => node.removeAttribute("data-wx-drop"));
+        if (!this._draggedId && !this._textDrag && !event.defaultPrevented && event.dataTransfer?.types?.includes("Files")) {
+            event.preventDefault(); event.dataTransfer.dropEffect = this.disabled ? "none" : "copy";
+            return;
+        }
         if (!this._draggedId || this.disabled) return;
         const action = this._dragAction(event);
         if (!action) return;
@@ -1126,9 +1347,11 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         if (["undo", "redo"].includes(cmd)) { this._history[cmd](); return; }
         if (cmd === "comment") { this._plugins.find(plugin => typeof plugin.openComment === "function")?.openComment(this); return; }
         if (this._codeSelection() && cmd !== "inserttext") return;
+        if (cmd === "insertlink") { this._plugins.find(plugin => typeof plugin.openLink === "function")?.openLink(this); return; }
         if (cmd === "formatpainter") {
-            this._paintMarks = this._paintMarks ? null : webexpress.webui.EditorModel.activeMarks(this._state);
-            if (this._paintMarks) delete this._paintMarks.comment;
+            // a destination and an annotation belong to their text, they are no formatting to copy
+            const { comment, link, ...marks } = webexpress.webui.EditorModel.activeMarks(this._state);
+            this._armPainter(this._paintMarks ? null : marks);
             return;
         }
         const mark = this.constructor.formatMark(cmd);
@@ -1155,6 +1378,16 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
+     * Determines whether the caret stands in preformatted text, where line feeds and tabs are
+     * characters of the text itself.
+     * @returns {boolean} True in a code block or a code add-on.
+     */
+    _preformatted() {
+        const Model = webexpress.webui.EditorModel;
+        return this._codeSelection() || Model.block(this._state.doc, Model.bounds(this._state)[0])?.node.type === "pre";
+    }
+
+    /**
      * Maps a command name to the mark it applies. The names of the native execCommand are
      * accepted, so toolbars written against it keep working.
      * @param {string} command - The lower-case command name.
@@ -1173,7 +1406,8 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         const mark = this.constructor.formatMark(cmd);
         if (mark) return Model.query(this._state, mark);
         const blocks = Model.selectedBlocks(this._state);
-        if (["insertorderedlist", "insertunorderedlist"].includes(cmd)) return blocks.length > 0 && blocks.every(e => e.ancestors.some(n => n.type === (cmd === "insertorderedlist" ? "ol" : "ul")));
+        // the innermost list decides, as it is the one the command changes
+        if (["insertorderedlist", "insertunorderedlist"].includes(cmd)) return blocks.length > 0 && blocks.every(e => e.ancestors.findLast(n => ["ul", "ol"].includes(n.type))?.type === (cmd === "insertorderedlist" ? "ol" : "ul"));
         return false;
     }
     /**
@@ -1293,7 +1527,7 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         this._listeners.splice(0).forEach(cleanup => cleanup());
         this._timers.forEach(timer => clearTimeout(timer)); this._timers.clear();
         this._pluginCleanups.splice(0).forEach(cleanup => cleanup());
-        this._contextMenu?.remove(); this._contextMenu = null;
+
         this._savedRange = null; this._compositionSelection = null; this._nativeInput = null;
         this._editorElement.setAttribute("contenteditable", "false");
         if (this._formInput) this._formInput.disabled = true;
@@ -1438,26 +1672,24 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         finishBtn.setAttribute("data-wx-target", "#" + this._uiContainer.id);
         statusBar.appendChild(finishBtn);
 
+        // announced only if the live region stood in the page before its text did
+        this._notice = document.createElement("div");
+        this._notice.className = "wx-editor-notice";
+        this._notice.setAttribute("role", "status");
+        element.appendChild(this._notice);
         element.appendChild(statusBar);
     }
 
     /**
-     * Creates the context menu on the body, where no overflow of the form clips it, and hides
-     * it on any click elsewhere.
+     * Shows a short message below the surface for work that outlasts a click.
+     * @param {string} text - The message, or an empty text to remove it.
+     * @param {boolean} [error=false] - Whether it reports a failure, which removes itself later.
      */
-    _initContextMenu() {
-        this._contextMenu = document.createElement("div");
-        this._contextMenu.className = "dropdown-menu shadow";
-        this._contextMenu.style.position = "fixed";
-        this._contextMenu.style.display = "none";
-        document.body.appendChild(this._contextMenu);
-
-        this._documentClickHandler = () => {
-            if (this._contextMenu.style.display === "block") {
-                this._contextMenu.style.display = "none";
-            }
-        };
-        this.listen(document, "click", this._documentClickHandler);
+    notice(text, error = false) {
+        this.cancelDeferred(this._noticeTimer);
+        this._notice.textContent = text;
+        this._notice.classList.toggle("wx-editor-notice-error", error);
+        if (error) this._noticeTimer = this.defer(() => this.notice(""), webexpress.webui.EditorCtrl.NOTICE_DELAY);
     }
 };
 

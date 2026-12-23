@@ -57,13 +57,17 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
             }
         });
 
-        // hide when the editor loses focus, unless focus moved into the bubble
-        editor.listen(editorElem, "blur", () => {
+        // hide when the editor loses focus, unless focus moved into the bubble or to another region;
+        // the regions take the focus, and only focusout reaches the surface from them
+        editor.listen(editorElem, "focusout", () => {
             editor.defer(() => {
                 if (this._currentEditor !== editor) {
                     return;
                 }
                 const active = document.activeElement;
+                if (editorElem.contains(active)) {
+                    return;
+                }
                 if (this._bubbleEl && this._bubbleEl.contains(active)) {
                     return;
                 }
@@ -237,10 +241,6 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         bubble.style.display = "none";
         bubble.style.position = "fixed";
         bubble.style.zIndex = "2150";
-        // a popover is drawn in the top layer, above a modal dialog the editor may sit in
-        if (typeof bubble.showPopover === "function") {
-            bubble.setAttribute("popover", "manual");
-        }
 
         // clicking anywhere in the bubble must not steal the editor selection
         bubble.addEventListener("mousedown", (e) => {
@@ -253,24 +253,6 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         this._bubbleEl = bubble;
     },
 
-    /**
-     * Moves a floating element next to the editor it serves and brings it to the top layer.
-     * A modal dialog makes everything outside it inert, so a bubble left on the body would
-     * neither show above the dialog nor take a click; the top layer alone draws it, but only
-     * the move into the open dialog makes it usable. The bubble is shared by every editor on
-     * the page, so the host is resolved on each show rather than once.
-     * @param {HTMLElement} el - The bubble or its flyout.
-     * @param {object} editor - The editor the element is shown for.
-     */
-    _mount: function(el, editor) {
-        const host = editor?.getEditorElement().closest("dialog[open]") ?? document.body;
-        if (el.parentNode !== host) {
-            host.appendChild(el);
-        }
-        if (el.getAttribute("popover") && !el.matches(":popover-open")) {
-            try { el.showPopover(); } catch { /* an element outside the document stays an ordinary fixed box */ }
-        }
-    },
 
     /**
      * (Re)builds the bubble content for the current state.
@@ -443,9 +425,6 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         menu.className = "wx-editor-bubble-menu shadow";
         menu.style.position = "fixed";
         menu.style.zIndex = "2160";
-        if (typeof menu.showPopover === "function") {
-            menu.setAttribute("popover", "manual");
-        }
 
         menu.addEventListener("mousedown", (e) => {
             if (!e.target.closest("input, textarea, select, label")) {
@@ -455,7 +434,7 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
 
         items.forEach((item) => this._renderFlyoutItem(menu, item, editor));
 
-        this._mount(menu, editor);
+        webexpress.webui.EditorPopup.mount(menu, editor);
         this._flyoutEl = menu;
         this._positionFlyout();
     },
@@ -554,8 +533,8 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
     },
 
     /**
-     * Runs a context action and keeps the editor state (value, history) in sync.
-     * Several plugin actions mutate the dom without syncing, so we sync here.
+     * Runs a context action. The transaction it dispatches announces the change itself; an
+     * action that only opens a dialog changes nothing and must not announce anything.
      * @param {object} editor - The editor instance.
      * @param {Function} action - The action callback.
      */
@@ -569,12 +548,6 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
             }
         }
         this._closeFlyout();
-        if (editor && typeof editor._syncValue === "function") {
-            editor._syncValue();
-        }
-        if (editor && typeof editor._updateUndoRedoStates === "function") {
-            editor._updateUndoRedoStates();
-        }
         this._reposition();
     },
 
@@ -585,21 +558,7 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         if (!this._flyoutEl || !this._bubbleEl) {
             return;
         }
-        const bRect = this._bubbleEl.getBoundingClientRect();
-        const fRect = this._flyoutEl.getBoundingClientRect();
-        const margin = 8;
-
-        let left = bRect.left;
-        left = Math.max(margin, Math.min(window.innerWidth - fRect.width - margin, left));
-
-        let top = bRect.bottom + 4;
-        if (top + fRect.height > window.innerHeight - margin) {
-            const alt = bRect.top - fRect.height - 4;
-            top = alt > margin ? alt : Math.max(margin, window.innerHeight - fRect.height - margin);
-        }
-
-        this._flyoutEl.style.left = left + "px";
-        this._flyoutEl.style.top = top + "px";
+        webexpress.webui.EditorPopup.place(this._flyoutEl, this._bubbleEl.getBoundingClientRect());
     },
 
     /**
@@ -634,16 +593,13 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
     },
 
     /**
-     * Hides the bubble and its flyout.
+     * Hides the bubble and its flyout. The editor is let go as well, because the selection it
+     * still holds would bring a dismissed bubble back on the next scroll or resize.
      */
     _hide: function() {
         this._closeFlyout();
-        if (this._bubbleEl) {
-            this._bubbleEl.style.display = "none";
-            if (this._bubbleEl.getAttribute("popover") && this._bubbleEl.matches(":popover-open")) {
-                this._bubbleEl.hidePopover();
-            }
-        }
+        this._currentEditor = null;
+        webexpress.webui.EditorPopup.hide(this._bubbleEl);
     },
 
     /**
@@ -672,7 +628,7 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         if (!this._bubbleEl || !rect) {
             return;
         }
-        this._mount(this._bubbleEl, this._currentEditor);
+        webexpress.webui.EditorPopup.mount(this._bubbleEl, this._currentEditor);
         this._bubbleEl.style.display = "flex";
         const bRect = this._bubbleEl.getBoundingClientRect();
         const margin = 8;

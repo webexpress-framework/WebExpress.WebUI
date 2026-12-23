@@ -70,12 +70,13 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlContext, bool> Fill { get; set; }
 
         /// <summary>
-        /// Gets or sets the endpoint an image page of another module uploads images to.
+        /// Gets or sets the endpoint images are uploaded to.
         /// </summary>
         /// <remarks>
-        /// The editor itself only inserts image addresses; a page that uploads - such as the one
-        /// WebApp adds to the image dialog - is offered only to an editor that names this
-        /// endpoint. Applies to <see cref="TypeEditTextFormat.Wysiwyg"/> only.
+        /// A document only holds image addresses, so the editor uploads pasted and dropped images
+        /// here and inserts them at the uri the endpoint answers with. A page that uploads - such
+        /// as the one WebApp adds to the image dialog - is offered only to an editor that names
+        /// this endpoint. Applies to <see cref="TypeEditTextFormat.Wysiwyg"/> only.
         /// </remarks>
         public Func<IRenderControlContext, IUri> ImageUploadUri { get; set; }
 

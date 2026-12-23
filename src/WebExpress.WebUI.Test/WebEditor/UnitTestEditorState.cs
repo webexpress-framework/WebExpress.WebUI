@@ -53,6 +53,40 @@ namespace WebExpress.WebUI.Test.WebEditor
         }
 
         /// <summary>
+        /// The reading view links a mention to its profile, but never to a scripted address or
+        /// from an atom that is no mention.
+        /// </summary>
+        [Theory]
+        [InlineData("mention", "/profile/1", true)]
+        [InlineData("mention", "javascript:alert(1)", false)]
+        [InlineData("mention", "", false)]
+        [InlineData("date", "/profile/1", false)]
+        public void ToHtmlLinksOnlySafeMentions(string kind, string href, bool linked)
+        {
+            // arrange
+            var value = JsonSerializer.Serialize(new
+            {
+                version = 1,
+                doc = new
+                {
+                    type = "doc",
+                    children = new[]
+                    {
+                        new { type = "p", children = new[] { new { type = "atom", attrs = new { kind, text = "@Ada", value = "1", href } } } }
+                    }
+                }
+            });
+
+            // act
+            var html = EditorState.ToHtml(value);
+
+            // validation
+            Assert.Contains("@Ada", html);
+            Assert.Equal(linked, html.Contains("href=\"/profile/1\""));
+            Assert.DoesNotContain("javascript", html);
+        }
+
+        /// <summary>
         /// Creates a stored document with annotation data independent of HTML escaping.
         /// </summary>
         /// <param name="id">The annotation identity to persist.</param>

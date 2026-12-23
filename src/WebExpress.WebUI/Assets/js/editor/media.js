@@ -47,6 +47,92 @@ webexpress.webui.EditorImage = class {
     static remove(editor, image) { return editor.removeNode(image); }
 
     /**
+     * Picks the files of a payload that stand for its content. Office applications add a picture
+     * of the copied text, and a browser one of an image that already has an address on this site.
+     * @param {DataTransfer} transfer - The clipboard or drop payload.
+     * @returns {Array<File>} The files to insert.
+     */
+    static files(transfer) {
+        const Model = webexpress.webui.EditorModel, files = Array.from(transfer.files ?? []);
+        const html = files.length ? transfer.getData("text/html") : "";
+        if (!html) return files;
+        const content = webexpress.webui.EditorHtml.read(html, { clipboard: true }).nodes.flatMap(node => Model.leaves(node))
+            .filter(leaf => leaf.type !== "text" || leaf.text.trim());
+        const foreign = content.every(leaf => leaf.type === "image" && webexpress.webui.EditorLink.external(leaf.attrs.src));
+        return content.length < 2 && foreign ? files : [];
+    }
+
+    /**
+     * Uploads images and inserts each one where the caret stood, as soon as the server has named
+     * its address. Writing goes on meanwhile, so the place is remembered by its text.
+     * @param {object} editor - The editor instance.
+     * @param {Array<File>} files - The image files.
+     * @param {AbortSignal} signal - Ends the uploads together with the editor.
+     * @returns {Promise<void>} Settles once every file is inserted or refused.
+     */
+    static async upload(editor, files, signal) {
+        const say = key => webexpress.webui.I18N.translate("webexpress.webui:" + key);
+        const { anchor, focus } = editor.selection;
+        if (anchor !== focus) editor.dispatch({ type: "delete", source: "paste" });
+        const place = this._place(editor);
+        let failure = "";
+        for (const [index, file] of files.entries()) {
+            const progress = percent => editor.notice(say("editor.image.upload.progress") + (files.length > 1 ? " " + (index + 1) + "/" + files.length : "") + " " + Math.round(percent) + " %");
+            const body = new FormData();
+            body.append("file", file);
+            progress(0);
+            const result = await webexpress.webui.Transport.upload(editor.imageUploadUri, body, { onProgress: progress, signal });
+            // an input method owns the text while it composes, and a change would be refused
+            while (editor._composing && !editor._destroyed) await new Promise(resolve => setTimeout(resolve, 100));
+            if (editor._destroyed) return;
+            const data = result.data;
+            const item = data?.uri ? data : (Array.isArray(data) ? data : data?.items)?.[0];
+            const src = webexpress.webui.EditorModel.url(item?.uri, true);
+            if (!result.ok) failure = say("editor.image.upload.failed");
+            else if (!src) failure = say("editor.image.upload.noaddress");
+            // a picture from the clipboard has no name of its own that would describe it
+            else if (!this._insertAt(editor, place, { src, alt: /^image\.\w+$/i.test(file.name) ? "" : String(file.name ?? "").replace(/\.[^.\s]+$/, "") })) failure = say("editor.image.upload.failed");
+        }
+        editor.notice(failure, !!failure);
+    }
+
+    /**
+     * Writes the content of a block as a text of the same length as its positions.
+     */
+    static _content(block) {
+        return webexpress.webui.EditorModel.leaves(block).map(leaf => leaf.type === "text" ? leaf.text : "\ufffc").join("");
+    }
+
+    /**
+     * Remembers the caret by its block and the text around it.
+     */
+    static _place(editor) {
+        const position = editor.selection.focus, block = webexpress.webui.EditorModel.block(editor._state.doc, position);
+        const text = block ? this._content(block.node) : "", offset = position - (block?.start ?? 0);
+        return { id: block?.node.id, before: text.slice(0, offset), after: text.slice(offset) };
+    }
+
+    /**
+     * Inserts an image at a remembered place without moving the author's caret or focus.
+     */
+    static _insertAt(editor, place, values) {
+        const Model = webexpress.webui.EditorModel, block = place.id && Model.find(editor._state.doc, place.id);
+        const selection = editor.selection, active = document.activeElement;
+        let at = selection.focus;
+        if (block && Model.TEXT_BLOCKS.has(block.node.type)) {
+            const text = this._content(block.node);
+            const offset = text.startsWith(place.before) ? place.before.length : text.endsWith(place.after) ? text.length - place.after.length : Math.min(place.before.length, text.length);
+            at = block.start + offset;
+        }
+        if (!this.insert(editor, values, { anchor: at, focus: at })) return false;
+        place.before += "\ufffc";
+        const shift = position => position >= at ? position + 1 : position;
+        editor.selection = { anchor: shift(selection.anchor), focus: shift(selection.focus) };
+        if (active && !editor.getEditorElement().contains(active)) active.focus?.({ preventScroll: true });
+        return true;
+    }
+
+    /**
      * Describes one opening of the image dialog to its panels. Panels of other modules register
      * under the "editor-image" key and only read the prefill and hand their result to apply(),
      * so insertion, replacement and address rules are the same whichever module provides them.
@@ -268,6 +354,23 @@ webexpress.webui.EditorPlugins.register("media", 1000, {
     imageModal: null,
 
     /**
+     * Uploads pasted and dropped images, because a document holds addresses rather than files.
+     * @param {object} editor - The editor instance.
+     * @param {DataTransfer} transfer - The clipboard or drop payload.
+     * @returns {boolean} True if the payload was files.
+     */
+    onTransfer: function(editor, transfer) {
+        const files = webexpress.webui.EditorImage.files(transfer);
+        // a picture with an address elsewhere can still be linked where nothing takes uploads
+        if (!files.length || !editor.imageUploadUri && transfer.getData("text/html")) return false;
+        const images = files.filter(file => /^image\//.test(file.type || ""));
+        const reason = editor._codeSelection() ? "code" : !images.length ? "type" : !editor.imageUploadUri ? "unavailable" : "";
+        if (reason) editor.notice(webexpress.webui.I18N.translate("webexpress.webui:editor.image.upload." + reason), true);
+        else webexpress.webui.EditorImage.upload(editor, images, this._uploads.signal);
+        return true;
+    },
+
+    /**
      * Initialization hook called by the editor when the plugin is registered.
      * No special initialization is required for this plugin.
      * @param {object} editor - The editor instance.
@@ -288,7 +391,9 @@ webexpress.webui.EditorPlugins.register("media", 1000, {
         };
         root.addEventListener("click", click);
         root.addEventListener("dblclick", doubleClick);
+        this._uploads = new AbortController();
         return () => {
+            this._uploads.abort();
             root.removeEventListener("click", click);
             root.removeEventListener("dblclick", doubleClick);
             Object.values(editor._mediaModals || {}).forEach(modal => {

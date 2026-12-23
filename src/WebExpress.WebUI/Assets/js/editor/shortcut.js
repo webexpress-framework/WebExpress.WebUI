@@ -16,10 +16,7 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
     _items: [],
     _activeIndex: -1,
     _currentEditor: null,
-    _anchorRange: null,
-    _slashNode: null,
-    _slashOffset: -1,
-    _slashBlock: null,
+    _slashPosition: null,
     _inlineState: null,
     _inlinePopup: null,
     _docClickHandler: null,
@@ -57,6 +54,8 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
             if (!this._popup?.contains(e.target) && !root.contains(e.target)) this._closeSlashMenu();
             if (!this._inlinePopup?.contains(e.target) && !root.contains(e.target)) this._closeInlineMenu();
         });
+        // the picker belongs to its query; a caret moved elsewhere has left it
+        editor.listen(document, "selectionchange", () => { if (this._inlineState && this._inlineQuery() === null) this._closeInlineMenu(); });
         return () => {
             this._closeDatePopup(); this._closeInlineMenu(); this._closeSlashMenu();
             this._popup?.remove(); this._inlinePopup?.remove();
@@ -82,6 +81,8 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
                 return;
             }
             if (e.key === "Enter") {
+                // without a match there is nothing to pick, and the key keeps its usual meaning
+                if (!this._inlineState.items.length) { this._closeInlineMenu(); return; }
                 e.preventDefault();
                 this._activateInline();
                 return;
@@ -92,7 +93,6 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
                 return;
             }
         }
-
     },
 
     /**
@@ -102,55 +102,28 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
      */
     onTransaction: function(editor, action) {
         if (action.source === "shortcut") return;
-        if (this._inlineState && ["delete", "splitBlock"].includes(action.type)) { this._updateInlineQuery(); return; }
+        if (this._inlineState && action.type !== "insertText") { this._updateInlineQuery(); return; }
         if (action.type !== "insertText") return;
         if (this._applyEmoticon(editor)) return;
-        const e = { inputType: "insertText", data: action.text };
         // an open inline picker owns its query until selection or cancellation
         if (this._inlinePopup && this._inlinePopup.style.display !== "none" && this._inlineState && this._inlineState.editor === editor) {
             this._updateInlineQuery();
             return;
         }
 
-        const inputType = e.inputType || "";
-
-        // detect a freshly typed character - most reliable across browsers
-        if (inputType === "insertText" || inputType === "insertCompositionText" || inputType === "" || !inputType) {
-            const data = e.data;
-
-            if (data === "/" && this._isAtBlockStart(editor) && this._textBeforeCaret(editor) !== null) this._openSlashMenu(editor);
-            if (data === "/") {
-                if (this._consumeTrigger(editor, "//")) {
-                    return;
-                }
-            }
-
-            if (data === "@" && this._atTriggerBoundary(editor, "@")) {
-                const host = editor._uiContainer || editor.getEditorElement();
-                const uri = host?.dataset?.mentionUri || "";
-                if (uri) {
-                    this._openInlineMenu(editor, uri);
-                    return;
-                }
-            }
-
-            if (data === ":" && this._atTriggerBoundary(editor, ":") && editor._plugins.some(plugin => plugin._emojis)) {
-                this._openInlineMenu(editor, "", "emoji");
-                return;
-            }
-
-            // single-character triggers share the date shortcut transaction path
-            if (data === "[" || data === "{") {
-                if (this._consumeTrigger(editor, data)) {
-                    return;
-                }
-            }
-
-            // markdown: block patterns on Space, inline patterns on Space
-            if (data === " ") {
-                this._applyMarkdownBlock(editor);
-                this._applyMarkdownInline(editor);
-            }
+        const data = action.text;
+        if (data === "/") {
+            if (this._isAtBlockStart(editor) && this._textBeforeCaret(editor) !== null) this._openSlashMenu(editor);
+            this._consumeTrigger(editor, "//");
+        } else if (data === "@") {
+            const uri = editor._uiContainer.dataset.mentionUri || "";
+            if (uri && this._atTriggerBoundary(editor, "@")) this._openInlineMenu(editor, uri);
+        } else if (data === ":") {
+            if (this._atTriggerBoundary(editor, ":") && editor._plugins.some(plugin => plugin._emojis)) this._openInlineMenu(editor, "", "emoji");
+        } else if (data === "[" || data === "{") {
+            this._consumeTrigger(editor, data);
+        } else if (data === " ") {
+            if (!this._applyMarkdownBlock(editor) && !this._applyMarkdownInline(editor)) this._applyAutoLink(editor);
         }
     },
 
@@ -176,36 +149,15 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
         this._ensurePopup();
         this._currentEditor = editor;
         this._slashPosition = editor.selection.focus - 1;
-
-        // remember where the slash was typed so we can replace it on commit.
-        // we also capture the parent block, because the easiest way to clean
-        // up reliably (regardless of where focus lands) is to wipe the block
-        // - the menu only opens at the start of an otherwise empty block.
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount) {
-            const r = sel.getRangeAt(0);
-            this._slashNode = r.startContainer;
-            this._slashOffset = r.startOffset - 1; // the slash sits just before the caret
-            if (this._slashOffset < 0) this._slashOffset = 0;
-            this._anchorRange = r.cloneRange();
-
-            // find the enclosing block (closest p / h* / li / blockquote / pre / div)
-            let n = r.startContainer;
-            if (n.nodeType === Node.TEXT_NODE) n = n.parentElement;
-            const block = n?.closest?.("p, h1, h2, h3, h4, h5, h6, blockquote, pre, li, div");
-            const editorElem = editor.getEditorElement();
-            if (block && editorElem.contains(block) && block !== editorElem) {
-                this._slashBlock = block;
-            } else {
-                this._slashBlock = null;
-            }
-        }
+        const rect = this._currentSelectionRange(editor)?.getBoundingClientRect() ?? null;
 
         this._searchInput.value = "";
         this._buildItems("");
+        // shown before it is placed, because a hidden box has no size to fit into the viewport
+        this._popup.style.display = "flex";
+        webexpress.webui.EditorPopup.mount(this._popup, editor);
         this._render();
-        this._positionPopup();
-        this._popup.style.display = "block";
+        webexpress.webui.EditorPopup.place(this._popup, rect);
 
         // focus the search field so subsequent typing filters the list
         editor.defer(() => {
@@ -219,15 +171,10 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
      * Closes the slash menu without applying anything.
      */
     _closeSlashMenu: function() {
-        if (this._popup) {
-            this._popup.style.display = "none";
-        }
+        webexpress.webui.EditorPopup.hide(this._popup);
         this._items = [];
         this._activeIndex = -1;
-        this._anchorRange = null;
-        this._slashNode = null;
-        this._slashOffset = -1;
-        this._slashBlock = null;
+        this._slashPosition = null;
     },
 
     /**
@@ -292,7 +239,12 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
             else if (e.key === "ArrowDown") { e.preventDefault(); this._moveActive(1); }
             else if (e.key === "ArrowUp") { e.preventDefault(); this._moveActive(-1); }
             else if (e.key === "Enter") { e.preventDefault(); this._activateCurrent(); }
-            else if (e.key === "Escape") { e.preventDefault(); this._closeSlashMenu(); }
+            else if (e.key === "Escape" || e.key === "Tab" || e.key === "Backspace" && search.value === "") {
+                // the slash stays as typed, and typing goes on behind it
+                e.preventDefault();
+                this._closeSlashMenu();
+                this._currentEditor.focus();
+            }
         });
     },
 
@@ -449,20 +401,13 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
         // close the popup before we run the command so the popup can't steal focus
         this._closeSlashMenu();
 
-        // make sure the editor regains focus and selection
-        editor.getEditorElement().focus({ preventScroll: true });
-        editor._saveCurrentSelection?.();
-
+        editor.focus();
         this._executeShortcut(editor, def);
     },
 
     /**
-     * Removes the `/` character that triggered the menu. Because the menu
-     * only opens in an otherwise empty block, we wipe the block entirely and
-     * leave a `<br>` filler - this side-steps any tricky cross-element range
-     * arithmetic that comes up when focus has moved to the popup's search
-     * field. Selection is then re-anchored at the start of the block so the
-     * following execCommand operates in the expected location.
+     * Removes the `/` that triggered the menu by its model position, because the focus has moved
+     * to the search field and with it the browser's selection.
      * @param {object} editor
      */
     _removeSlashTrigger: function(editor) {
@@ -499,35 +444,6 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
         }
     },
 
-    /**
-     * Positions the popup near the caret without flipping above the viewport.
-     */
-    _positionPopup: function() {
-        if (!this._popup || !this._anchorRange) return;
-        const rect = this._anchorRange.getBoundingClientRect();
-        const popupRect = this._popup.getBoundingClientRect();
-        const margin = 8;
-
-        let left = rect.left;
-        if (left + popupRect.width > window.innerWidth - margin) {
-            left = window.innerWidth - popupRect.width - margin;
-        }
-        left = Math.max(margin, left);
-
-        let top = rect.bottom + 4;
-        if (top + popupRect.height > window.innerHeight - margin) {
-            // try above the caret
-            const alt = rect.top - popupRect.height - 4;
-            if (alt > margin) {
-                top = alt;
-            } else {
-                top = Math.max(margin, window.innerHeight - popupRect.height - margin);
-            }
-        }
-
-        this._popup.style.left = left + "px";
-        this._popup.style.top = top + "px";
-    },
 
     // ------------------------------------------------------------------
     // inline insertion triggers
@@ -639,7 +555,9 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
     _triggerDateDialog: function(editor, selection = editor.selection, targetId = null) {
         this._closeDatePopup();
 
-        const format = this._i18n("webexpress.webui:calendar.format", "DD.MM.YYYY");
+        // a date is edited in the format it was written in, starting from its own day
+        const current = targetId ? webexpress.webui.EditorModel.find(editor._state.doc, targetId)?.node.attrs : null;
+        const format = current?.format || this._i18n("webexpress.webui:calendar.format", "DD.MM.YYYY");
 
         const popup = document.createElement("div");
         popup.className = "wx-editor-date-popup shadow";
@@ -650,20 +568,22 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
         const host = document.createElement("div");
         host.className = "wx-webui-input-date";
         host.setAttribute("data-format", format);
+        if (current?.value) host.setAttribute("data-value", current.value);
         popup.appendChild(host);
 
-        document.body.appendChild(popup);
+        webexpress.webui.EditorPopup.mount(popup, editor);
         this._datePopup = { popup: popup, editor: editor, format: format, done: false, selection, targetId };
 
         // position at the saved caret (fall back to the live selection)
         const range = editor._savedRange?.cloneRange?.() || this._currentSelectionRange(editor);
-        this._positionDatePopup(range);
+        webexpress.webui.EditorPopup.place(popup, range?.getBoundingClientRect() ?? null);
 
         // the framework instantiates the control asynchronously; the value
         // change event bubbles up from the host, so we listen on the popup.
         popup.addEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, (e) => {
             const value = e?.detail?.value || "";
-            if (!value) {
+            // the control announces the value it starts with as well, which is no choice
+            if (!value || value === current?.value) {
                 return;
             }
             this._commitDate(editor, value, format);
@@ -681,7 +601,10 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
         // dismiss handlers
         this._dateKeyHandler = (ev) => {
             if (ev.key === "Escape") {
+                // unhandled, the key would close the dialog the editor may sit in as well
+                ev.preventDefault();
                 this._closeDatePopup();
+                editor.focus();
             }
         };
         this._dateClickHandler = (ev) => {
@@ -731,33 +654,6 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
         return editor.getEditorElement().contains(r.startContainer) ? r.cloneRange() : null;
     },
 
-    /**
-     * Positions the date popup near the given range (or centered as fallback).
-     * @param {Range|null} range
-     */
-    _positionDatePopup: function(range) {
-        if (!this._datePopup) {
-            return;
-        }
-        const popup = this._datePopup.popup;
-        const margin = 8;
-        let rect = null;
-        if (range) {
-            rect = range.getBoundingClientRect();
-        }
-        const pRect = popup.getBoundingClientRect();
-
-        let left = rect ? rect.left : (window.innerWidth - pRect.width) / 2;
-        left = Math.max(margin, Math.min(window.innerWidth - pRect.width - margin, left));
-
-        let top = rect ? rect.bottom + 4 : margin * 6;
-        if (top + pRect.height > window.innerHeight - margin) {
-            const alt = (rect ? rect.top : window.innerHeight) - pRect.height - 4;
-            top = alt > margin ? alt : Math.max(margin, window.innerHeight - pRect.height - margin);
-        }
-        popup.style.left = left + "px";
-        popup.style.top = top + "px";
-    },
 
     /**
      * Closes and removes the date picker popup and its dismiss handlers.
@@ -802,18 +698,14 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
             {
                 label: this._i18n("webexpress.webui:editor.remove", "Remove"),
                 icon: "trash",
-                action: () => {
-                    editor.removeNode(dateEl);
-                    editor._syncValue?.();
-                    editor._updateUndoRedoStates?.();
-                }
+                action: () => editor.removeNode(dateEl)
             }
         ];
     },
 
     /**
-     * Removes the given date element, restores the caret at its position and
-     * re-opens the date picker so the value can be changed.
+     * Opens the date picker on an existing date. The date stays in place until another one is
+     * chosen, so a cancelled edit changes nothing.
      * @param {object} editor
      * @param {HTMLElement} dateEl - The .wx-editor-date element.
      */
@@ -849,8 +741,8 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
             range: r.cloneRange()
         };
 
-
-        this._inlinePopup.style.display = "block";
+        this._inlinePopup.style.display = "flex";
+        webexpress.webui.EditorPopup.mount(this._inlinePopup, editor);
         this._positionInlinePopup();
         this._updateInlineQuery();
     },
@@ -859,9 +751,7 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
      * Cancels an inline picker without changing the typed query.
      */
     _closeInlineMenu: function() {
-        if (this._inlinePopup) {
-            this._inlinePopup.style.display = "none";
-        }
+        webexpress.webui.EditorPopup.hide(this._inlinePopup);
         if (this._inlineState && this._inlineState.timer) {
             clearTimeout(this._inlineState.timer);
         }
@@ -893,22 +783,28 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
     },
 
     /**
+     * Reads the query between the trigger and the caret.
+     * @returns {string|null} The query, or null once the caret no longer stands behind it.
+     */
+    _inlineQuery: function() {
+        const state = this._inlineState, Model = webexpress.webui.EditorModel, doc = state.editor._state.doc;
+        const { anchor, focus } = state.editor.selection, block = Model.block(doc, state.anchor);
+        if (!block || anchor !== focus || focus < state.anchor + 1 || focus >= block.end) return null;
+        const text = Model.slice(block.node.children, state.anchor - block.start, focus - block.start).map(n => n.text ?? "\n").join("");
+        return text.startsWith(state.kind === "emoji" ? ":" : "@") && !/\s/.test(text) ? text.slice(1) : null;
+    },
+
+    /**
      * Filters emoji names locally or requests matching mentions for the current query.
      */
     _updateInlineQuery: function() {
         const state = this._inlineState;
         if (!state) return;
-        const Model = webexpress.webui.EditorModel, block = Model.block(state.editor._state.doc, state.anchor);
-        const end = state.editor.selection.focus;
-        if (!block || end < state.anchor + 1 || state.editor.selection.anchor !== end || Model.block(state.editor._state.doc, end)?.node.id !== block.node.id) { this._closeInlineMenu(); return; }
-        const q = Model.slice(block.node.children, state.anchor + 1 - block.start, end - block.start).map(n => n.text || "").join("");
-        if (/\s/.test(q)) { this._closeInlineMenu(); return; }
+        const q = this._inlineQuery();
+        if (q === null) { this._closeInlineMenu(); return; }
         if (state.kind === "emoji") {
             const plugin = state.editor._plugins.find(plugin => plugin._emojis);
-            const query = q.toLowerCase();
-            state.items = [...new Set(Object.values(plugin._emojis).flat())]
-                .map(emoji => ({ emoji, label: plugin._emojiNames[emoji] || emoji }))
-                .filter(item => item.label.toLowerCase().includes(query) || item.emoji.includes(query)).slice(0, 30);
+            state.items = plugin.find(q).slice(0, 30).map(emoji => ({ emoji, label: plugin._label(emoji) }));
             state.activeIndex = state.items.length ? 0 : -1;
             this._renderInlineList();
             this._positionInlinePopup();
@@ -1037,7 +933,7 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
         const editor = state.editor, selection = { anchor: state.anchor, focus: editor.selection.focus };
         this._closeInlineMenu();
         if (entry.emoji) editor.dispatch({ type: "insertText", selection, text: entry.emoji, source: "shortcut" });
-        else editor.dispatch({ type: "insertNodes", selection, nodes: [webexpress.webui.EditorModel.node("atom", [], { kind: "mention", text: "@" + (entry.label || entry.name || entry.id || ""), value: String(entry.id || "") })] });
+        else editor.dispatch({ type: "insertNodes", selection, nodes: [webexpress.webui.EditorModel.node("atom", [], { kind: "mention", text: "@" + (entry.label || entry.name || entry.id || ""), value: String(entry.id || ""), href: entry.uri })] });
     },
 
     /**
@@ -1045,25 +941,8 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
      */
     _positionInlinePopup: function() {
         if (!this._inlinePopup || !this._inlineState) return;
-        const r = webexpress.webui.EditorSelection.getRange(this._inlineState.editor.getEditorElement());
-        if (!r) return;
-        const rect = r.getBoundingClientRect();
-        const pRect = this._inlinePopup.getBoundingClientRect();
-        const margin = 8;
-
-        let left = rect.left;
-        if (left + pRect.width > window.innerWidth - margin) {
-            left = window.innerWidth - pRect.width - margin;
-        }
-        left = Math.max(margin, left);
-
-        let top = rect.bottom + 4;
-        if (top + pRect.height > window.innerHeight - margin) {
-            const alt = rect.top - pRect.height - 4;
-            top = alt > margin ? alt : Math.max(margin, window.innerHeight - pRect.height - margin);
-        }
-        this._inlinePopup.style.left = left + "px";
-        this._inlinePopup.style.top = top + "px";
+        const range = webexpress.webui.EditorSelection.getRange(this._inlineState.editor.getEditorElement());
+        if (range) webexpress.webui.EditorPopup.place(this._inlinePopup, range.getBoundingClientRect());
     },
 
     // ------------------------------------------------------------------
@@ -1072,31 +951,58 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
 
     /**
      * Applies a block-level markdown transformation when the user typed Space
-     * right after a known marker at the start of the current block.
+     * right after a known marker at the start of the current block. Text already standing behind
+     * the marker stays and takes the new form.
      * @param {object} editor
+     * @returns {boolean} Whether a marker was replaced.
      */
     _applyMarkdownBlock: function(editor) {
-        const Model = webexpress.webui.EditorModel, block = Model.block(editor._state.doc, editor.selection.focus);
-        if (!block || this._textBeforeCaret(editor) === null) return;
-        const text = block.node.children.map(n => n.text || "\ufffc").join("");
-        const blocks = { "# ": "h1", "## ": "h2", "### ": "h3", "``` ": "pre", "> ": "blockquote" };
-        const command = blocks[text] ? { type: "block", block: blocks[text] } : ["- ", "* ", "1. "].includes(text) ? { type: "list", command: text === "1. " ? "insertorderedlist" : "insertunorderedlist" } : null;
-        if (!command) return;
-        editor.dispatch({ type: "batch", actions: [{ type: "delete", selection: { anchor: block.start, focus: block.end - 1 } }, command], source: "markdown" });
+        const Model = webexpress.webui.EditorModel, pos = editor.selection.focus, block = Model.block(editor._state.doc, pos);
+        const text = this._textBeforeCaret(editor);
+        if (!block || text === null) return false;
+        const blocks = { "# ": "h1", "## ": "h2", "### ": "h3", "#### ": "h4", "##### ": "h5", "###### ": "h6", "``` ": "pre", "> ": "blockquote" };
+        const lists = { "- ": "insertunorderedlist", "* ": "insertunorderedlist", "1. ": "insertorderedlist" };
+        const inside = type => block.ancestors.some(n => n.type === type);
+        let command = null;
+        // the commands toggle, so a marker typed where its form already applies stays text
+        if (blocks[text] && !(text === "> " && inside("blockquote"))) command = { type: "block", block: blocks[text] };
+        else if (lists[text] && !inside("li")) command = { type: "list", command: lists[text] };
+        else if (text === "--- ") command = { type: "insertNodes", nodes: [Model.node("hr")] };
+        if (!command) return false;
+        editor.dispatch({ type: "batch", actions: [{ type: "delete", selection: { anchor: block.start, focus: pos } }, command], source: "markdown" });
+        return true;
     },
 
-
+    /**
+     * Links a web address once the space behind it completes it. Punctuation ending the sentence
+     * is no part of the address.
+     * @param {object} editor
+     */
+    _applyAutoLink: function(editor) {
+        const Model = webexpress.webui.EditorModel, pos = editor.selection.focus, block = Model.block(editor._state.doc, pos);
+        const match = this._textBeforeCaret(editor)?.match(/(?:^|[\s(])((?:https?:\/\/|www\.)[^\s\ufffc]*[^\s\ufffc.,;:!?)\]}"'])[.,;:!?)\]}"']* $/i);
+        const href = match && Model.url(Model.completeUrl(match[1]));
+        if (!href) return;
+        const start = pos - match[0].length + match[0].indexOf(match[1]), end = start + match[1].length;
+        if (Model.slice(block.node.children, start - block.start, end - block.start).some(node => node.marks?.link)) return;
+        const target = webexpress.webui.EditorLink?.external(href) ? "_blank" : "";
+        editor.dispatch({ type: "batch", source: "shortcut", actions: [
+            { type: "format", mark: "link", value: { href, target }, selection: { anchor: start, focus: end } },
+            { type: "insertNodes", nodes: [], selection: { anchor: pos, focus: pos } }
+        ] });
+    },
 
     /**
      * Applies inline markdown transformations after a Space was typed.
      * Looks at the text immediately preceding the caret in the current text
      * node and replaces matched patterns with the appropriate inline element.
      * @param {object} editor
+     * @returns {boolean} Whether a pattern was replaced.
      */
     _applyMarkdownInline: function(editor) {
         const Model = webexpress.webui.EditorModel, pos = editor.selection.focus, block = Model.block(editor._state.doc, pos);
         const text = this._textBeforeCaret(editor);
-        if (!block || text === null) return;
+        if (!block || text === null) return false;
         const patterns = [[/\*\*([^*\n]+)\*\* $/, "bold"], [/__([^_\n]+)__ $/, "bold"], [/\*([^*\n]+)\* $/, "italic"], [/(?<=^|[\s(])_([^_\n]+)_ $/, "italic"], [/~~([^~\n]+)~~ $/, "strikethrough"], [/`([^`\n]+)` $/, "code"]];
         for (const [regex, mark] of patterns) {
             const match = text.match(regex);
@@ -1111,7 +1017,8 @@ webexpress.webui.EditorPlugins.register("shortcut", 6000, {
                 { type: "format", mark, value: true, selection: { anchor: start, focus: end } },
                 { type: "insertNodes", nodes: [space], selection: { anchor: end, focus: end + delimiter + 1 } }
             ] });
-            break;
+            return true;
         }
+        return false;
     }
 });

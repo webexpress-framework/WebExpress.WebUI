@@ -136,38 +136,22 @@ webexpress.webui.DialogPanels.register("editor-instruction", {
             return;
         }
 
-        const escapeHtml = function (text) {
-            const div = document.createElement("div");
-            div.textContent = text;
-            return div.innerHTML;
-        };
-
-        const safeText = escapeHtml(textVal);
-        const innerHtml = `<i class="${webexpress.webui.IconSet.resolve("circle-info")}"></i> ${safeText}`;
-
-        const root = typeof editor.getEditorElement === "function" ? editor.getEditorElement() : null;
         const target = modal._instructionTarget;
         modal._instructionTarget = null;
 
-        if (target && root && root.contains(target)) {
-            // edit mode: update the existing element in place so its position
-            // is kept and a cancelled dialog can never lose the instruction
+        if (target) {
+            // an instruction somebody removed meanwhile stays removed
             editor.updateNode(target, { text: textVal });
-            if (typeof editor._syncValue === "function") {
-                editor._syncValue();
-            }
-            if (typeof editor._updateUndoRedoStates === "function") {
-                editor._updateUndoRedoStates();
-            }
         } else {
-            // insert as an inline, non-editable atomic so the instruction sits in
-            // the running text instead of forcing its own line/block. A trailing
-            // no-break space gives the caret a place to land after the element.
-            const html =
-                `<span class="wx-editor-instruction" contenteditable="false">${innerHtml}</span>&nbsp;`;
-
-            // editor.insertHtmlAtCursor focuses editor and restores saved range internally
-            editor.insertHtmlAtCursor(html);
+            // a trailing no-break space gives the caret a place to land after the atom
+            editor.dispatch({
+                type: "insertNodes",
+                nodes: [
+                    webexpress.webui.EditorModel.node("atom", [], { kind: "instruction", text: textVal }),
+                    { type: "text", text: "\u00a0", marks: {} }
+                ],
+                selection: modal._instructionSelection
+            });
         }
 
         if (typeof modal.hide === "function") {

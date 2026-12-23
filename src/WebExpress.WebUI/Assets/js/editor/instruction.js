@@ -56,26 +56,14 @@ webexpress.webui.EditorPlugins.register("instruction", 5000, {
             {
                 label: webexpress.webui.I18N.translate("webexpress.webui:editor.edit"),
                 icon: "edit",
-                action: () => {
-                    // current text without the leading icon
-                    const text = (instruction.textContent || "").trim();
-                    // the instruction stays in the document; the dialog updates
-                    // it in place on submit, so cancelling keeps it untouched
-                    this._openModal(editor, "instructionModal", "editor-instruction", "webexpress.webui:editor.instruction.title", { text: text }, null, instruction);
-                }
+                // the instruction stays in the document; the dialog updates it in place on
+                // submit, so cancelling keeps it untouched
+                action: () => this._openModal(editor, (instruction.textContent || "").trim(), editor.nodeId(instruction))
             },
             {
                 label: webexpress.webui.I18N.translate("webexpress.webui:editor.remove"),
                 icon: "trash",
-                action: () => {
-                    editor.removeNode(instruction);
-                    if (typeof editor._syncValue === "function") {
-                        editor._syncValue();
-                    }
-                    if (typeof editor._updateUndoRedoStates === "function") {
-                        editor._updateUndoRedoStates();
-                    }
-                }
+                action: () => editor.removeNode(instruction)
             }
         ];
     },
@@ -103,52 +91,31 @@ webexpress.webui.EditorPlugins.register("instruction", 5000, {
             }
         });
 
-        btn.addEventListener("click", () => {
-            let prefillText = "";
-            let activeRange = null;
-
-            if (editor._savedRange) {
-                activeRange = editor._savedRange.cloneRange();
-                prefillText = activeRange.toString().trim();
-            }
-
-            this._openModal(editor, "instructionModal", "editor-instruction", "webexpress.webui:editor.instruction.title", { text: prefillText }, activeRange);
-        });
+        btn.addEventListener("click", () => this._openModal(editor, (editor._savedRange?.toString() ?? "").trim()));
 
         group.appendChild(btn);
         return group;
     },
 
     /**
-     * Opens a modal and provides the editor context to the modal controller.
-     * Creates the modal on first use to prevent redundant logic.
+     * Opens the instruction dialog, which is created on first use.
      * @param {object} editor - The editor instance.
-     * @param {string} modalProperty - The property name where the modal wrapper is stored.
-     * @param {string} key - Registry key or identifier for the modal.
-     * @param {string} title - The title to display in the modal header.
-     * @param {object|null} prefill - Optional data to prefill the modal form.
-     * @param {Range|null} activeRange - The actively saved text range before focus loss.
-     * @param {HTMLElement|null} [target] - An existing instruction element to update in place (edit mode).
-     * @returns {void}
+     * @param {string} text - The text to start from.
+     * @param {string|null} [id=null] - The instruction to update in place, or null to insert one.
+     * The id survives a render while the dialog is open, a rendered element does not.
      */
-    _openModal: function(editor, modalProperty, key, title, prefill, activeRange, target) {
-        if (!this[modalProperty]) {
-            this[modalProperty] = this._createModal(key, title);
-        }
-
-        if (this[modalProperty] && this[modalProperty].ctrl) {
-            const ctrl = this[modalProperty].ctrl;
-            ctrl._editor = editor;
-            ctrl._backupRange = activeRange ? activeRange.cloneRange() : null;
-            ctrl._instructionPrefill = prefill || null;
-            // always (re)set the edit target so a previous edit cannot hijack
-            // a later insert through the toolbar button
-            ctrl._instructionTarget = target || null;
-
-            if (typeof ctrl.show === "function") {
-                ctrl.show();
-            }
-        }
+    _openModal: function(editor, text, id = null) {
+        this.instructionModal ??= this._createModal("editor-instruction", "webexpress.webui:editor.instruction.title");
+        const { ctrl, element } = this.instructionModal;
+        ctrl._editor = editor;
+        ctrl._instructionPrefill = { text };
+        ctrl._instructionTarget = id;
+        // the caret at opening time, because focus moves into the dialog
+        ctrl._instructionSelection = editor.selection;
+        const submit = element.querySelector(".submit-btn");
+        if (submit) submit.textContent = webexpress.webui.I18N.translate(id ? "webexpress.webui:save" : "webexpress.webui:insert");
+        editor.preserveDialogSelection(element);
+        ctrl.show();
     },
 
     /**

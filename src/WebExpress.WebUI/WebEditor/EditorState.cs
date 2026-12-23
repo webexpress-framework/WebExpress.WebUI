@@ -343,7 +343,14 @@ namespace WebExpress.WebUI.WebEditor
                 }
                 return [AddComment(text, marks)];
             }
-            if (type == "atom") return Text(attrs, "kind") == "instruction" ? [] : [new HtmlText(Text(attrs, "text"))];
+            if (type == "atom")
+            {
+                if (Text(attrs, "kind") == "instruction") return [];
+                var text = new HtmlText(Text(attrs, "text"));
+                var profile = Text(attrs, "kind") == "mention" ? Url(Text(attrs, "href")) : "";
+                if (profile.Length == 0) return [text];
+                var mention = Element("a", [text]); mention.AddUserAttribute("href", profile); return [mention];
+            }
             if (type == "image")
             {
                 var source = Url(Text(attrs, "src"), true);

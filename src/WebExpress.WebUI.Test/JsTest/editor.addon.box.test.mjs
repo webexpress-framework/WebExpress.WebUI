@@ -40,7 +40,7 @@ test("the property dialog offers the frames as a list and persists the choice on
     const def = r.wx.EditorAddOns.get("box");
 
     plugin._currentEditor = r.editor;
-    plugin._activeAddonNode = null;
+    plugin._activeAddonId = null;
     plugin._openPropertyDialog(def, null);
 
     const select = plugin._propModal.querySelector("[data-prop-name=\"layout\"]");

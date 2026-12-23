@@ -109,7 +109,7 @@ webexpress.webui.EditorHtml = class {
                 return [Model.node("addon", def.isContainer && body ? Array.from(body.childNodes).flatMap(n => read(n, {}, depth + 1)) : [], { name, data, inline: def.type === "inline", container: !!def.isContainer })];
             }
             const kind = node.matches(".wx-editor-instruction") ? "instruction" : node.matches(".wx-mention") ? "mention" : node.matches(".wx-editor-date,.wx-webui-date,.wx-date") ? "date" : null;
-            if (kind) return [Model.node("atom", [], { kind, text: node.textContent, value: node.getAttribute("data-value") || node.getAttribute("data-id") || "", format: node.getAttribute("data-format") || "" })];
+            if (kind) return [Model.node("atom", [], { kind, text: node.textContent.trim(), href: node.getAttribute("href"), value: node.getAttribute("data-value") || node.getAttribute("data-id") || "", format: node.getAttribute("data-format") || "" })];
             const inherited = { ...marks };
             if (node.matches(".wx-editor-comment")) {
                 let id = node.getAttribute("data-comment-id");
@@ -254,7 +254,10 @@ webexpress.webui.EditorView = class {
             this.map.set(element, { start, end, id: node.id, node });
             if (node.attrs.link) element = this._link(element, node.attrs.link);
         } else if (node.type === "atom") {
-            element = document.createElement("span");
+            // while editing, a mention is content to select rather than an address to follow
+            const linked = exporting && node.attrs.href;
+            element = document.createElement(linked ? "a" : "span");
+            if (linked) webexpress.webui.Url.link(element, node.attrs.href);
             element.className = node.attrs.kind === "mention" ? "wx-mention" : "wx-editor-" + node.attrs.kind;
             element.setAttribute("data-value", node.attrs.value);
             element.setAttribute("data-format", node.attrs.format);
@@ -303,7 +306,8 @@ webexpress.webui.EditorView = class {
             let pos = start;
             for (const child of node.children) { element.appendChild(this._node(child, pos, exporting)); pos += Model.size(child); }
             if (Model.TEXT_BLOCKS.has(node.type)) {
-                if (!node.children.length || node.children.at(-1).type === "br") {
+                // a trailing line feed opens no line of its own, so the caret behind it needs a filler too
+                if (!node.children.length || node.children.at(-1).type === "br" || !exporting && node.type === "pre" && node.children.at(-1).text?.endsWith("\n")) {
                     const filler = document.createElement("br");
                     if (!exporting) filler.setAttribute("data-wx-placeholder", "true");
                     element.appendChild(filler);

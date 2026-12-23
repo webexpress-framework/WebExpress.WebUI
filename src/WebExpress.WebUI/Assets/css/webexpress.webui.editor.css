@@ -50,6 +50,21 @@
     min-height: 1.2em;
 }
 
+.wx-editor-notice {
+    padding: 4px 10px;
+    border-top: 1px solid var(--wx-border-color);
+    color: var(--wx-secondary-color);
+    font-size: 0.85em;
+}
+
+.wx-editor-notice:empty {
+    display: none;
+}
+
+.wx-editor-notice-error {
+    color: var(--wx-danger, #dc3545);
+}
+
 /* Status Bar / Footer Styles */
 .wx-editor-status {
     padding: 5px 10px;
@@ -182,6 +197,11 @@
     grid-template-rows: repeat(5, 24px);
     gap: 2px;
     margin-bottom: 6px;
+}
+
+.wx-editor-insertable-grid:focus-visible {
+    outline: 2px solid var(--wx-primary, #0d6efd);
+    outline-offset: 2px;
 }
 
 .wx-editor-insertable-cell {
@@ -703,11 +723,23 @@
     color: #fff;
 }
 
-/* the browser centres a popover in the viewport; bubble and flyout are placed at the selection instead */
+/* the browser centres a popover in the viewport; these are placed at the caret or the selection instead */
 .wx-editor-bubble[popover],
-.wx-editor-bubble-menu[popover] {
+.wx-editor-bubble-menu[popover],
+.wx-editor-shortcut-popup[popover],
+.wx-editor-date-popup[popover] {
     inset: auto;
     margin: 0;
+    color: var(--wx-body-color);
+}
+
+.wx-editor-shortcut-popup[popover] {
+    padding: 0;
+}
+
+/* the calendar drops out of the date popup */
+.wx-editor-date-popup[popover] {
+    overflow: visible;
 }
 
 .wx-editor-bubble-sep {

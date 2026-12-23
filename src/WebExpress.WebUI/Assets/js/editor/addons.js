@@ -7,7 +7,7 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     _selectionModal: null,
     _propModal: null,
     _currentEditor: null,
-    _activeAddonNode: null,
+    _activeAddonId: null,
     _insertionSelection: null,
     _propertyColorControls: null,
 
@@ -68,7 +68,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         btn.className = "wx-editor-btn";
         btn.type = "button";
         btn.title = webexpress.webui.I18N.translate("webexpress.webui:editor.insert.addon.tooltip");
-        btn.innerHTML = `<i class="${webexpress.webui.IconSet.resolve("puzzle")}"></i>`;
+        btn.setAttribute("aria-label", btn.title);
+        btn.innerHTML = `<i class="${webexpress.webui.IconSet.resolve("plus")}"></i>`;
 
         btn.addEventListener("mousedown", (e) => {
             e.preventDefault();
@@ -95,7 +96,7 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
      */
     _openModal: function(editor, modalProperty, key, title, selection = editor.selection) {
         this._currentEditor = editor;
-        this._activeAddonNode = null;
+        this._activeAddonId = null;
         this._insertionSelection = selection;
         if (!this[modalProperty]) {
             this[modalProperty] = this._createModal(key, title);
@@ -151,7 +152,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         const def = webexpress.webui.EditorAddOns.get(addonId);
         if (def && def.properties) {
             this._currentEditor = editor;
-            this._activeAddonNode = node;
+            // the id survives a render while the dialog is open, the element does not
+            this._activeAddonId = editor.nodeId(node);
             this._insertionSelection = null;
             this._openPropertyDialog(def);
         }
@@ -167,6 +169,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         }
 
         this._propModal = document.createElement("dialog");
+        // the fields derive their ids from it, and every editor of a page has its own dialog
+        this._propModal.id = this._currentEditor._uiContainer.id + "-addon-properties";
         this._propModal.className = "wx-prop-modal";
         this._propModal.setAttribute("data-close-label", webexpress.webui.I18N.translate("webexpress.webui:cancel"));
         this._propModal.setAttribute("data-size", "modal-lg");
@@ -221,30 +225,9 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         this._propertyColorControls = new Map();
         formContainer.innerHTML = "";
 
-        const values = {};
-
-        if (this._activeAddonNode) {
-            let widget = null;
-            if (addonDef.type === "inline") {
-                widget = this._activeAddonNode.firstElementChild || this._activeAddonNode;
-            } else {
-                const body = this._activeAddonNode.querySelector(".card-body");
-                if (body) {
-                    widget = body.firstElementChild;
-                }
-            }
-
-            if (widget) {
-                addonDef.properties.forEach(prop => {
-                    const attr = "data-" + prop.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-                    if (widget.hasAttribute(attr)) {
-                        values[prop.name] = widget.getAttribute(attr);
-                    } else if (this._activeAddonNode.hasAttribute(attr)) {
-                        values[prop.name] = this._activeAddonNode.getAttribute(attr);
-                    }
-                });
-            }
-        }
+        const active = this._activeAddonId && webexpress.webui.EditorModel.find(this._currentEditor._state.doc, this._activeAddonId);
+        const values = active?.node.attrs.data ?? {};
+        this._propModal.querySelector(".save-prop").textContent = webexpress.webui.I18N.translate(active ? "webexpress.webui:save" : "webexpress.webui:insert");
 
         addonDef.properties.forEach(prop => {
             const wrapper = document.createElement("div");
@@ -258,7 +241,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             const input = this._createPropertyInput(prop, inputId);
             input.dataset.propName = prop.name;
             label.setAttribute("for", inputId);
-            const value = values[prop.name] || prop.default || "";
+            // a value the author emptied is a choice, only a missing one falls back to the default
+            const value = values[prop.name] ?? prop.default ?? "";
             if (prop.type === "color") input.dataset.value = value;
             else input.value = value;
 
@@ -316,8 +300,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             data[input.dataset.propName] = this._propertyColorControls.get(input.dataset.propName)?.value ?? input.value;
         });
 
-        if (this._activeAddonNode) {
-            this._currentEditor.updateNode(this._activeAddonNode, { data });
+        if (this._activeAddonId) {
+            this._currentEditor.updateNode(this._activeAddonId, { data });
         } else {
             this._insertAddon(addonDef, data);
         }

@@ -90,7 +90,7 @@
     });
 
     register("insert.addon", "insert", {
-        icon: "puzzle",
+        icon: "plus",
         keywords: ["addon", "widget", "embed", "einfügen"],
         execute: (editor) => {
             // the editor's own plugin copy, because the add-on dialog submits through editor._addonPlugin

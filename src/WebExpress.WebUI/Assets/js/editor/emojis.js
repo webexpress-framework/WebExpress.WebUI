@@ -13,54 +13,6 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
         "Symbols": ["✅", "❌", "⭐", "🌟", "💯", "🔥", "💧", "🎯", "💬", "💭", "🗯", "♻️", "⚠️", "🚫", "❓", "❗", "💤", "🎵", "🎶", "➕", "➖", "➗", "✖️", "♾", "💲", "©️", "®️", "™️", "🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "⚫", "⚪", "🟤", "🔶", "🔷", "▶️", "⏸", "⏹", "⏺"],
         "Nature": ["🌸", "💐", "🌷", "🌹", "🥀", "🌺", "🌻", "🌼", "🌾", "🍀", "🍁", "🍂", "🍃", "🌿", "☀️", "🌤", "⛅", "🌥", "☁️", "🌦", "🌧", "⛈", "🌩", "🌈", "❄️", "☃️", "⛄", "🌊", "🌍", "🌎", "🌏", "⭐", "🌙", "🌛", "🌜"]
     },
-    _emojiNames: {
-        "😀": "grinning face", "😃": "smiley", "😄": "smile", "😁": "grin", "😆": "laughing",
-        "😅": "sweat smile", "😂": "joy", "🤣": "rofl", "😊": "blush", "😇": "innocent",
-        "🙂": "slightly smiling", "🙃": "upside down", "😉": "wink", "😌": "relieved",
-        "😍": "heart eyes", "😘": "kissing heart", "😗": "kissing", "😙": "kissing smiling",
-        "😋": "yum", "😛": "stuck out tongue", "😝": "squinting tongue", "😜": "winking tongue",
-        "🤓": "nerd", "😎": "sunglasses", "😒": "unamused", "😞": "disappointed",
-        "😔": "pensive", "😢": "cry", "😭": "sob", "😤": "triumph", "😠": "angry",
-        "😡": "rage", "🤬": "cursing", "😈": "smiling imp", "👿": "imp", "💀": "skull",
-        "😱": "scream", "😨": "fearful", "😰": "cold sweat", "😥": "sad relieved",
-        "😓": "downcast sweat", "🤗": "hugging", "🤔": "thinking", "🤭": "hand over mouth",
-        "🤫": "shushing", "🤥": "lying", "😶": "no mouth", "😐": "neutral",
-        "😑": "expressionless", "😬": "grimacing", "🙄": "eye roll", "😯": "hushed",
-        "😦": "frowning open mouth", "😧": "anguished", "😮": "open mouth", "😲": "astonished",
-        "🥱": "yawning", "😴": "sleeping", "🤤": "drooling", "😪": "sleepy",
-        "😵": "dizzy face", "🤯": "exploding head", "🥴": "woozy", "😷": "mask",
-        "🤒": "thermometer face", "🤕": "head bandage", "🤢": "nauseated",
-        "🤮": "vomiting", "🥵": "hot face", "🥶": "cold face", "🥳": "party face",
-        "🤩": "star struck",
-        "👋": "wave", "🤚": "raised back of hand", "🖐": "hand with fingers splayed",
-        "🖖": "vulcan salute", "👌": "ok hand", "✌️": "victory", "🤞": "crossed fingers",
-        "🤘": "rock on", "🤙": "call me", "👈": "point left", "👉": "point right",
-        "👆": "point up", "🖕": "middle finger", "👇": "point down", "☝️": "index up",
-        "👍": "thumbs up", "👎": "thumbs down", "👊": "fist bump", "🤛": "left fist",
-        "🤜": "right fist", "👏": "clap", "👐": "open hands", "🤝": "handshake",
-        "🙏": "pray", "💪": "flexed bicep", "✍️": "writing hand", "🤳": "selfie",
-        "❤️": "red heart", "🧡": "orange heart", "💛": "yellow heart", "💚": "green heart",
-        "💙": "blue heart", "💜": "purple heart", "🖤": "black heart", "🤍": "white heart",
-        "🤎": "brown heart", "💔": "broken heart", "❣️": "heart exclamation",
-        "💕": "two hearts", "💞": "revolving hearts", "💓": "beating heart",
-        "💗": "growing heart", "💖": "sparkling heart", "💘": "arrow heart", "💝": "heart ribbon",
-        "✅": "check mark", "❌": "cross mark", "⭐": "star", "🌟": "glowing star",
-        "💯": "hundred points", "🔥": "fire", "💧": "droplet", "🎯": "direct hit",
-        "💬": "speech balloon", "🗯": "anger bubble", "♻️": "recycling", "⚠️": "warning",
-        "🚫": "prohibited", "❓": "question", "❗": "exclamation", "💤": "sleeping zzz",
-        "🎵": "musical note", "🎶": "musical notes"
-    },
-
-    /**
-     * Initialization hook called by the editor when plugin is registered.
-     * No special setup required for emoji plugin.
-     * @param {object} editor - the editor instance (unused)
-     * @returns {void}
-     */
-    init: function(editor) {
-        // no initialization required
-    },
-
     /**
      * Creates toolbar controls for the plugin.
      * returns a DOM node (button group) that will be inserted into the editor toolbar.
@@ -77,6 +29,7 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
         btn.className = "wx-editor-btn dropdown-toggle";
         btn.type = "button";
         btn.title = webexpress.webui.I18N.translate("webexpress.webui:editor.insert.emoji");
+        btn.setAttribute("aria-label", btn.title);
         btn.innerHTML = `<i class="${webexpress.webui.IconSet.resolve("smile")}"></i>`;
 
         btn.setAttribute("aria-expanded", "false");
@@ -97,6 +50,37 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
     _categoryIcons: {
         "Faces": "😀", "Hands": "👋", "Hearts": "❤️", "Animals": "🐶",
         "Food": "🍎", "Objects": "📱", "Symbols": "✅", "Nature": "🌸"
+    },
+
+    /**
+     * Resolves the name a category is shown and searched under.
+     * @param {string} category - emoji category key
+     * @returns {string} the localized name
+     */
+    _categoryLabel: function(category) {
+        return webexpress.webui.I18N.translate("webexpress.webui:editor.emoji.cat." + category.toLowerCase());
+    },
+
+    /**
+     * Describes an emoji in the page's language.
+     * @param {string} emoji - the emoji character
+     * @returns {string} the localized name, with its synonyms
+     */
+    _label: function(emoji) {
+        return webexpress.webui.I18N.translate("webexpress.webui:editor.emoji.name." + emoji);
+    },
+
+    /**
+     * Finds emojis by name or character. The english names count in every language, because they
+     * are what authors know from the short codes of other applications.
+     * @param {string} text - search text
+     * @returns {Array<string>} the matching emojis, each once
+     */
+    find: function(text) {
+        const query = text.toLowerCase();
+        return [...new Set(Object.values(this._emojis).flat())].filter(emoji => emoji.includes(query) ||
+            this._label(emoji).toLowerCase().includes(query) ||
+            webexpress.webui.I18N.translate("webexpress.webui:editor.emoji.name." + emoji, "en").toLowerCase().includes(query));
     },
 
     /**
@@ -159,8 +143,9 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
             tab.type = "button";
             tab.className = "wx-emoji-tab";
             tab.textContent = this._categoryIcons[category] || (this._emojis[category][0] || "•");
-            tab.title = category;
-            tab.setAttribute("aria-label", category);
+            tab.dataset.category = category;
+            tab.title = this._categoryLabel(category);
+            tab.setAttribute("aria-label", tab.title);
 
             if (index === 0) {
                 tab.classList.add("active");
@@ -176,7 +161,7 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
             const query = searchInput.value.trim().toLowerCase();
             if (query.length === 0) {
                 const activeTab = tabs.querySelector(".wx-emoji-tab.active") || tabs.querySelector(".wx-emoji-tab");
-                const cat = activeTab ? activeTab.title : categories[0];
+                const cat = activeTab ? activeTab.dataset.category : categories[0];
                 this._renderCategory(title, grid, cat, editor, menu);
             } else {
                 this._renderSearchResults(title, grid, query, editor, menu);
@@ -205,23 +190,11 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
         grid.innerHTML = "";
         title.textContent = webexpress.webui.I18N.translate("webexpress.webui:editor.emoji.search.label");
 
-        let found = false;
-        const seen = new Set();
-        Object.values(this._emojis).forEach(emojis => {
-            emojis.forEach(emoji => {
-                if (seen.has(emoji)) {
-                    return;
-                }
-                const name = (this._emojiNames[emoji] || emoji).toLowerCase();
-                if (name.includes(query) || emoji.includes(query)) {
-                    found = true;
-                    seen.add(emoji);
-                    grid.appendChild(this._createEmojiButton(emoji, editor, menu));
-                }
-            });
-        });
+        const categories = Object.keys(this._emojis).filter(category => this._categoryLabel(category).toLowerCase().startsWith(query));
+        const found = new Set([...this.find(query), ...categories.flatMap(category => this._emojis[category])]);
+        found.forEach(emoji => grid.appendChild(this._createEmojiButton(emoji, editor, menu)));
 
-        if (!found) {
+        if (!found.size) {
             const msg = document.createElement("div");
             msg.className = "wx-emoji-empty";
             msg.textContent = webexpress.webui.I18N.translate("webexpress.webui:editor.emoji.notfound");
@@ -239,7 +212,7 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
      */
     _renderCategory: function(title, grid, category, editor, menu) {
         grid.innerHTML = "";
-        title.textContent = category;
+        title.textContent = this._categoryLabel(category);
         this._emojis[category].forEach(emoji => {
             grid.appendChild(this._createEmojiButton(emoji, editor, menu));
         });
@@ -258,7 +231,7 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
         btn.className = "wx-emoji-btn";
         btn.textContent = emoji;
 
-        const name = this._emojiNames[emoji] || emoji;
+        const name = this._label(emoji);
         btn.title = name;
         btn.setAttribute("aria-label", name);
 

@@ -44,7 +44,7 @@ test("single link and add-on triggers remain literal until a dialog confirms ins
 });
 
 test("emoji queries insert Unicode and cancellation leaves the literal trigger intact", () => {
-    const r = loadEditor({ html: "<p></p>", files: ["editor/emojis.js", "editor/shortcut.js"] });
+    const r = loadEditor({ html: "<p></p>", language: "en", files: ["editor/emojis.js", "editor/shortcut.js"] });
     const shortcut = r.editor._plugins.find(plugin => plugin.onTransaction);
     r.select(0);
     type(r, ":wink");

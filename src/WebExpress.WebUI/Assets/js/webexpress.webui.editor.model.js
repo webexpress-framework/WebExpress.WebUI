@@ -128,6 +128,8 @@ webexpress.webui.EditorModel = class {
         if (type === "atom") {
             a.kind = ["instruction", "mention", "date"].includes(raw.kind) ? raw.kind : "instruction";
             for (const key of ["text", "value", "format"]) a[key] = String(raw[key] ?? "").slice(0, 10000);
+            const href = a.kind === "mention" ? this.url(raw.href) : "";
+            if (href) a.href = href;
         }
         if (type === "addon") {
             // test() would coerce a number or null into a matching string and keep the non-string value
@@ -301,7 +303,9 @@ webexpress.webui.EditorModel = class {
             }
             const end = start + this.size(node);
             if (this.atomic(node)) return !(start >= from && end <= to && from < to);
-            if (!["doc", "row", "region"].includes(node.type) && start >= from && end <= to && node.id !== firstId && node.id !== lastId) return false;
+            // a table the range covers only partly keeps its grid; its covered cells are emptied, because
+            // removing single cells would shift every following column
+            if (!["doc", "row", "region", "thead", "tbody", "tfoot", "tr", "td", "th"].includes(node.type) && start >= from && end <= to && node.id !== firstId && node.id !== lastId) return false;
             let pos = start;
             node.children = node.children.filter(child => { const childStart = pos; pos += this.size(child); return prune(child, childStart); });
             return true;
@@ -418,6 +422,8 @@ webexpress.webui.EditorModel = class {
                 const caret = direction < 0 ? from - 1 : from;
                 state.selection = { anchor: caret, focus: caret };
             } else if (direction < 0 && block.parent.type === "li") this.list(state, "outdent");
+            else if (direction < 0 && block.parent.type === "blockquote") this.lift(state, block.node.id);
+            else if (!this.join(state, block, direction) && direction < 0 && !sibling && block.parent.type !== "addon") block.node.type = "p";
             return;
         }
         const content = block.node.children.map(n => n.type === "text" ? n.text : "\ufffc").join("");
@@ -440,13 +446,83 @@ webexpress.webui.EditorModel = class {
         this.replace(state, []);
     }
 
+    /**
+     * Joins a block with the neighbouring one across list items and quotes. Cells, add-ons and
+     * regions are separate text flows, so nothing is ever pulled out of or into them.
+     * @param {object} state - The mutable transaction state.
+     * @param {object} block - The entry of the block holding the caret at its edge.
+     * @param {number} direction - Negative joins the previous block, positive the next one.
+     * @returns {boolean} True if a neighbour in the same flow was joined.
+     */
+    static join(state, block, direction) {
+        const neighbour = this.block(state.doc, direction < 0 ? block.start - 1 : block.end);
+        const flow = e => e.ancestors.findLast(n => ["region", "td", "th", "addon"].includes(n.type));
+        if (!neighbour || flow(neighbour) !== flow(block)) return false;
+        const [first, last] = direction < 0 ? [neighbour, block] : [block, neighbour];
+        state.selection = { anchor: first.end - 1, focus: last.start };
+        this.replace(state, []);
+        return true;
+    }
+
+    /**
+     * Moves one child of a quote out of it and splits the quote around it. Quotes occupy no
+     * positions of their own, so the selection stays valid.
+     * @param {object} state - The mutable transaction state.
+     * @param {string} id - The id of the direct child of the quote.
+     */
+    static lift(state, id) {
+        const entry = this.find(state.doc, id), quote = entry && this.find(state.doc, entry.parent.id);
+        if (quote?.node.type !== "blockquote") return;
+        const before = quote.node.children.slice(0, entry.index), after = quote.node.children.slice(entry.index + 1);
+        quote.parent.children.splice(quote.index, 1,
+            ...(before.length ? [{ ...quote.node, children: before }] : []),
+            entry.node,
+            ...(after.length ? [this.node("blockquote", after, { ...quote.node.attrs })] : []));
+    }
+
+    /**
+     * Puts the selected blocks into one quote, or takes them out when all of them are quoted.
+     * @param {object} state - The mutable transaction state.
+     */
+    static quote(state) {
+        const blocks = this.selectedBlocks(state), quoteOf = e => e.ancestors.findLast(n => n.type === "blockquote");
+        if (blocks.length && blocks.every(quoteOf)) {
+            const ids = blocks.map(e => { const path = [...e.ancestors, e.node]; return path[path.indexOf(quoteOf(e)) + 1].id; });
+            new Set(ids).forEach(id => this.lift(state, id));
+            return;
+        }
+        const groups = [];
+        for (const e of blocks.filter(e => !quoteOf(e))) {
+            const last = groups.at(-1);
+            if (last?.parent === e.parent && last.index + last.nodes.length === e.index) last.nodes.push(e.node);
+            else groups.push({ parent: e.parent, index: e.index, nodes: [e.node] });
+        }
+        groups.reverse().forEach(g => g.parent.children.splice(g.index, g.nodes.length, this.node("blockquote", g.nodes)));
+    }
+
     /** Paragraph breaks split lists and headings using model structure. */
     static split(state) {
         this.replace(state, []);
         const entry = this.block(state.doc, state.selection.focus);
         if (!entry) return;
         if (entry.parent.type === "li" && !this.leaves(entry.node).length) { this.list(state, "outdent"); return; }
+        if (entry.parent.type === "blockquote" && !this.leaves(entry.node).length) { this.lift(state, entry.node.id); return; }
         const offset = state.selection.focus - entry.start;
+        if (entry.node.type === "pre") {
+            // a line break continues the code; a second one at its end leaves the block, which has
+            // no other way out by keyboard
+            const last = entry.node.children.at(-1);
+            if (entry.parent.type === "addon" || offset < this.size(entry.node) - 1 || !last?.text?.endsWith("\n")) {
+                this.replace(state, [{ type: "text", text: "\n", marks: this.insertionMarks(state) }]);
+                return;
+            }
+            last.text = last.text.slice(0, -1);
+            const next = this.node("p");
+            entry.parent.children.splice(entry.index + 1, 0, next);
+            const pos = this.find(state.doc, next.id).start;
+            state.selection = { anchor: pos, focus: pos };
+            return;
+        }
         const right = this.slice(entry.node.children, offset, Infinity);
         entry.node.children = this.slice(entry.node.children, 0, offset);
         const next = this.node(offset === this.size(entry.node) - 1 && !right.length ? "p" : entry.node.type, right, { ...entry.node.attrs });
@@ -588,7 +664,13 @@ webexpress.webui.EditorModel = class {
                         nested.children.push(item.node);
                     } else if (list.parent.type === "li") {
                         const parentItem = this.find(state.doc, list.parent.id);
-                        item.parent.children.splice(item.index, 1);
+                        // the items behind it become its children, so the reading order never changes
+                        const [, ...following] = item.parent.children.splice(item.index);
+                        if (following.length) {
+                            let nested = item.node.children.at(-1);
+                            if (nested?.type !== list.node.type) { nested = this.node(list.node.type); item.node.children.push(nested); }
+                            nested.children.push(...following);
+                        }
                         parentItem.parent.children.splice(parentItem.index + 1, 0, item.node);
                         if (!list.node.children.length) list.parent.children.splice(list.index, 1);
                     } else {
@@ -647,14 +729,25 @@ webexpress.webui.EditorModel = class {
             case "comment": this.comment(state, action); break;
             case "list": this.list(state, action.command); break;
             case "block":
-                if (action.block === "blockquote") {
-                    this.selectedBlocks(state).reverse().forEach(e => e.parent.children.splice(e.index, 1, this.node("blockquote", [e.node])));
+                // a quoted paragraph is one already, so asking for a paragraph means leaving the quote
+                if (action.block === "blockquote" || action.block === "p" && this.selectedBlocks(state).every(e => e.node.type === "p" && e.ancestors.some(n => n.type === "blockquote"))) {
+                    this.quote(state);
                     break;
                 }
                 this.selectedBlocks(state).forEach(e => {
-                if (this.TEXT_BLOCKS.has(action.block)) e.node.type = action.block;
-                e.node.attrs = this.attributes(e.node.type, { ...e.node.attrs, ...action.attrs });
-            }); break;
+                    if (this.TEXT_BLOCKS.has(action.block)) e.node.type = action.block;
+                    e.node.attrs = this.attributes(e.node.type, { ...e.node.attrs, ...action.attrs });
+                });
+                break;
+            case "insertParagraph": {
+                const e = this.find(state.doc, action.id), next = this.node("p");
+                if (!e?.parent || !this.accepts(this.SCHEMA[e.parent.type]?.content, next)) return previous;
+                e.parent.children.splice(e.index + (action.after ? 1 : 0), 0, next);
+                const position = this.find(state.doc, next.id).start;
+                state.selection = { anchor: position, focus: position };
+                state.storedMarks = null;
+                break;
+            }
             case "removeNode": {
                 const e = this.find(state.doc, action.id);
                 if (e?.parent) { e.parent.children.splice(e.index, 1); state.selection = { anchor: e.start, focus: e.start }; }
@@ -805,6 +898,8 @@ webexpress.webui.EditorModel = class {
         const first = cells[0], command = action.command;
         const fresh = type => this.node(type, [this.node("p")], { colspan: 1, rowspan: 1 });
         if (command === "background") cells.forEach(p => { p.cell.attrs.background = this.style("background", action.color); });
+        else if (command === "clearCells") cells.forEach(p => { p.cell.children = [this.node("p")]; });
+        else if (command === "fillCells") this.fillTable(state, table, first, this.clone(action.source));
         else if (command === "deleteTable") { const e = this.find(state.doc, table.id); e.parent.children.splice(e.index, 1); }
         else if (command === "mergeCells") {
             if (cells.length < 2 || cells.some(p => p.section !== first.section)) return;
@@ -813,7 +908,9 @@ webexpress.webui.EditorModel = class {
             const ids = new Set(cells.map(p => p.cell.id));
             for (let r = top; r <= bottom; r++) for (let c = left; c <= right; c++) if (!ids.has(grid[r]?.[c]?.id)) return;
             const ordered = cells.sort((a, b) => a.top - b.top || a.left - b.left), target = ordered[0].cell;
-            target.children = ordered.flatMap(p => p.cell.children);
+            // empty cells contribute no blank lines to the merged one
+            const filled = ordered.filter(p => this.leaves(p.cell).length);
+            target.children = (filled.length ? filled : ordered.slice(0, 1)).flatMap(p => p.cell.children);
             target.attrs.colspan = right - left + 1; target.attrs.rowspan = bottom - top + 1;
             ordered.slice(1).forEach(p => p.row.children.splice(p.row.children.indexOf(p.cell), 1));
         } else if (command === "splitCell") {
@@ -834,34 +931,27 @@ webexpress.webui.EditorModel = class {
             if (command === "insertIntermediateHeader" && !occupied.size) row.children = [this.node("th", [this.node("p", [{ type: "text", text: String(action.text ?? ""), marks: {} }])], { colspan: width, rowspan: 1 })];
             const local = rows.slice(0, at).filter(x => x.section === section).length;
             section.children.splice(local, 0, row);
-        } else if (command === "deleteRow") {
-            const at = first.top;
-            for (const p of positions.values()) {
-                if (p.top < at && p.bottom >= at) p.cell.attrs.rowspan--;
-                else if (p.top === at && p.bottom > at && rows[at + 1]?.section === p.section) {
-                    p.cell.attrs.rowspan--;
-                    const next = rows[at + 1].row, ref = next.children.findIndex(n => positions.get(n.id).left > p.left);
-                    next.children.splice(ref < 0 ? next.children.length : ref, 0, p.cell);
-                }
-            }
-            first.section.children.splice(first.section.children.indexOf(first.row), 1);
-        } else if (["insertColumnLeft", "insertColumnRight", "deleteColumn"].includes(command)) {
-            const at = command === "insertColumnRight" ? first.right + 1 : first.left, deleting = command === "deleteColumn";
+        } else if (["deleteRow", "deleteColumn"].includes(command)) {
+            // from the end, so a deletion never shifts the lines still to be deleted
+            const edge = command === "deleteRow" ? "top" : "left";
+            [...new Set(cells.map(p => p[edge]))].sort((a, b) => b - a).forEach(at => command === "deleteRow" ? this.deleteTableRow(table, at) : this.deleteTableColumn(table, at));
+        } else if (["insertColumnLeft", "insertColumnRight"].includes(command)) {
+            const at = command === "insertColumnRight" ? first.right + 1 : first.left;
             const processed = new Set();
             rows.forEach(({ row, section }, r) => {
                 const crossing = grid[r]?.[at];
                 const p = crossing && positions.get(crossing.id);
-                if (p && (deleting || p.left < at)) {
+                if (p && p.left < at) {
                     if (processed.has(crossing.id)) return;
                     processed.add(crossing.id);
-                    if (deleting && (crossing.attrs.colspan || 1) === 1) p.row.children.splice(p.row.children.indexOf(crossing), 1);
-                    else crossing.attrs.colspan = (crossing.attrs.colspan || 1) + (deleting ? -1 : 1);
-                } else if (!deleting) {
+                    crossing.attrs.colspan = (crossing.attrs.colspan || 1) + 1;
+                } else {
                     const ref = row.children.findIndex(n => positions.get(n.id).left >= at);
                     row.children.splice(ref < 0 ? row.children.length : ref, 0, fresh(section.type === "thead" ? "th" : "td"));
                 }
             });
-            if (table.attrs.widths) table.attrs.widths.splice(at, deleting ? 1 : 0, ...(deleting ? [] : [100]));
+            // without stored widths the columns size themselves, and a single one would land on the first
+            if (table.attrs.widths?.length) table.attrs.widths.splice(at, 0, 100);
         } else if (command === "toggleLeftHeader") {
             const body = rows.filter(r => r.section.type !== "thead");
             const enabled = body[0]?.row.children[0]?.type === "th";
@@ -875,6 +965,83 @@ webexpress.webui.EditorModel = class {
         const survivor = this.find(state.doc, first.cell.id) ?? this.entries(state.doc).find(e => e.ancestors.includes(table) && this.TEXT_BLOCKS.has(e.node.type));
         const pos = survivor?.start ?? Math.min(state.selection.focus, this.size(state.doc) - 1);
         state.selection = { anchor: pos, focus: pos };
+    }
+
+    /**
+     * Cuts a rectangle out of a table. The cells keep their formatting, spans and section.
+     * @param {object} table - The table node.
+     * @param {Array<string>} ids - The ids of all cells of the rectangle.
+     * @returns {{table: object, lines: Array<Array<object|null>>}} The smaller table, and its cells
+     * by row and column, with null where a cell only continues.
+     */
+    static tableSlice(table, ids) {
+        const { rows, positions } = this.tableGrid(table), cells = ids.map(id => positions.get(id)).filter(Boolean);
+        const top = Math.min(...cells.map(p => p.top)), bottom = Math.max(...cells.map(p => p.bottom));
+        const left = Math.min(...cells.map(p => p.left)), right = Math.max(...cells.map(p => p.right));
+        const kept = rows.slice(top, bottom + 1), lines = kept.map(() => Array(right - left + 1).fill(null));
+        cells.forEach(p => { lines[p.top - top][p.left - left] = p.cell; });
+        const sections = table.children.map(section => ({ ...section, children: kept.filter(r => r.section === section)
+            .map(({ row }) => ({ ...row, children: row.children.filter(cell => ids.includes(cell.id)) })) })).filter(section => section.children.length);
+        const attrs = { ...table.attrs, ...(table.attrs.widths?.length ? { widths: table.attrs.widths.slice(left, right + 1) } : {}) };
+        return { table: { ...table, attrs, children: sections }, lines };
+    }
+
+    /**
+     * Fills cells from the ones of another table and adds the rows and columns that are missing.
+     * The target keeps its own spans and header cells; only contents and backgrounds move over.
+     * @param {object} state - The mutable transaction state.
+     * @param {object} table - The table to fill.
+     * @param {object} start - The grid position of the first cell to fill.
+     * @param {object} source - The table to read, owned by the call.
+     */
+    static fillTable(state, table, start, source) {
+        const from = this.tableGrid(source);
+        const grow = (missing, command, last) => {
+            for (let i = missing(this.tableGrid(table)); i > 0; i--) this.table(state, { command, ids: [last(this.tableGrid(table)).id] });
+        };
+        grow(g => start.top + from.rows.length - g.rows.length, "insertRowBelow", g => g.grid.at(-1).find(Boolean));
+        grow(g => start.left + from.width - g.width, "insertColumnRight", g => g.grid.find(row => row[g.width - 1])[g.width - 1]);
+        const { grid } = this.tableGrid(table), filled = new Set();
+        for (const p of from.positions.values()) {
+            const cell = grid[start.top + p.top]?.[start.left + p.left];
+            if (!cell || filled.has(cell)) continue;
+            filled.add(cell);
+            cell.children = p.cell.children.length ? p.cell.children : [this.node("p")];
+            if (p.cell.attrs.background) cell.attrs.background = p.cell.attrs.background;
+        }
+    }
+
+    /**
+     * Deletes one logical row; cells spanning it shrink, and one that starts in it moves down.
+     * @param {object} table - The table node.
+     * @param {number} at - The index of the row across all sections.
+     */
+    static deleteTableRow(table, at) {
+        const { rows, positions } = this.tableGrid(table);
+        for (const p of positions.values()) {
+            if (p.top < at && p.bottom >= at) p.cell.attrs.rowspan--;
+            else if (p.top === at && p.bottom > at && rows[at + 1]?.section === p.section) {
+                p.cell.attrs.rowspan--;
+                const next = rows[at + 1].row, ref = next.children.findIndex(n => positions.get(n.id)?.left > p.left);
+                next.children.splice(ref < 0 ? next.children.length : ref, 0, p.cell);
+            }
+        }
+        const { row, section } = rows[at];
+        section.children.splice(section.children.indexOf(row), 1);
+    }
+
+    /**
+     * Deletes one logical column; cells spanning it shrink.
+     * @param {object} table - The table node.
+     * @param {number} at - The index of the column.
+     */
+    static deleteTableColumn(table, at) {
+        for (const p of this.tableGrid(table).positions.values()) {
+            if (p.left > at || p.right < at) continue;
+            if (p.left === p.right) p.row.children.splice(p.row.children.indexOf(p.cell), 1);
+            else p.cell.attrs.colspan--;
+        }
+        table.attrs.widths?.splice(at, 1);
     }
 
     /**

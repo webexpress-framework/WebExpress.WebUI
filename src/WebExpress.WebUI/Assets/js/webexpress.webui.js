@@ -1357,9 +1357,10 @@ webexpress.webui.I18N = new class {
      * Falls back to English if the key is not found in the current language.
      * Returns the key itself if no translation is available.
      * @param {string} key - The translation key to look up.
+     * @param {string} [language] - The language to read instead of the current one.
      * @returns {string}
      */
-    translate(key) {
+    translate(key, language = this.language) {
         const separator = key.indexOf(":");
         if (separator < 0) {
             return key;
@@ -1368,7 +1369,7 @@ webexpress.webui.I18N = new class {
         const module = key.substring(0, separator);
         const localKey = key.substring(separator + 1);
 
-        return this.translations[this.language]?.[module]?.[localKey]
+        return this.translations[language]?.[module]?.[localKey]
             || this.translations.en?.[module]?.[localKey]
             || key;
     }

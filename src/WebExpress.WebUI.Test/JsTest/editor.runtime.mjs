@@ -32,6 +32,19 @@ export function loadEditor(options = {}) {
         ModalSidebarPanelCtrl: class { constructor() { this.pages = []; } addPage(page) { this.pages.push(page); page.render?.(document.createElement("div"), this); } show() {} hide() {} selectPage() {} destroy() {} },
         ModalCtrl: class { show() {} hide() {} destroy() {} }
     };
+    // a case about wording reads the shipped dictionaries; all others compare the plain keys
+    if (options.language) {
+        const dictionaries = {};
+        wx.I18N = {
+            register(language, module, values) { dictionaries[language] = { ...dictionaries[language], ...values }; },
+            translate: (key, language = options.language) => { const name = key.slice(key.indexOf(":") + 1); return dictionaries[language]?.[name] || dictionaries.en?.[name] || key; }
+        };
+        options.files = ["i18n/en.js", "i18n/de.js", ...(options.files || [])];
+    }
+    // every upload waits for the case to answer it
+    const uploads = [];
+    wx.Transport = { upload(url, body, settings) { return new Promise(answer => uploads.push({ url, body, settings, answer })); } };
+    const FormData = class { constructor() { this.entries = []; } append(name, value) { this.entries.push([name, value]); } };
     const observers = [];
     /**
      * Stands in for the browser's MutationObserver. It never fires on its own: a case that
@@ -53,7 +66,7 @@ export function loadEditor(options = {}) {
          */
         takeRecords() { return []; }
     };
-    const sandbox = vm.createContext({ console, ...globals, Intl, navigator: { language: "en" }, MutationObserver, setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, webexpress: { webui: wx } });
+    const sandbox = vm.createContext({ console, ...globals, Intl, navigator: { language: "en" }, MutationObserver, FormData, AbortController, setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, webexpress: { webui: wx } });
     const load = name => vm.runInContext(fs.readFileSync(webuiAsset(name), "utf8"), sandbox, { filename: name });
     const core = fs.readFileSync(webuiAsset("webexpress.webui.js"), "utf8").replace(/\r\n/g, "\n");
     sandbox.HTMLElement = document.body.constructor;
@@ -92,7 +105,7 @@ export function loadEditor(options = {}) {
     instances.set(host, editor);
     const root = editor.getEditorElement();
     return {
-        wx, editor, root, host, form, fieldset, label, observers, document, window, selection, plugins, panels, timers, sandbox, load,
+        wx, uploads, editor, root, host, form, fieldset, label, observers, document, window, selection, plugins, panels, timers, sandbox, load,
         select(anchor, focus = anchor) { editor.selection = { anchor, focus }; },
         input(inputType, data, extra = {}) {
             const event = { type: "beforeinput", target: root.querySelector(".wx-editor-region"), inputType, data, cancelable: true, defaultPrevented: false,
