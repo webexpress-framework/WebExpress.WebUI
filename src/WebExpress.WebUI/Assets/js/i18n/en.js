@@ -242,6 +242,9 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
     "filelist.versions": "Earlier versions",
     "filelist.file": "File",
 
+    "button.hold.confirmed": "Confirmed",
+    "button.hold.hint": "Press and hold to confirm",
+
     "upload.button": "Upload Files",
     "upload.remove.file": "Remove file",
 

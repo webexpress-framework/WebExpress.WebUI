@@ -16,6 +16,8 @@
   href: blocks.md
 - name: Button
   href: button.md
+- name: Button Hold
+  href: button-hold.md
 - name: Card
   href: card.md
 - name: Cascading

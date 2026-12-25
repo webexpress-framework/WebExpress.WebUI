@@ -25,6 +25,7 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/js/webexpress.webui.barcode.js")]
     [Asset("/assets/js/webexpress.webui.box.js")]
     [Asset("/assets/js/webexpress.webui.button.js")]
+    [Asset("/assets/js/webexpress.webui.button.hold.js")]
     [Asset("/assets/js/webexpress.webui.button.split.toggle.js")]
     [Asset("/assets/js/webexpress.webui.card.js")]
     [Asset("/assets/js/webexpress.webui.chart.js")]

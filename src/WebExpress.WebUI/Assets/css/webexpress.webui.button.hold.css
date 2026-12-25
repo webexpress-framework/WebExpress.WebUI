@@ -1,0 +1,54 @@
+.wx-button-hold {
+    position: relative;
+    overflow: hidden;
+    /* keeps the negative z-index of the fill above the button's own background */
+    isolation: isolate;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.wx-button-hold-progress {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: currentColor;
+    opacity: 0.25;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 150ms ease-out;
+    pointer-events: none;
+}
+
+.wx-button-hold.wx-holding > .wx-button-hold-progress {
+    transform: scaleX(1);
+    transition: transform var(--wx-hold-duration, 1500ms) linear;
+}
+
+.wx-button-hold-check {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    visibility: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    white-space: nowrap;
+}
+
+/* hidden rather than removed, so the button keeps its width; the fill color leaves
+   currentColor intact, which the check mark is painted with */
+.wx-button-hold.wx-confirmed {
+    -webkit-text-fill-color: transparent;
+}
+
+.wx-button-hold.wx-confirmed > * {
+    visibility: hidden;
+}
+
+.wx-button-hold.wx-confirmed > .wx-button-hold-check {
+    visibility: visible;
+    -webkit-text-fill-color: currentColor;
+}

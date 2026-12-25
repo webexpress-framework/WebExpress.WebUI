@@ -18,6 +18,7 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/css/webexpress.webui.blocks.css")]
     [Asset("/assets/css/webexpress.webui.box.css")]
     [Asset("/assets/css/webexpress.webui.button.css")]
+    [Asset("/assets/css/webexpress.webui.button.hold.css")]
     [Asset("/assets/css/webexpress.webui.calendar.css")]
     [Asset("/assets/css/webexpress.webui.card.css")]
     [Asset("/assets/css/webexpress.webui.cascading.css")]

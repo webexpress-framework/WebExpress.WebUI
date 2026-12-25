@@ -3889,6 +3889,7 @@ webexpress.webui.Event = class {
     static CHANGE_VISIBILITY_EVENT = "webexpress.webui.change.visibility";
     // Event triggered when an element is clicked.
     static CLICK_EVENT = "webexpress.webui.click";
+    static CONFIRM_EVENT = "webexpress.webui.confirm";
     // Event triggered when an element is double-clicked.
     static DOUBLE_CLICK_EVENT = "webexpress.webui.dbclick";
     // Event triggered when a filter changes, typically in search or filter controls.

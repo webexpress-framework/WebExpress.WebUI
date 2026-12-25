@@ -17,6 +17,7 @@ This section documents the JavaScript UI controllers and components of `WebExpre
 - [Block Editor](blocks.md)
 - [Box](box.md)
 - [Button](button.md)
+- [Button Hold](button-hold.md)
 - [Card](card.md)
 - [Cascading](cascading.md)
 - [Chart](chart.md)
