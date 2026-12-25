@@ -72,6 +72,25 @@
     flex: 1 1 auto;
 }
 
+/* A board that is the master of a filling master-detail. The master column
+   scrolls by default, and the board - a scrollport of its own because of the
+   horizontal overflow - would grow inside it, so its headers had nothing to
+   stick to and left the screen with the cards. The board takes the column's
+   height and scrolls itself instead. */
+.wx-master-detail-fill .wx-master > .wx-kanban {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+}
+
+.wx-master-detail-fill .wx-master > .wx-kanban > .wx-kanban-headers,
+.wx-master-detail-fill .wx-master > .wx-kanban > .wx-kanban-swimlane .wx-kanban-column-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--wx-body-bg);
+}
+
 /* Kanban grid row keeps all columns in one horizontal line */
 .wx-kanban-row {
     display: grid;
