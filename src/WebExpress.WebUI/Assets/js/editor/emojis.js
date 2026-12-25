@@ -117,7 +117,8 @@ webexpress.webui.EditorPlugins.register("emojis", 2000, {
 
         // scrollable content with a sticky category title
         const content = document.createElement("div");
-        content.className = "wx-emoji-content";
+        // the shared scroll region keeps the menu itself from scrolling a second time
+        content.className = "wx-emoji-content wx-dropdown-scroll";
 
         const title = document.createElement("div");
         title.className = "wx-emoji-cat-title";

@@ -221,6 +221,9 @@ webexpress.webui.DialogPanels.register("editor-addon", {
                 submitBtn.addEventListener("click", state.submitHandler);
             }
         }
+
+        // the library is picked from by typing; without this the dialog focuses its first button
+        state.searchInput?.focus({ preventScroll: true });
     },
 
     /**

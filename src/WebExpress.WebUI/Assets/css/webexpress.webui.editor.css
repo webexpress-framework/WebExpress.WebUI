@@ -935,6 +935,11 @@
     overflow: hidden;
 }
 
+/* the native menu brings its own padding, which would win over the one above */
+.wx-emoji-picker.wx-native-menu[popover] {
+    padding: 0;
+}
+
 /* only lay the picker out (and reveal it) once WebExpress adds .show; the base
    rule must NOT set display, otherwise it overrides .dropdown-menu's display:none
    and the picker is permanently visible. */
@@ -1015,8 +1020,6 @@
 .wx-emoji-content {
     overflow-y: auto;
     padding: 4px 8px 8px 8px;
-    flex: 1;
-    max-height: 300px;
 }
 
 .wx-emoji-cat-title {
@@ -1034,12 +1037,14 @@
 
 .wx-emoji-grid {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
+    /* a plain 1fr never shrinks below the button, which pushed the last column out */
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 2px;
 }
 
 .wx-emoji-btn {
     border: none;
+    padding: 0;
     background: transparent;
     border-radius: 6px;
     width: 100%;
