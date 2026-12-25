@@ -272,7 +272,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
      * `type: "select"` and its `options` as `{ value, label }` pairs, which are offered in a
      * searchable selection. A yes-or-no
      * property declares `type: "switch"` and may name its two values as `on` and `off`
-     * (by default "true" and "false"). Color properties
+     * (by default "true" and "false"). `type: "images"` picks among pictures, its `options` a
+     * function of the editor content answering `{ value, label, image }`. Color properties
      * receive a host for InputColorCtrl; remaining types use native input fields.
      * @param {object} prop - The property definition.
      * @param {string} id - The id the label of the property points at.
@@ -286,6 +287,10 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         }
         if (prop.type === "select") {
             return webexpress.webui.InputSelectionCtrl.create({ id: id, choices: prop.options });
+        }
+
+        if (prop.type === "images") {
+            return this._createImagePicker(prop, id);
         }
 
         if (prop.type === "switch") {
@@ -320,6 +325,58 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         Object.defineProperty(field, "value", {
             get: () => input.checked ? on : (prop.off ?? "false"),
             set: value => input.checked = String(value) === on
+        });
+
+        return field;
+    },
+
+    /**
+     * Builds a grid of thumbnails to tick, filled and read through `value` as a JSON list. Every
+     * picture ticked, or none, reads as blank, which also covers pictures added later.
+     * @param {object} prop - The property definition.
+     * @param {string} id - The id the label of the property points at.
+     * @returns {HTMLElement} The field element.
+     */
+    _createImagePicker: function(prop, id) {
+        const field = document.createElement("div");
+        field.id = id;
+        field.className = "wx-editor-image-picker";
+        field.setAttribute("role", "group");
+        field.setAttribute("aria-label", prop.label);
+
+        const boxes = prop.options(this._currentEditor.getEditorElement()).map(option => {
+            const tile = document.createElement("label");
+            tile.className = "wx-editor-image-choice";
+            tile.title = option.label;
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.className = "form-check-input";
+            box.setAttribute("aria-label", option.label);
+            const image = document.createElement("img");
+            image.setAttribute("src", option.image);
+            image.setAttribute("alt", "");
+            tile.appendChild(box);
+            tile.appendChild(image);
+            field.appendChild(tile);
+            return { box, value: option.value };
+        });
+
+        if (prop.hint) {
+            const hint = document.createElement("div");
+            hint.className = "form-text";
+            hint.textContent = prop.hint;
+            field.appendChild(hint);
+        }
+
+        Object.defineProperty(field, "value", {
+            get: () => {
+                const ticked = boxes.filter(entry => entry.box.checked).map(entry => entry.value);
+                return ticked.length === boxes.length || !ticked.length ? "" : JSON.stringify(ticked);
+            },
+            set: value => {
+                const list = value ? JSON.parse(value) : null;
+                boxes.forEach(entry => entry.box.checked = !list || list.includes(entry.value));
+            }
         });
 
         return field;

@@ -56,12 +56,13 @@ webexpress.webui.CarouselCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Selects a scroll target without computing offsets or translating slide elements.
+     * Scrolls the track to a slide without translating slide elements.
      */
     goTo(index) {
         if (!this._slides.length || !Number.isInteger(index)) { return; }
         index = (index % this._slides.length + this._slides.length) % this._slides.length;
-        this._slides[index].scrollIntoView({ block: "nearest", inline: "start", container: "nearest" });
+        // the track alone: scrollIntoView would pull the page back to a carousel the reader scrolled past
+        this._track.scrollBy({ left: this._slides[index].getBoundingClientRect().left - this._track.getBoundingClientRect().left });
         this._select(index);
     }
 
