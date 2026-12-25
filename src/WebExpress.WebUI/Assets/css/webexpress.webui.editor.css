@@ -340,8 +340,7 @@
     background-color: var(--wx-body-bg);
 }
 
-.wx-addon-inline-frame > .wx-addon-header,
-.wx-addon-inline-frame > .wx-editor-frame-toolbar {
+.wx-addon-inline-frame > .wx-addon-header {
     display: inline-flex;
     vertical-align: middle;
     border: 0;
@@ -1237,3 +1236,20 @@
 .wx-editor-callout[data-tone="primary"] { --wx-callout-tone: var(--wx-primary); }
 .wx-document-toc { padding: .75rem 1rem; border-radius: var(--wx-border-radius); background: var(--wx-tertiary-bg); color: var(--wx-body-color); }
 .wx-document-toc ol { margin-bottom: 0; }
+
+/* the size slider in the bubble of a selected picture */
+.wx-editor-bubble-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+}
+
+.wx-editor-bubble-size > input {
+    width: 10rem;
+}
+
+.wx-editor-bubble-size > output {
+    min-width: 6.5rem;
+}

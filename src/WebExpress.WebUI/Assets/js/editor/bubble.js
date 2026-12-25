@@ -106,8 +106,9 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
     _onSelectionChange: function(editor) {
         if (editor.disabled || editor._destroyed) { this._hide(); return; }
         // while the context flyout is open the user is interacting with the
-        // menu (some plugin actions move the selection); don't rebuild or hide.
-        if (this._flyoutEl) {
+        // menu (some plugin actions move the selection); don't rebuild or hide. The same
+        // holds for a control of the bubble that takes the focus and the selection with it.
+        if (this._flyoutEl || this._holdsSlider()) {
             return;
         }
         const state = this._computeState(editor);
@@ -300,6 +301,9 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
                     bubble.appendChild(this._makeBtn(edit.icon, edit.label, () => this._runAction(editor, edit.action)));
                 }
             }
+            if (state.target?.tagName === "IMG") {
+                bubble.appendChild(this._makeImageSize(editor, state.target));
+            }
             const ctxBtn = this._makeBtn("more",
                 this._i18n("webexpress.webui:editor.actions", "Actions"),
                 () => this._toggleFlyout(editor, state.target));
@@ -338,6 +342,80 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
             onActivate();
         });
         return b;
+    },
+
+    /**
+     * Tells whether a slider of the bubble is in use.
+     * @returns {boolean} True while it has the focus.
+     */
+    _holdsSlider: function() {
+        const active = document.activeElement;
+        return !!active && active.type === "range" && !!this._bubbleEl?.contains(active);
+    },
+
+    /**
+     * Builds the size slider of a selected picture. The picture follows while the slider is
+     * dragged, and letting go records one undoable change.
+     * @param {object} editor - The editor instance.
+     * @param {HTMLImageElement} image - The selected picture.
+     * @returns {HTMLElement} The control.
+     */
+    _makeImageSize: function(editor, image) {
+        // the id survives the redraw a change causes, the element need not
+        const id = editor.nodeId(image);
+        const stored = image.style.width;
+        const height = image.style.height;
+        const size = new webexpress.webui.EditorImageSize();
+        size.width = stored;
+        const initial = size.input.value;
+        let keyboard = false;
+
+        size.input.addEventListener("keydown", () => keyboard = true);
+        size.input.addEventListener("pointerdown", () => keyboard = false);
+        size.input.addEventListener("input", () => {
+            // back at the start means untouched, which may be a size the slider cannot express
+            if (size.input.value === initial) {
+                size.width = stored;
+            }
+            image.style.width = size.width;
+            image.style.height = size.input.value === initial ? height : "";
+        });
+        size.input.addEventListener("change", () => {
+            webexpress.webui.EditorImage.update(editor, id, { width: size.width, height: "" });
+            editor.defer(() => this._reselectImage(editor, id, size.input, keyboard), 0);
+        });
+
+        const control = document.createElement("span");
+        control.className = "wx-editor-bubble-size";
+        control.appendChild(size.input);
+        control.appendChild(size.output);
+        return control;
+    },
+
+    /**
+     * Selects a resized picture again and redraws the bubble beneath it.
+     * @param {object} editor - The editor instance.
+     * @param {string} id - The id of the picture's node.
+     * @param {HTMLInputElement} input - The slider that was used.
+     * @param {boolean} keyboard - Whether it was moved by keyboard, which keeps the focus.
+     */
+    _reselectImage: function(editor, id, input, keyboard) {
+        const root = editor.getEditorElement();
+        const image = Array.from(root.querySelectorAll("img")).find(x => editor.nodeId(x) === id);
+
+        input.blur();
+        if (!image) {
+            return;
+        }
+
+        root.focus({ preventScroll: true });
+        webexpress.webui.EditorImage.select(editor, image);
+        this._currentEditor = editor;
+        this._onSelectionChange(editor);
+
+        if (keyboard) {
+            this._bubbleEl.querySelector("input[type=range]")?.focus({ preventScroll: true });
+        }
     },
 
     /**
@@ -607,7 +685,9 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
      * applies anymore.
      */
     _reposition: function() {
-        if (!this._bubbleEl || !this._currentEditor) {
+        // the bubble must not move while the picture grows, or the slider slides away
+        // under the pointer
+        if (!this._bubbleEl || !this._currentEditor || this._holdsSlider()) {
             return;
         }
         const state = this._computeState(this._currentEditor);

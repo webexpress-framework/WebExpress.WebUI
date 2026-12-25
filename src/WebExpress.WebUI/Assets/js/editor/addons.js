@@ -28,21 +28,18 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     },
 
     /**
-     * Keeps property actions in each add-on's own frame instead of the floating bubble.
+     * Keeps property actions in the header of each add-on's own frame instead of the floating bubble.
      * @param {object} editor - The editor owning the newly rendered add-on frames.
      */
     onContentChange: function(editor) {
         editor.getEditorElement().querySelectorAll(".wx-addon-frame[data-addon-id],.wx-addon-inline-frame[data-addon-id]").forEach(frame => {
             const definition = webexpress.webui.EditorAddOns.get(frame.dataset.addonId);
             if (!definition?.properties?.length) return;
-            const toolbar = document.createElement(definition.type === "inline" ? "span" : "div");
-            toolbar.className = "wx-editor-frame-toolbar wx-editor-addon-toolbar";
-            toolbar.setAttribute("role", "toolbar");
-            toolbar.setAttribute("aria-label", definition.label || definition.id);
-            toolbar.setAttribute("contenteditable", "false");
+            const header = Array.from(frame.children).find(child => child.classList.contains("wx-addon-header"));
+            if (!header) return;
             const button = document.createElement("button");
             button.type = "button";
-            button.className = "wx-editor-btn";
+            button.className = "wx-editor-btn wx-editor-frame-settings";
             button.dataset.addonCommand = "properties";
             button.title = webexpress.webui.I18N.translate("webexpress.webui:editor.addon.properties");
             button.setAttribute("aria-label", button.title);
@@ -51,8 +48,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             button.appendChild(icon);
             button.addEventListener("mousedown", event => { editor._saveCurrentSelection(); event.preventDefault(); });
             button.addEventListener("click", () => { if (!editor.disabled) this._openSettingsForNode(editor, frame); });
-            toolbar.appendChild(button);
-            frame.insertBefore(toolbar, Array.from(frame.children).find(child => child.classList.contains("card-body")));
+            // beside the frame options, so the settings cost no line of their own
+            header.insertBefore(button, header.querySelector(".wx-editor-frame-options"));
         });
     },
     /**
@@ -129,11 +126,12 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
 
         el.innerHTML = `
             <div class="wx-modal-header">
+                <span class="wx-modal-icon" aria-hidden="true"><i class="${webexpress.webui.IconSet.resolve("plus")}"></i></span>
                 <h5 class="modal-title">${webexpress.webui.I18N.translate(title)}</h5>
             </div>
             <div class="wx-modal-content p-0"></div>
             <div class="wx-modal-footer">
-                <button class="btn btn-primary submit-btn" disabled>${webexpress.webui.I18N.translate("webexpress.webui:insert")}</button>
+                <button class="btn btn-primary submit-btn" disabled><i class="${webexpress.webui.IconSet.resolve("plus")} me-2"></i>${webexpress.webui.I18N.translate("webexpress.webui:insert")}</button>
             </div>`;
 
         document.body.appendChild(el);
@@ -190,7 +188,7 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         const insertBtn = document.createElement("button");
         insertBtn.className = "btn btn-primary save-prop";
         insertBtn.type = "button";
-        insertBtn.textContent = webexpress.webui.I18N.translate("webexpress.webui:insert");
+        webexpress.webui.Icon.label(insertBtn, "plus", webexpress.webui.I18N.translate("webexpress.webui:insert"));
         insertBtn.addEventListener("click", () => {
             this._handlePropertySave();
         });
@@ -227,7 +225,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
 
         const active = this._activeAddonId && webexpress.webui.EditorModel.find(this._currentEditor._state.doc, this._activeAddonId);
         const values = active?.node.attrs.data ?? {};
-        this._propModal.querySelector(".save-prop").textContent = webexpress.webui.I18N.translate(active ? "webexpress.webui:save" : "webexpress.webui:insert");
+        webexpress.webui.Icon.label(this._propModal.querySelector(".save-prop"), active ? "floppy-disk" : "plus",
+            webexpress.webui.I18N.translate(active ? "webexpress.webui:save" : "webexpress.webui:insert"));
 
         addonDef.properties.forEach(prop => {
             const wrapper = document.createElement("div");
@@ -254,6 +253,13 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
 
         this._propModal.dataset.addonId = addonDef.id;
 
+        // the dialog serves every add-on, so the icon is lent for this opening
+        if (this._propModalCtrl) {
+            const icon = document.createElement("i");
+            icon.className = webexpress.webui.IconSet.resolve(addonDef.icon || "gear");
+            this._propModalCtrl.openerIcon = icon;
+        }
+
         if (this._propModalCtrl && typeof this._propModalCtrl.show === "function") {
             const selection = this._insertionSelection;
             this._currentEditor.preserveDialogSelection(this._propModal, selection ? { anchor: selection.focus, focus: selection.focus } : this._currentEditor.selection);
@@ -264,7 +270,9 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     /**
      * Builds the form field of a property. A property with a fixed set of values declares
      * `type: "select"` and its `options` as `{ value, label }` pairs, which are offered in a
-     * searchable selection. Color properties
+     * searchable selection. A yes-or-no
+     * property declares `type: "switch"` and may name its two values as `on` and `off`
+     * (by default "true" and "false"). Color properties
      * receive a host for InputColorCtrl; remaining types use native input fields.
      * @param {object} prop - The property definition.
      * @param {string} id - The id the label of the property points at.
@@ -280,11 +288,41 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             return webexpress.webui.InputSelectionCtrl.create({ id: id, choices: prop.options });
         }
 
+        if (prop.type === "switch") {
+            return this._createSwitch(prop, id);
+        }
+
         const input = document.createElement("input");
         input.id = id;
         input.className = "form-control";
         input.type = prop.type || "text";
         return input;
+    },
+
+    /**
+     * Builds a switch that the dialog fills and reads like any other field, through `value`.
+     * @param {object} prop - The property definition.
+     * @param {string} id - The id the label of the property points at.
+     * @returns {HTMLElement} The field element.
+     */
+    _createSwitch: function(prop, id) {
+        const field = document.createElement("div");
+        field.className = "form-check form-switch";
+
+        const input = document.createElement("input");
+        input.id = id;
+        input.type = "checkbox";
+        input.className = "form-check-input";
+        input.setAttribute("role", "switch");
+        field.appendChild(input);
+
+        const on = prop.on ?? "true";
+        Object.defineProperty(field, "value", {
+            get: () => input.checked ? on : (prop.off ?? "false"),
+            set: value => input.checked = String(value) === on
+        });
+
+        return field;
     },
 
     /**

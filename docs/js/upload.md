@@ -120,3 +120,5 @@ document.addEventListener(webexpress.webui.Event.UPLOAD_SUCCESS_EVENT, (event) =
      data-label="Drag files here or click to upload">
 </div>
 ```
+
+`UPLOAD_SUCCESS_EVENT` carries `{ file, data }`, where `data` is the parsed answer of the server.

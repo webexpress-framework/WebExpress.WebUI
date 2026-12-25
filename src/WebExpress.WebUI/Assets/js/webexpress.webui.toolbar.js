@@ -888,7 +888,7 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
             el.innerHTML = [
                 '<div class="wx-modal-header">' + (title || "Dialog") + '</div>',
                 '<div class="wx-modal-footer">',
-                `<button id="' + submitBtnId + '" class="btn btn-primary">${this._i18n("webexpress.webui:apply")}</button>`,
+                `<button id="' + submitBtnId + '" class="btn btn-primary"><i class="${webexpress.webui.IconSet.resolve("check")} me-2"></i>${this._i18n("webexpress.webui:apply")}</button>`,
                 '</div>'
             ].join("");
 

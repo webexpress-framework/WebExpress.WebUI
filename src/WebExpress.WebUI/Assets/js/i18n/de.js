@@ -783,6 +783,8 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
     "editor.image.width": "Breite",
     "editor.image.height": "Höhe",
     "editor.image.size.original": "Originalgröße",
+    "editor.image.size.label": "Größe",
+    "editor.image.size.keep": "Unverändert",
     "editor.image.size.placeholder": "Automatisch, 320px oder 50%",
     "editor.image.error.size": "Bitte eine positive Größe in Pixeln oder Prozent eingeben oder das Feld leer lassen.",
     "editor.image.align.left": "Bild links ausrichten",

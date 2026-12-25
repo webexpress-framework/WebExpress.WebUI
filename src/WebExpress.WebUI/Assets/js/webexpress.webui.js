@@ -2006,6 +2006,23 @@ webexpress.webui.Icon = new class {
     }
 
     /**
+     * Labels a button with an icon and a text, replacing what it showed. A button whose text
+     * changes while it lives is labelled through here again, as writing its textContent would
+     * drop the icon.
+     * @param {HTMLElement} button - The button.
+     * @param {string} icon - The icon spec, as create takes it.
+     * @param {string} text - The visible text.
+     */
+    label(button, icon, text) {
+        const drawing = this.create(icon, "me-2");
+        drawing.setAttribute("aria-hidden", "true");
+
+        button.textContent = "";
+        button.appendChild(drawing);
+        button.appendChild(document.createTextNode(text));
+    }
+
+    /**
      * Determines whether a spec denotes an image source rather than a CSS class.
      * @param {string} value - The trimmed spec.
      * @returns {boolean} True when the spec is an image source.

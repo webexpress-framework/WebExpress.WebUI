@@ -533,9 +533,13 @@ webexpress.webui.EditorPlugins.register("media", 1000, {
         }
         const title = image ? "webexpress.webui:editor.edit.image" : "webexpress.webui:editor.insert.image.title";
         this._openModal(editor, "imageModal", "editor-image", title, webexpress.webui.EditorImage.dialog(editor, image));
-        // an image is edited through its address, whichever page was used last
+        // an image is edited on the page a module prefers for pictures, else through its
+        // address, whichever page was used last
         if (image) {
-            this.imageModal.ctrl.selectPage?.("image-web");
+            const id = this.imageModal.preferred ?? "image-web";
+            if (this.imageModal.ctrl.getActivePage?.()?.id !== id) {
+                this.imageModal.ctrl.selectPage?.(id);
+            }
         }
     },
 
@@ -564,7 +568,8 @@ webexpress.webui.EditorPlugins.register("media", 1000, {
         }
         const submit = modal.element.querySelector(".submit-btn");
         if (submit) {
-            submit.textContent = webexpress.webui.I18N.translate(dialog.mode === "edit" ? "webexpress.webui:save" : "webexpress.webui:insert");
+            webexpress.webui.Icon.label(submit, dialog.mode === "edit" ? "floppy-disk" : "plus",
+                webexpress.webui.I18N.translate(dialog.mode === "edit" ? "webexpress.webui:save" : "webexpress.webui:insert"));
         }
 
         editor.preserveDialogSelection(modal.element);
@@ -593,6 +598,14 @@ webexpress.webui.EditorPlugins.register("media", 1000, {
 
         const header = document.createElement("div");
         header.className = "wx-modal-header";
+        const icon = document.createElement("span");
+        icon.className = "wx-modal-icon";
+        icon.setAttribute("aria-hidden", "true");
+        const glyph = document.createElement("i");
+        glyph.className = webexpress.webui.IconSet.resolve(key === "editor-link" ? "link" : "image");
+        icon.appendChild(glyph);
+        header.appendChild(icon);
+
         const heading = document.createElement("h5");
         heading.className = "modal-title";
         heading.textContent = webexpress.webui.I18N.translate(title);
@@ -607,7 +620,7 @@ webexpress.webui.EditorPlugins.register("media", 1000, {
         submit.type = "button";
         submit.id = id + "-submit";
         submit.className = "btn btn-primary submit-btn";
-        submit.textContent = webexpress.webui.I18N.translate("webexpress.webui:insert");
+        webexpress.webui.Icon.label(submit, "plus", webexpress.webui.I18N.translate("webexpress.webui:insert"));
         footer.appendChild(submit);
 
         el.appendChild(header);
@@ -618,10 +631,11 @@ webexpress.webui.EditorPlugins.register("media", 1000, {
         ctrl.editorDialog = dialog;
 
         const ids = new Set();
-        for (const page of webexpress.webui.DialogPanels.get(key)) {
-            if (typeof page.available === "function" && !page.available(dialog.editor)) {
-                continue;
-            }
+        const pages = webexpress.webui.DialogPanels.get(key)
+            .filter(page => typeof page.available !== "function" || page.available(dialog.editor))
+            // a preferred page comes first, so the dialog opens on it
+            .sort((x, y) => Number(!!y.preferred) - Number(!!x.preferred));
+        for (const page of pages) {
             // a second page under a taken id gets a generated one instead of replacing the first
             if (ids.has(page.id)) {
                 delete page.id;
@@ -630,6 +644,6 @@ webexpress.webui.EditorPlugins.register("media", 1000, {
             ids.add(page.id);
         }
 
-        return { element: el, ctrl: ctrl };
+        return { element: el, ctrl: ctrl, preferred: pages.find(page => page.preferred)?.id };
     }
 });

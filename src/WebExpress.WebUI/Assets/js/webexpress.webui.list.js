@@ -1364,7 +1364,7 @@ webexpress.webui.ListCtrl = class extends webexpress.webui.Ctrl {
                 delBtn.className = "btn btn-link btn-sm text-danger wx-list-delete";
                 delBtn.title = this._deleteTitle;
                 delBtn.setAttribute("aria-label", this._deleteTitle);
-                delBtn.textContent = this._deleteLabel;
+                webexpress.webui.Icon.label(delBtn, "trash", this._deleteLabel);
                 li.appendChild(delBtn);
             } else if (this._hasOptions || this._options.length > 0) {
                 const placeholder = document.createElement("div");

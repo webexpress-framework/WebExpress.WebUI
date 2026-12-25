@@ -575,7 +575,7 @@ webexpress.webui.ElevationNoticeCtrl = class extends webexpress.webui.Ctrl {
 
         this._text.textContent = this._i18n("webexpress.webui:elevation.notice.active", "You are working with elevated rights") +
             (this._action ? ": " + this._action + "." : ".");
-        this._button.textContent = this._i18n("webexpress.webui:elevation.notice.drop", "Give up elevated rights");
+        webexpress.webui.Icon.label(this._button, "lock", this._i18n("webexpress.webui:elevation.notice.drop", "Give up elevated rights"));
 
         element.replaceChildren(this._icon, this._text, this._button);
     }
@@ -663,13 +663,13 @@ webexpress.webui.ElevationPromptCtrl = class extends webexpress.webui.Ctrl {
         this._button = document.createElement("button");
         this._button.type = "button";
         this._button.className = "btn btn-primary me-2";
-        this._button.textContent = this._i18n("webexpress.webui:elevation.submit", "Confirm");
+        webexpress.webui.Icon.label(this._button, "check", this._i18n("webexpress.webui:elevation.submit", "Confirm"));
         this._button.addEventListener("click", () => this.run());
 
         const back = document.createElement("a");
         back.className = "btn btn-outline-secondary";
         back.setAttribute("href", this._returnUri);
-        back.textContent = this._i18n("webexpress.webui:elevation.prompt.back", "Back");
+        webexpress.webui.Icon.label(back, "arrow-left", this._i18n("webexpress.webui:elevation.prompt.back", "Back"));
 
         element.replaceChildren(...parts, this._message, this._button, back);
 

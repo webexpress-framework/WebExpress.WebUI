@@ -81,7 +81,7 @@ export function loadEditor(options = {}) {
     const fieldMenuStart = core.indexOf("webexpress.webui.MenuCtrl = class");
     vm.runInContext(core.slice(fieldMenuStart, core.indexOf("\n};", fieldMenuStart) + 3), sandbox, { filename: "MenuCtrl" });
     // the address and markup helpers every control links and sanitizes through
-    for (const name of ["Url", "Html"]) {
+    for (const name of ["Url", "Html", "Icon"]) {
         const start = core.indexOf("webexpress.webui." + name + " = new class");
         vm.runInContext(core.slice(start, core.indexOf("\n};", start) + 3), sandbox, { filename: name });
     }

@@ -375,7 +375,10 @@ formatting. Removing the link from an image keeps the image.
 ### Editing images
 
 Click an image to select it and display the floating popover used for contextual
-editing. Its edit button opens the image dialog; the actions menu offers
+editing. Between the edit button and the actions menu a slider sizes the picture, from its
+original size up to the full text width in steps of 5%; letting go records one change. Its
+edit button opens the image dialog - on the page a module marks as `preferred` (first in the
+dialog, and the one edited pictures open on), else on the address page. The actions menu offers
 left, center, right and inline alignment, 25%, 50%, 100% and original size, and
 removal. Double-clicking an image also opens the dialog.
 
@@ -601,3 +604,9 @@ Instruction editing starts with a click on the instruction. The bubble provides 
 Color attributes use `webexpress.webui.InputColorCtrl` for text colors, highlights, cell backgrounds and AddOn properties. The shared control provides a compact toolbar presentation, the same native dropdown pattern as the other toolbar controls and a custom color picker. A separate indicator beneath each light icon reflects the color at the active caret or selection endpoint. The removal action clears only the corresponding text color or highlight mark, retaining other formatting. The indicators also update after loading, undo and redo. Selection changes synchronize the picker silently and never create an edit.
 
 The editor includes comment removal in its existing document editing permission. It does not require or evaluate `data-delete-comments`. The separate `DeleteComments` permission and its data attribute apply only to the reading surface provided by `ControlContent`. Disabled editors continue to reject editing and comment removal.
+
+## Add-on properties
+
+Besides the native input types, a property of an add-on may be a `select` (with `options` of
+`{ value, label }`), a `color`, or a `switch`: a yes-or-no value stored as `on` and `off`,
+by default `"true"` and `"false"`. The property dialog shows the icon of its add-on.

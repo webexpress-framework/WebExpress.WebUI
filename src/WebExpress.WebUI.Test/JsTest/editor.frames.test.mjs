@@ -48,10 +48,10 @@ test("every table, block and inline frame shares a delete-only native menu", () 
         assert.equal(actions[0].textContent.trim(), "webexpress.webui:editor.frame.delete");
     }
     assert.equal(r.root.querySelector('[data-table-command="deleteTable"]'), null);
-    assert.equal(child(r.root.querySelector('[data-addon-id="notice"]'), "wx-editor-frame-toolbar"), undefined);
+    assert.equal(r.root.querySelector('[data-addon-id="notice"]').querySelector(".wx-addon-header").querySelector("[data-addon-command]"), null);
 });
 
-test("property toolbars target their own block or inline add-on and never contribute bubble actions", () => {
+test("property buttons in the header target their own block or inline add-on and never contribute bubble actions", () => {
     const r = loadEditor({ html, files, addons });
     const plugin = r.editor._addonPlugin;
     const bubble = r.editor._plugins.find(item => item._contextElement);
@@ -59,9 +59,11 @@ test("property toolbars target their own block or inline add-on and never contri
     plugin._openSettingsForNode = (editor, frame) => edited.push({ editor, id: editor.nodeId(frame) });
     for (const name of ["box", "token"]) {
         const frame = r.root.querySelector('[data-addon-id="' + name + '"]');
-        const toolbar = child(frame, "wx-editor-frame-toolbar");
-        assert.equal(toolbar.getAttribute("role"), "toolbar");
-        const button = toolbar.querySelector('[data-addon-command="properties"]');
+        const header = child(frame, "wx-addon-header");
+        const button = header.querySelector('[data-addon-command="properties"]');
+        const controls = Array.from(header.children);
+        assert.equal(controls.indexOf(button), controls.indexOf(header.querySelector(".wx-editor-frame-options")) - 1);
+        assert.equal(child(frame, "wx-editor-frame-toolbar"), undefined);
         assert.equal(button.querySelector("i").className, "gear");
         button.dispatchEvent({ type: "click", target: button });
         assert.equal(edited.at(-1).id, r.editor.nodeId(frame));

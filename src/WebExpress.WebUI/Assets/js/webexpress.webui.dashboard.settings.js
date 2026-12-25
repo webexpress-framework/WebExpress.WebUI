@@ -61,7 +61,7 @@ webexpress.webui.DashboardWidgetSettings = class extends webexpress.webui.ModalC
         this._bodyDiv.innerHTML = "";
         this._bodyDiv.appendChild(form);
 
-        this._okButton.textContent = this._i18n("webexpress.webui:save", "Save");
+        webexpress.webui.Icon.label(this._okButton, "floppy-disk", this._i18n("webexpress.webui:save", "Save"));
         this._okButton.onclick = () => {
             widget.title = nameInput.value.trim() || null;
             widget.label = widget.title;

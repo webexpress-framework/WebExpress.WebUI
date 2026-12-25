@@ -23,7 +23,7 @@ test("code add-on is shipped and inserts an editable preformatted container with
     assert.equal(definition.isContainer, true);
     assert.equal(definition.contentClass, "wx-webui-code");
     const frame = r.root.querySelector('[data-addon-id="code"]');
-    assert.ok(frame.querySelector('.wx-editor-addon-toolbar').querySelector('[data-addon-command="properties"]'));
+    assert.ok(frame.querySelector('.wx-addon-header').querySelector('[data-addon-command="properties"]'));
     assert.equal(frame.querySelector(".wx-addon-body-container").getAttribute("contenteditable"), "true");
     assert.equal(frame.querySelector(".wx-addon-body-container").getAttribute("spellcheck"), "false");
     assert.equal(frame.querySelector("pre").textContent, "");

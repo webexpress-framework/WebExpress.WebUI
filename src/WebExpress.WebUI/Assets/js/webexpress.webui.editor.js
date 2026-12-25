@@ -1667,7 +1667,7 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
         const finishBtn = document.createElement("button");
         finishBtn.type = "button";
         finishBtn.className = "btn btn-primary btn-sm wx-editor-finish";
-        finishBtn.textContent = webexpress.webui.I18N.translate("webexpress.webui:editor.done");
+        webexpress.webui.Icon.label(finishBtn, "check", webexpress.webui.I18N.translate("webexpress.webui:editor.done"));
         finishBtn.setAttribute("data-wx-dismiss", "fullscreen");
         finishBtn.setAttribute("data-wx-target", "#" + this._uiContainer.id);
         statusBar.appendChild(finishBtn);

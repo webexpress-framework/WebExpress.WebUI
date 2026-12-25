@@ -86,7 +86,17 @@ webexpress.webui.EditorComment = {
         dialog.setAttribute("data-size", "modal-md");
         const header = document.createElement("div");
         header.className = "wx-modal-header";
-        header.textContent = this._label("editor.comment.title");
+        const icon = document.createElement("span");
+        icon.className = "wx-modal-icon";
+        icon.setAttribute("aria-hidden", "true");
+        const glyph = document.createElement("i");
+        glyph.className = webexpress.webui.IconSet.resolve("comment");
+        icon.appendChild(glyph);
+        header.appendChild(icon);
+        const heading = document.createElement("h5");
+        heading.className = "modal-title";
+        heading.textContent = this._label("editor.comment.title");
+        header.appendChild(heading);
         const content = document.createElement("div");
         content.className = "wx-modal-content";
         const label = document.createElement("label");
@@ -104,7 +114,7 @@ webexpress.webui.EditorComment = {
         content.appendChild(this._hint);
         const footer = document.createElement("div");
         footer.className = "wx-modal-footer d-flex flex-grow-1 gap-2";
-        this._save = this._button("save", "btn btn-primary ms-auto", () => this._commit(false));
+        this._save = this._button("save", "btn btn-primary ms-auto", () => this._commit(false), "floppy-disk");
         this._remove = this._button("editor.comment.remove", "btn btn-outline-danger me-auto", () => this._commit(true), "trash");
         footer.appendChild(this._remove);
         footer.appendChild(this._save);

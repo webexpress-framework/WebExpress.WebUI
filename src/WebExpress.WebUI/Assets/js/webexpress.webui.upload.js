@@ -73,7 +73,7 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
         // create upload button for manual uploads
         this._uploadButton = document.createElement("button");
         this._uploadButton.type = "button";
-        this._uploadButton.textContent = this._i18n("webexpress.webui:upload.button", "Upload Files");
+        webexpress.webui.Icon.label(this._uploadButton, "upload", this._i18n("webexpress.webui:upload.button", "Upload Files"));
         this._uploadButton.className = "btn btn-primary mt-2";
         this._uploadButton.style.display = "none";
 
@@ -229,7 +229,9 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
     _uploadFile(file) {
         const formData = new FormData();
         formData.append("file", file);
-        formData.append(this._name, this._id || "true");
+        if (this._name) {
+            formData.append(this._name, this._id || "true");
+        }
 
         webexpress.webui.Transport.upload(this._uploadUri, formData, {
             onProgress: (percent) => {
@@ -242,7 +244,7 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
             const previewElement = this._preview.querySelector(`[data-file-name="${file.name}"]`);
 
             if (result.ok) {
-                this._dispatch(webexpress.webui.Event.UPLOAD_SUCCESS_EVENT, { file });
+                this._dispatch(webexpress.webui.Event.UPLOAD_SUCCESS_EVENT, { file, data: result.data });
                 if (previewElement) {
                     previewElement.remove();
                 }

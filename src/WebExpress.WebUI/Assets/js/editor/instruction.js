@@ -113,7 +113,7 @@ webexpress.webui.EditorPlugins.register("instruction", 5000, {
         // the caret at opening time, because focus moves into the dialog
         ctrl._instructionSelection = editor.selection;
         const submit = element.querySelector(".submit-btn");
-        if (submit) submit.textContent = webexpress.webui.I18N.translate(id ? "webexpress.webui:save" : "webexpress.webui:insert");
+        if (submit) webexpress.webui.Icon.label(submit, id ? "floppy-disk" : "plus", webexpress.webui.I18N.translate(id ? "webexpress.webui:save" : "webexpress.webui:insert"));
         editor.preserveDialogSelection(element);
         ctrl.show();
     },
@@ -135,11 +135,12 @@ webexpress.webui.EditorPlugins.register("instruction", 5000, {
         // build minimal modal shell securely with static html
         el.innerHTML = `
             <div class="wx-modal-header">
+                <span class="wx-modal-icon" aria-hidden="true"><i class="${webexpress.webui.IconSet.resolve("circle-info")}"></i></span>
                 <h5 class="modal-title">${webexpress.webui.I18N.translate(title)}</h5>
             </div>
             <div class="wx-modal-content"></div>
             <div class="wx-modal-footer">
-                <button class="btn btn-primary submit-btn" disabled>${webexpress.webui.I18N.translate("webexpress.webui:insert")}</button>
+                <button class="btn btn-primary submit-btn" disabled><i class="${webexpress.webui.IconSet.resolve("plus")} me-2"></i>${webexpress.webui.I18N.translate("webexpress.webui:insert")}</button>
             </div>`;
 
         document.body.appendChild(el);

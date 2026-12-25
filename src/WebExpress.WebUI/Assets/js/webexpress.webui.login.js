@@ -163,7 +163,7 @@ webexpress.webui.LoginCtrl = class extends webexpress.webui.Ctrl {
         this._loginBtn.className = "btn btn-primary";
         this._loginBtn.type = "submit";
         this._loginBtn.id = this._id + "-submit";
-        this._loginBtn.textContent = this._i18n("webexpress.webui:login.submit", "Login");
+        webexpress.webui.Icon.label(this._loginBtn, "right-to-bracket", this._i18n("webexpress.webui:login.submit", "Login"));
 
         this._buttonGroup.appendChild(this._loginBtn);
 
@@ -226,8 +226,8 @@ webexpress.webui.LoginCtrl = class extends webexpress.webui.Ctrl {
             const link = document.createElement("a");
             link.className = "btn btn-outline-primary";
             link.setAttribute("href", provider.uri);
-            link.textContent = this._i18n("webexpress.webui:login.external.submit", "Sign in with {0}")
-                .replace("{0}", provider.label);
+            webexpress.webui.Icon.label(link, "right-to-bracket", this._i18n("webexpress.webui:login.external.submit", "Sign in with {0}")
+                .replace("{0}", provider.label));
             group.appendChild(link);
         }
         this._form.appendChild(group);

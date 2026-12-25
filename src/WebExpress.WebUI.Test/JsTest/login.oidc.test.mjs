@@ -28,7 +28,8 @@ test("registered providers appear as links independent of required credential fi
     assert.equal(links.length, 2);
     assert.equal(links[0].getAttribute("href"), uri + "&rememberMe=true");
     assert.equal(links[0].textContent, "Sign in with Company <SSO>");
-    assert.equal(links[0].children.length, 0);
+    // the icon is the only element: the label of a provider never becomes markup
+    assert.deepEqual(Array.from(links[0].children, child => child.tagName), ["I"]);
     assert.equal(ctrl._usernameInput.value, "");
     assert.equal(ctrl._passwordInput.value, "");
 });

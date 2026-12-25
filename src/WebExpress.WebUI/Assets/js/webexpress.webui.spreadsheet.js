@@ -305,9 +305,9 @@ webexpress.webui.SpreadsheetCtrl = class extends webexpress.webui.Ctrl {
             const actions = document.createElement("div");
             actions.className = "wx-spreadsheet-comment-actions";
             const cancel = document.createElement("button");
-            cancel.type = "button"; cancel.className = "btn btn-secondary btn-sm"; cancel.textContent = this.t("comment.cancel", "Cancel");
+            cancel.type = "button"; cancel.className = "btn btn-secondary btn-sm"; webexpress.webui.Icon.label(cancel, "xmark", this.t("comment.cancel", "Cancel"));
             const ok = document.createElement("button");
-            ok.type = "submit"; ok.className = "btn btn-primary btn-sm"; ok.textContent = "OK";
+            ok.type = "submit"; ok.className = "btn btn-primary btn-sm"; webexpress.webui.Icon.label(ok, "check", "OK");
             actions.append(cancel, ok);
             form.append(caption, actions);
             dialog.appendChild(form);
@@ -3177,7 +3177,7 @@ webexpress.webui.SpreadsheetCtrl = class extends webexpress.webui.Ctrl {
         this._mode = make("span", "wx-spreadsheet-mode");
         this._aggregates = make("span", "wx-spreadsheet-aggregates");
         const done = make("button", "btn btn-primary btn-sm wx-spreadsheet-finish", { type: "button", "data-wx-dismiss": "fullscreen", "data-wx-target": "#" + element.id });
-        done.textContent = this._i18n("webexpress.webui:editor.done", "Done");
+        webexpress.webui.Icon.label(done, "check", this._i18n("webexpress.webui:editor.done", "Done"));
         this._statusBar.append(this._mode, this._aggregates, done);
         if (!this._options.statusBar) this._statusBar.hidden = true;
         element.appendChild(this._statusBar);
@@ -4528,14 +4528,14 @@ webexpress.webui.SpreadsheetCtrl = class extends webexpress.webui.Ctrl {
         actions.className = "wx-spreadsheet-comment-actions";
         const close = () => { popup.remove(); this._comment = null; this._view.viewport.focus({ preventScroll: true }); };
         const save = document.createElement("button");
-        save.type = "button"; save.className = "btn btn-primary btn-sm"; save.textContent = this.t("comment.save", "Save");
+        save.type = "button"; save.className = "btn btn-primary btn-sm"; webexpress.webui.Icon.label(save, "floppy-disk", this.t("comment.save", "Save"));
         save.addEventListener("click", () => { this.setComment({ row: sel.active.row, col: sel.active.col }, area.value); close(); });
         const remove = document.createElement("button");
-        remove.type = "button"; remove.className = "btn btn-outline-danger btn-sm"; remove.textContent = this.t("comment.remove", "Remove");
+        remove.type = "button"; remove.className = "btn btn-outline-danger btn-sm"; webexpress.webui.Icon.label(remove, "trash", this.t("comment.remove", "Remove"));
         remove.disabled = !cell?.c;
         remove.addEventListener("click", () => { this.setComment({ row: sel.active.row, col: sel.active.col }, null); close(); });
         const cancel = document.createElement("button");
-        cancel.type = "button"; cancel.className = "btn btn-secondary btn-sm"; cancel.textContent = this.t("comment.cancel", "Cancel");
+        cancel.type = "button"; cancel.className = "btn btn-secondary btn-sm"; webexpress.webui.Icon.label(cancel, "xmark", this.t("comment.cancel", "Cancel"));
         cancel.addEventListener("click", close);
         area.addEventListener("keydown", e => {
             if (e.key === "Escape") { e.preventDefault(); close(); }
