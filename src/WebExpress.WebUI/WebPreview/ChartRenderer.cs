@@ -36,7 +36,9 @@ namespace WebExpress.WebUI.WebPreview
         /// <param name="Line">Whether the points are joined.</param>
         /// <param name="Marker">Whether the points are marked.</param>
         /// <param name="Format">The number format of the values.</param>
-        private sealed record Series(string Name, string Color, IReadOnlyList<double?> Values, IReadOnlyList<double?> Positions, Dictionary<int, string> Points, bool Labels, bool Percent, bool Line, bool Marker, string Format);
+        /// <param name="Sizes">The sizes of the bubbles, or null.</param>
+        /// <param name="Explosion">How far single pie slices are pulled out, as a share of the radius.</param>
+        private sealed record Series(string Name, string Color, IReadOnlyList<double?> Values, IReadOnlyList<double?> Positions, Dictionary<int, string> Points, bool Labels, bool Percent, bool Line, bool Marker, string Format, IReadOnlyList<double?> Sizes, Func<int, double> Explosion);
 
         /// <summary>
         /// The series of one kind that share their axes.
@@ -227,12 +229,19 @@ namespace WebExpress.WebUI.WebPreview
                     var labels = OfficePackage.Child(item, "dLbls") ?? OfficePackage.Child(node, "dLbls");
                     var percent = OfficePackage.IsOn(OfficePackage.Child(labels, "showPercent"));
                     var values = OfficePackage.Child(item, kind == "scatter" ? "yVal" : "val");
+                    var sizes = node.Name.LocalName == "bubbleChart" ? Numbers(OfficePackage.Child(item, "bubbleSize")) : null;
+                    var pulled = OfficePackage.Children(item, "dPt")
+                        .Where(x => OfficePackage.Child(x, "explosion") is not null)
+                        .GroupBy(x => (int)(OfficePackage.Number(OfficePackage.Child(x, "idx"), "val") ?? -1))
+                        .ToDictionary(x => x.Key, x => OfficePackage.Number(OfficePackage.Child(x.First(), "explosion"), "val") ?? 0);
+                    var all = OfficePackage.Number(OfficePackage.Child(item, "explosion"), "val") ?? 0;
                     var name = string.Concat(OfficePackage.Named(OfficePackage.Child(item, "tx"), "v").Select(x => x.Value));
                     items.Add(new Series(string.IsNullOrEmpty(name) ? (count + 1).ToString(CultureInfo.InvariantCulture) : name, color.ToCss(), Numbers(values),
                         kind == "scatter" ? Numbers(OfficePackage.Child(item, "xVal")) : null, points,
                         percent || OfficePackage.IsOn(OfficePackage.Child(labels, "showVal")), percent,
-                        OfficePackage.Child(stroke, "noFill") is null, kind == "scatter" || OfficePackage.Value(OfficePackage.Child(item, "marker", "symbol")) is not (null or "none"),
-                        OfficePackage.Attribute(OfficePackage.Child(labels, "numFmt"), "formatCode") ?? OfficePackage.Named(values, "formatCode").FirstOrDefault()?.Value));
+                        sizes is null && OfficePackage.Child(stroke, "noFill") is null, kind == "scatter" || OfficePackage.Value(OfficePackage.Child(item, "marker", "symbol")) is not (null or "none"),
+                        OfficePackage.Attribute(OfficePackage.Child(labels, "numFmt"), "formatCode") ?? OfficePackage.Named(values, "formatCode").FirstOrDefault()?.Value,
+                        sizes, index => Math.Clamp(pulled.GetValueOrDefault(index, all) / 100, 0, 1)));
                     count++;
                 }
 
@@ -380,6 +389,9 @@ namespace WebExpress.WebUI.WebPreview
             var (cx, cy, outer) = ((left + right) / 2, (top + bottom) / 2, Math.Min(right - left, bottom - top) / 2);
             var rings = plot.Kind == "pie" ? plot.Items.Take(1).ToList() : plot.Items;
             var hole = plot.Kind == "pie" ? 0 : outer * plot.Hole;
+            // pulled slices need room, so the whole pie shrinks
+            var reach = 1 + rings.Max(x => Enumerable.Range(0, x.Values.Count).Select(x.Explosion).DefaultIfEmpty(0).Max());
+            (outer, hole) = (outer / reach, hole / reach);
             var thick = (outer - hole) / rings.Count;
 
             foreach (var (series, ring) in rings.Select((x, i) => (x, i)))
@@ -406,16 +418,18 @@ namespace WebExpress.WebUI.WebPreview
                     // a full circle has no start and end an arc could be drawn between
                     var end = angle + Math.Min(sweep, 2 * Math.PI - 0.0001);
                     var large = sweep > Math.PI ? 1 : 0;
-                    string At(double radius, double at) => $"{N(cx + radius * Math.Cos(at))} {N(cy + radius * Math.Sin(at))}";
+                    var pull = series.Explosion(index) * outer;
+                    var (ox, oy) = (cx + pull * Math.Cos(angle + sweep / 2), cy + pull * Math.Sin(angle + sweep / 2));
+                    string At(double radius, double at) => $"{N(ox + radius * Math.Cos(at))} {N(oy + radius * Math.Sin(at))}";
                     var data = $"M{At(outside, angle)}A{N(outside)} {N(outside)} 0 {large} 1 {At(outside, end)}"
-                        + (inside > 0 ? $"L{At(inside, end)}A{N(inside)} {N(inside)} 0 {large} 0 {At(inside, angle)}Z" : $"L{N(cx)} {N(cy)}Z");
+                        + (inside > 0 ? $"L{At(inside, end)}A{N(inside)} {N(inside)} 0 {large} 0 {At(inside, angle)}Z" : $"L{N(ox)} {N(oy)}Z");
                     _host.Add(OfficeMarkup.Draw("path", ("d", data), ("fill", Shade(series, index, true, theme)), ("stroke", "#ffffff"), ("stroke-width", "1")));
 
                     if (series.Labels && sweep > 0.12)
                     {
                         var middle = angle + sweep / 2;
                         var radius = inside > 0 ? (inside + outside) / 2 : outside * 0.65;
-                        Text(series.Percent ? (value / total).ToString("P0", CultureInfo.InvariantCulture) : Number(value, series.Format), cx + radius * Math.Cos(middle), cy + radius * Math.Sin(middle) + 4, "middle", Label);
+                        Text(series.Percent ? (value / total).ToString("P0", CultureInfo.InvariantCulture) : Number(value, series.Format), ox + radius * Math.Cos(middle), oy + radius * Math.Sin(middle) + 4, "middle", Label);
                     }
 
                     angle += sweep;
@@ -659,7 +673,15 @@ namespace WebExpress.WebUI.WebPreview
                         _host.Add(OfficeMarkup.Draw("path", ("d", data), ("fill", "none"), ("stroke", series.Color), ("stroke-width", "2.5"), ("stroke-linejoin", "round")));
                     }
 
-                    if (series.Marker || part.Count == 1)
+                    if (series.Sizes is not null)
+                    {
+                        // the area of a bubble, not its width, stands for the size
+                        var largest = Math.Max(1e-9, plot.Items.SelectMany(x => x.Sizes ?? []).Max(x => x ?? 0));
+                        var places = Enumerable.Range(0, series.Values.Count).Where(x => series.Values[x] is not null).ToList();
+                        _host.Add(part.Zip(places).Select(x => OfficeMarkup.Draw("circle", ("cx", N(x.First.X)), ("cy", N(x.First.Y)),
+                            ("r", N(Math.Sqrt(Math.Max(0, series.Sizes.ElementAtOrDefault(x.Second) ?? 0) / largest) * Math.Min(w, h) / 8)), ("fill", series.Color), ("fill-opacity", "0.75"))));
+                    }
+                    else if (series.Marker || part.Count == 1)
                     {
                         _host.Add(part.Select(x => OfficeMarkup.Draw("circle", ("cx", N(x.X)), ("cy", N(x.Y)), ("r", "3.5"), ("fill", series.Color))));
                     }

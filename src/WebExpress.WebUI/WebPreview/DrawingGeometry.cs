@@ -11,7 +11,7 @@ namespace WebExpress.WebUI.WebPreview
     /// The outlines of the shapes of a drawing: the free forms a file describes and the
     /// predefined ones it only names.
     /// </summary>
-    internal static class DrawingGeometry
+    internal static partial class DrawingGeometry
     {
         /// <summary>
         /// An outline in the pixels of its shape.
@@ -423,7 +423,7 @@ namespace WebExpress.WebUI.WebPreview
                     }
 
                 default:
-                    return One(Rectangle(0, 0, w, h));
+                    return Further(name, values, w, h);
             }
         }
 

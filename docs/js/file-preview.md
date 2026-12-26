@@ -40,8 +40,9 @@ stage and the horizontal arrows change the file.
 What differs from Office: the fonts are those of the reader's computer, so a line may break
 elsewhere where one is missing. A sheet of a document ends where Word recorded it when it last
 laid the document out; a file without these records gets longer sheets. Hidden slides, animations,
-films, comments and deleted text are not shown; a presentation whose slides are all hidden shows
-them nevertheless. A picture in a format that cannot be shown leaves
+films, comments, ruby annotations and deleted text are not shown; a presentation whose slides are
+all hidden shows them nevertheless. The outlines of the less common predefined shapes are close to
+those of Office rather than exact. A picture in a format that cannot be shown leaves
 a dashed frame with its ending.
 
 ## Serving the preview

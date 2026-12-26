@@ -57,6 +57,9 @@ namespace WebExpress.WebUI.WebDocx
         /// </summary>
         private sealed class FieldState
         {
+            /// <summary>Gets or sets what a form field shows, as it stores no result.</summary>
+            public string Form { get; set; }
+
             /// <summary>Gets the instruction.</summary>
             public StringBuilder Code { get; } = new();
 
@@ -458,7 +461,12 @@ namespace WebExpress.WebUI.WebDocx
                             }
                             else
                             {
-                                result.Add(Box("display:inline-flex;align-items:baseline;white-space:pre;" + width, Box(null, pending), leader, Box(null, following)));
+                                // a stop may lie beyond the right margin; without the negative margin
+                                // the box would not fit the line and drop to the next one
+                                var beyond = stop.At - (room - shape.Right);
+                                var overhang = beyond > 0 ? ";margin-right:" + OfficeMarkup.Pixels(-beyond) : null;
+
+                                result.Add(Box("display:inline-flex;align-items:baseline;white-space:pre;" + width + overhang, Box(null, pending), leader, Box(null, following)));
                                 position = stop.At;
                             }
                         }
@@ -552,6 +560,28 @@ namespace WebExpress.WebUI.WebDocx
         }
 
         /// <summary>
+        /// Returns what a check box or a drop-down list of a form shows.
+        /// </summary>
+        /// <param name="data">The data of the form field, or null.</param>
+        /// <returns>The text, or null for another field.</returns>
+        private static string FormValue(XElement data)
+        {
+            if (OfficePackage.Child(data, "checkBox") is { } box)
+            {
+                return OfficePackage.IsOn(OfficePackage.Child(box, "checked") ?? OfficePackage.Child(box, "default")) ? "\u2612" : "\u2610";
+            }
+
+            if (OfficePackage.Child(data, "ddList") is { } list)
+            {
+                var chosen = OfficePackage.Number(OfficePackage.Child(list, "result") ?? OfficePackage.Child(list, "default"), "val") ?? 0;
+
+                return OfficePackage.Value(OfficePackage.Children(list, "listEntry").ElementAtOrDefault((int)chosen));
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Reads a run.
         /// </summary>
         /// <param name="run">The run, whose properties hold.</param>
@@ -585,7 +615,7 @@ namespace WebExpress.WebUI.WebDocx
                     switch (OfficePackage.Attribute(part, "fldCharType"))
                     {
                         case "begin":
-                            fields.Push(new FieldState());
+                            fields.Push(new FieldState { Form = FormValue(OfficePackage.Child(part, "ffData")) });
                             break;
                         case "separate" when fields.Count > 0:
                             fields.Peek().InResult = true;
@@ -593,7 +623,11 @@ namespace WebExpress.WebUI.WebDocx
                         case "end" when fields.Count > 0:
                             var done = fields.Pop();
 
-                            if (!done.InResult && Computed(done) is { } number)
+                            if (done.Form is not null)
+                            {
+                                Write(done.Form);
+                            }
+                            else if (!done.InResult && Computed(done) is { } number)
                             {
                                 Write(number);
                             }

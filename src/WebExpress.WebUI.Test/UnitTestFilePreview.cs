@@ -152,6 +152,54 @@ namespace WebExpress.WebUI.Test
         }
 
         /// <summary>
+        /// A right tab stop beyond the margin, as tables of contents have it, keeps the entry on
+        /// one line.
+        /// </summary>
+        [Fact]
+        public void TabStopBeyondTheMarginKeepsTheLine()
+        {
+            var page = Render("a.docx", Word("<w:p><w:pPr><w:tabs><w:tab w:val='right' w:leader='dot' w:pos='9300'/></w:tabs></w:pPr>"
+                + "<w:r><w:t>Entry</w:t><w:tab/><w:t>7</w:t></w:r></w:p>"
+                + "<w:sectPr><w:pgSz w:w='11906' w:h='16838'/><w:pgMar w:left='1440' w:right='1440'/></w:sectPr>"));
+
+            // 9300 twips are 620 px, the text is 601.733 px wide
+            Assert.Contains(page.Descendants(), x => ((string)x.Attribute("style"))?.Contains("margin-right:-18.267px") == true);
+        }
+
+        /// <summary>
+        /// A predefined form is drawn with its own outline, not as the box it stands in.
+        /// </summary>
+        [Theory]
+        [InlineData("bentArrow")]
+        [InlineData("sun")]
+        [InlineData("noSmoking")]
+        [InlineData("borderCallout2")]
+        [InlineData("actionButtonHome")]
+        public void PredefinedFormHasItsOutline(string form)
+        {
+            string Paths(string preset) => string.Join(' ', Render("a.pptx", Zip(
+                ("ppt/presentation.xml", $"<p:presentation xmlns:p='urn:p' xmlns:r='{Relations}'><p:sldIdLst><p:sldId id='256' r:id='a'/></p:sldIdLst></p:presentation>"),
+                ("ppt/_rels/presentation.xml.rels", "<Relationships><Relationship Id='a' Target='slides/slide1.xml'/></Relationships>"),
+                ("ppt/slides/slide1.xml", "<p:sld xmlns:p='urn:p' xmlns:a='urn:a'><p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='952500' cy='952500'/></a:xfrm>"
+                    + $"<a:prstGeom prst='{preset}'/><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill><a:ln><a:solidFill><a:srgbClr val='000000'/></a:solidFill></a:ln></p:spPr></p:sp></p:spTree></p:cSld></p:sld>")))
+                .Descendants().Where(x => x.Name.LocalName == "path").Select(x => (string)x.Attribute("d")));
+
+            Assert.NotEqual(Paths("rect"), Paths(form));
+        }
+
+        /// <summary>
+        /// A check box of a form stores no result, so its state is written for it.
+        /// </summary>
+        [Fact]
+        public void FormCheckBoxShowsItsState()
+        {
+            var page = Render("a.docx", Word("<w:p><w:r><w:fldChar w:fldCharType='begin'><w:ffData><w:checkBox><w:checked/></w:checkBox></w:ffData></w:fldChar></w:r>"
+                + "<w:r><w:instrText>FORMCHECKBOX</w:instrText></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r></w:p>"));
+
+            Assert.Contains("\u2612", Sheets(page).Single().Value);
+        }
+
+        /// <summary>
         /// A vector picture of Windows becomes a drawing.
         /// </summary>
         [Fact]
