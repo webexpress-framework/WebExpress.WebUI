@@ -54,62 +54,26 @@ test("contents use document headings and reading anchors without changing editor
     readingToc.destroy();
 });
 
-test("the carousel repeats the document's own pictures and follows changes in both views", () => {
-    const rt = loadEditor({ files: [ADDON, "webexpress.webui.content.js"], html: '<p><img src="/a.png" alt="first"></p><p><img src="/b.png"></p>' });
+test("the carousel shows only the pictures laid into it", () => {
+    const rt = loadEditor({ files: ["editor/addons.js", ADDON, "webexpress.webui.content.js"], html: '<p><img src="/outside.png"></p>' });
     const M = rt.wx.EditorModel;
-    rt.editor.dispatch({ type: "insertNodes", nodes: [M.node("addon", [], { name: "carousel", container: false, data: { interval: "3" } })] });
+    const definition = rt.wx.EditorAddOns.get("carousel");
+    assert.equal(definition.isContainer, true);
+    assert.deepEqual(Array.from(definition.properties, p => p.name), ["interval"]);
+    const picture = (src, alt) => M.node("image", [], { src, alt });
+    rt.editor.dispatch({ type: "insertNodes", nodes: [M.node("addon", [M.node("p", [picture("/a.png", "first"), picture("/b.png", "")])],
+        { name: "carousel", container: true, data: { interval: "3" } })] });
     const slides = [];
     rt.wx.CarouselCtrl = class {
-        constructor(element) { slides.push(element); this.destroyed = false; }
-        destroy() { this.destroyed = true; }
+        constructor(element) { slides.push(element); }
+        destroy() {}
     };
-    const host = rt.root.querySelector(".wx-webui-document-carousel");
-    const carousel = new rt.wx.DocumentCarouselCtrl(host);
-    rt.flush();
-    const sources = element => Array.from(element.querySelectorAll("img")).map(image => image.getAttribute("src"));
-    assert.deepEqual(sources(host), ["/a.png", "/b.png"]);
-    assert.equal(slides[0].getAttribute("data-wx-interval"), "3000");
-    const first = carousel._carousel;
-    carousel.render();
-    assert.equal(slides.length, 1, "its own slides are no new pictures");
-    const added = rt.document.createElement("img");
-    added.setAttribute("src", "/c.png");
-    rt.root.appendChild(added);
-    rt.observers.at(-1).callback();
-    assert.equal(first.destroyed, true);
-    assert.deepEqual(sources(host), ["/a.png", "/b.png", "/c.png"]);
-    assert.doesNotMatch(rt.editor.value, /carousel-item/);
-
     const reading = rt.document.createElement("div");
-    reading.className = "wx-content";
     reading.appendChild(rt.wx.ContentFormat.toFragment(rt.editor.value));
     rt.document.body.appendChild(reading);
-    const readingHost = reading.querySelector(".wx-webui-document-carousel");
-    new rt.wx.DocumentCarouselCtrl(readingHost);
-    rt.flush();
-    assert.deepEqual(sources(readingHost), ["/a.png", "/b.png"]);
-});
-
-test("the carousel offers the document's pictures and shows only the chosen ones", () => {
-    const rt = loadEditor({ files: ["editor/addons.js", ADDON], html: '<p><img src="/a.png" alt="first"></p><p><img src="/b.png"></p>' });
-    const definition = rt.wx.EditorAddOns.get("carousel");
-    const property = definition.properties.find(p => p.name === "images");
-    const plugin = rt.plugins.get("addons");
-    plugin._currentEditor = rt.editor;
-    const picker = plugin._createPropertyInput(property, "pick");
-    const boxes = picker.querySelectorAll("input");
-    assert.equal(boxes.length, 2);
-    picker.value = "";
-    assert.ok(boxes.every(box => box.checked));
-    assert.equal(picker.value, "");
-    boxes[0].checked = false;
-    assert.equal(picker.value, '["/b.png"]');
-
-    rt.wx.CarouselCtrl = class { destroy() {} };
-    const host = definition.build({ images: picker.value, interval: "2" });
-    assert.equal(host.getAttribute("data-interval"), "2");
-    rt.root.appendChild(host);
+    const host = reading.querySelector(".wx-webui-document-carousel");
     new rt.wx.DocumentCarouselCtrl(host);
-    rt.flush();
-    assert.deepEqual(Array.from(host.querySelectorAll("img")).map(image => image.getAttribute("src")), ["/b.png"]);
+    assert.deepEqual(Array.from(host.querySelectorAll("img")).map(image => image.getAttribute("src")), ["/a.png", "/b.png"]);
+    assert.equal(slides[0].getAttribute("data-wx-interval"), "3000");
+    assert.doesNotMatch(rt.editor.value, /carousel-item/);
 });

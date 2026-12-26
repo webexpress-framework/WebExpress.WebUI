@@ -384,6 +384,13 @@ namespace WebExpress.WebUI.WebEditor
                     status.Class = "badge bg-" + tone;
                     return [status];
                 }
+                if (name == "carousel")
+                {
+                    var carousel = Element("div", children);
+                    carousel.Class = "wx-document-carousel wx-webui-document-carousel";
+                    carousel.AddUserAttribute("data-interval", Text(data, "interval") is { Length: > 0 } interval ? interval : "5");
+                    return [carousel];
+                }
                 if (name == "toc")
                 {
                     var entries = headings.Select(caption => (IHtmlNode)Element("li", [new HtmlText(caption)]));

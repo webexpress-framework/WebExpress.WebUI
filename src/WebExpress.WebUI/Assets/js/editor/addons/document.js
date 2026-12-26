@@ -34,85 +34,36 @@
         renderer: () => '<nav class="wx-document-toc wx-webui-document-toc"></nav>'
     });
 
-    /**
-     * Collects the pictures the author placed, leaving out those an add-on draws for itself.
-     * @param {HTMLElement} root The document, in the editor or in the reading view.
-     * @returns {HTMLImageElement[]} The pictures in document order.
-     */
-    const pictures = root => Array.from(root.querySelectorAll("img")).filter(image => image.getAttribute("src")
-        && !image.closest(".wx-document-carousel,.wx-addon-body-widget,.wx-content-inline,.wx-addon-inline-frame,.wx-editor-frame-toolbar"));
     const speeds = ["0", "10", "5", "3", "2"];
-    /**
-     * Reads the stored choice of pictures.
-     * @param {string} value A JSON list of addresses, or nothing for every picture.
-     * @returns {string[]|null} The chosen addresses, or null for every picture.
-     */
-    const chosen = value => {
-        try {
-            const list = JSON.parse(value || "null");
-            return Array.isArray(list) && list.length ? list : null;
-        } catch {
-            return null;
-        }
-    };
     ui.EditorAddOns.register("carousel", {
         label: t("carousel"), description: t("carousel.description"), icon: "images",
-        type: "block", category: t("category"),
+        type: "block", category: t("category"), isContainer: true,
+        // the author lays the pictures into the frame and sees them there side by side; only
+        // the reading view turns the block into slides
+        bodyClass: "wx-document-carousel-body", contentClass: "wx-document-carousel wx-webui-document-carousel",
         properties: [
-            { name: "images", label: t("carousel.images"), type: "images", default: "", hint: t("carousel.images.hint"),
-                options: root => [...new Map(pictures(root).map(image => [image.getAttribute("src"), image.getAttribute("alt") || ""]))]
-                    .map(([value, label]) => ({ value, label: label || value.split("/").pop(), image: value })) },
             { name: "interval", label: t("carousel.interval"), type: "select", default: "5",
                 options: speeds.map(value => ({ value, label: t("carousel.interval." + value) })) }
         ],
-        /**
-         * Keeps only the choice and the pace in the document; the pictures are read from it when shown.
-         * @param {object} data The add-on configuration.
-         * @returns {HTMLElement} The controller host shared by both views.
-         */
-        build: data => {
-            const host = document.createElement("div");
-            host.className = "wx-document-carousel wx-webui-document-carousel";
-            host.setAttribute("data-interval", speeds.includes(data?.interval) ? data.interval : "5");
-            if (chosen(data?.images)) host.setAttribute("data-images", data.images);
-            return host;
-        }
+        content: "<p></p>"
     });
 
-    /** Shows every picture of its document as an endlessly repeating sequence of slides. */
+    /** Turns the pictures inside a carousel block into an endlessly repeating sequence of slides. */
     ui.DocumentCarouselCtrl = class extends ui.Ctrl {
         /**
-         * Defers root discovery until the controller host has joined its document.
-         * @param {HTMLElement} element The add-on host.
+         * Replaces the content of the block with its pictures as slides.
+         * @param {HTMLElement} element - The add-on block of the reading view.
          */
         constructor(element) {
             super(element);
-            this._timer = setTimeout(() => {
-                this._root = element.closest(".wx-editor-content") || element.closest(".wx-content");
-                if (!this._root) return;
-                // pictures arrive by typing, pasting, uploading and by other authors, none
-                // of which is certain to raise an input event
-                this._observer = new MutationObserver(() => this.render());
-                this._observer.observe(this._root, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "alt"] });
-                this.render();
-            }, 0);
-        }
-        /** Rebuilds the slides, but only when the pictures differ, as its own changes are observed too. */
-        render() {
-            if (!this._root) return;
-            const selection = chosen(this._element.getAttribute("data-images"));
-            const slides = pictures(this._root).map(image => [image.getAttribute("src"), image.getAttribute("alt") || ""])
-                .filter(([src]) => !selection || selection.includes(src));
-            const signature = JSON.stringify(slides);
-            if (signature === this._signature) return;
-            this._signature = signature;
-            this._disposeCarousel();
-            this._element.textContent = "";
+            const slides = Array.from(element.querySelectorAll("img")).filter(image => image.getAttribute("src"))
+                .map(image => [image.getAttribute("src"), image.getAttribute("alt") || ""]);
+            element.textContent = "";
             if (!slides.length) {
                 const note = document.createElement("span");
                 note.className = "wx-document-carousel-empty";
                 note.textContent = t("carousel.empty");
-                this._element.appendChild(note);
+                element.appendChild(note);
                 return;
             }
             const create = (tag, className, attributes = {}) => {
@@ -122,7 +73,7 @@
                 return node;
             };
             const carousel = create("div", "carousel");
-            carousel.setAttribute("data-wx-interval", String(Number(this._element.getAttribute("data-interval") ?? 5) * 1000));
+            carousel.setAttribute("data-wx-interval", String(Number(element.getAttribute("data-interval") ?? 5) * 1000));
             const track = create("div", "carousel-inner");
             slides.forEach(([src, alt]) => {
                 const slide = create("div", "carousel-item");
@@ -142,19 +93,13 @@
                     { type: "button", "data-wx-slide-to": String(index), "aria-label": String(index + 1) })));
                 carousel.appendChild(indicators);
             }
-            this._element.appendChild(carousel);
+            element.appendChild(carousel);
             this._carousel = new ui.CarouselCtrl(carousel);
         }
-        /** Stops the timer and observers of the slides about to be replaced. */
-        _disposeCarousel() {
+        /** Stops the timer of the slides when the block is removed. */
+        destroy() {
             this._carousel?.destroy();
             this._carousel = null;
-        }
-        /** Releases the deferred render, the observer and the slides when the widget is removed. */
-        destroy() {
-            clearTimeout(this._timer);
-            this._observer?.disconnect();
-            this._disposeCarousel();
             super.destroy();
         }
     };

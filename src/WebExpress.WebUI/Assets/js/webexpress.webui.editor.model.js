@@ -356,6 +356,7 @@ webexpress.webui.EditorModel = class {
             // without text behind the caret the last inserted block ends the insertion, and the
             // caret goes behind its content; an atomic block still needs a paragraph to stand in
             let lead, rest, end, offset = null;
+            const following = entry.parent.children[entry.index + 1];
             if (whole) {
                 // whole blocks stay whole: before the block at its start, behind it at its end,
                 // and in the middle they split it
@@ -364,6 +365,13 @@ webexpress.webui.EditorModel = class {
                 rest = right.length ? [...blocks, { ...tail(), children: right }] : blocks;
             } else if (!right.length && !text(blocks.at(-1)) && !this.atomic(blocks.at(-1))) {
                 end = blocks.at(-1);
+                lead = left.length ? [head] : [];
+                rest = blocks;
+            } else if (!right.length && blocks.length === 1 && blocks[0].type === "addon" && following && text(following)) {
+                // the block behind already offers a place to write, so an add-on inserted on a
+                // blank line or at the end of a paragraph brings no empty paragraph of its own
+                end = following;
+                offset = 0;
                 lead = left.length ? [head] : [];
                 rest = blocks;
             } else {
