@@ -50,6 +50,7 @@ namespace WebExpress.WebUI.WebXlsx
         private readonly Dictionary<string, string> _sheetNames = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _sheetNamesLoose = new(StringComparer.OrdinalIgnoreCase);
         private bool _sheetsRenamed;
+        private readonly string _dateFormat;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -57,8 +58,10 @@ namespace WebExpress.WebUI.WebXlsx
         /// <param name="archive">The opened package.</param>
         /// <param name="maxSize">The most bytes all parts may unpack to.</param>
         /// <param name="maxCells">The most cells the workbook may hold.</param>
-        private XlsxReader(ZipArchive archive, long maxSize, int maxCells)
+        /// <param name="dateFormat">The format code of a regional short date, or null for ISO 8601.</param>
+        private XlsxReader(ZipArchive archive, long maxSize, int maxCells, string dateFormat)
         {
+            _dateFormat = dateFormat ?? XlsxNumberFormat.IsoDate;
             _budget = maxSize;
             _maxCells = maxCells;
 
@@ -88,9 +91,10 @@ namespace WebExpress.WebUI.WebXlsx
         /// <param name="package">The package.</param>
         /// <param name="maxSize">The most bytes the package may take, both packed and unpacked.</param>
         /// <param name="maxCells">The most cells the workbook may hold.</param>
+        /// <param name="dateFormat">The format code of a regional short date, or null for ISO 8601.</param>
         /// <returns>The spreadsheet.</returns>
         /// <exception cref="InvalidDataException">The file is no readable workbook or exceeds a limit.</exception>
-        internal static SpreadsheetWorkbook Read(Stream package, long maxSize, int maxCells)
+        internal static SpreadsheetWorkbook Read(Stream package, long maxSize, int maxCells, string dateFormat = null)
         {
             ArgumentNullException.ThrowIfNull(package);
 
@@ -115,7 +119,7 @@ namespace WebExpress.WebUI.WebXlsx
                 {
                     try
                     {
-                        return new XlsxReader(archive, maxSize, maxCells).ReadWorkbook();
+                        return new XlsxReader(archive, maxSize, maxCells, dateFormat).ReadWorkbook();
                     }
                     catch (XmlException ex)
                     {

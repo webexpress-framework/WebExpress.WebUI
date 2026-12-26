@@ -48,6 +48,7 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/css/webexpress.webui.phone.css")]
     [Asset("/assets/css/webexpress.webui.prefix.css")]
     [Asset("/assets/css/webexpress.webui.modal.css")]
+    [Asset("/assets/css/webexpress.webui.file.preview.css")]
     [Asset("/assets/css/webexpress.webui.modal.page.css")]
     [Asset("/assets/css/webexpress.webui.modal.form.css")]
     [Asset("/assets/css/webexpress.webui.move.css")]

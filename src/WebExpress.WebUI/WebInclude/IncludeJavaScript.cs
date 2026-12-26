@@ -76,6 +76,7 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/js/webexpress.webui.session.js")]
     [Asset("/assets/js/webexpress.webui.master.detail.js")]
     [Asset("/assets/js/webexpress.webui.modal.js")]
+    [Asset("/assets/js/webexpress.webui.file.preview.js")]
     [Asset("/assets/js/webexpress.webui.modal.page.js")]
     [Asset("/assets/js/webexpress.webui.modal.form.js")]
     [Asset("/assets/js/webexpress.webui.modal.confirm.js")]

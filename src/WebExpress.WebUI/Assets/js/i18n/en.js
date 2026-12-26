@@ -2,6 +2,19 @@
  * English translations for WebExpress
  */
 webexpress.webui.I18N.register("en", "webexpress.webui", {
+    "filepreview.download": "Download",
+    "filepreview.failed": "The file could not be shown.",
+    "filepreview.loading": "Loading …",
+    "filepreview.next": "Next file",
+    "filepreview.previous": "Previous file",
+    "filepreview.sheet": "Page",
+    "filepreview.sheet.next": "Next page",
+    "filepreview.sheet.previous": "Previous page",
+    "filepreview.slide": "Slide",
+    "filepreview.slide.next": "Next slide",
+    "filepreview.slide.previous": "Previous slide",
+    "filepreview.toolarge": "The file is too large for a preview.",
+    "filepreview.unavailable": "No preview is available for this file.",
     "editor.addon.document.category": "Document",
     "editor.addon.document.callout": "Notice",
     "editor.addon.document.callout.description": "An editable notice box.",

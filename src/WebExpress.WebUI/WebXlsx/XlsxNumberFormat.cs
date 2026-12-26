@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace WebExpress.WebUI.WebXlsx
 {
@@ -171,6 +173,21 @@ namespace WebExpress.WebUI.WebXlsx
             id = 0;
 
             return code is not null && _builtIn.TryGetValue(code, out id);
+        }
+
+        /// <summary>
+        /// Returns the format code of the short date of a culture.
+        /// </summary>
+        /// <param name="culture">The culture, or null.</param>
+        /// <returns>The code, or null without a culture or for a pattern that holds more than
+        /// day, month, year and separators.</returns>
+        internal static string RegionalDate(CultureInfo culture)
+        {
+            var pattern = culture is null || culture.Equals(CultureInfo.InvariantCulture)
+                ? null
+                : culture.DateTimeFormat.ShortDatePattern.ToLowerInvariant();
+
+            return pattern is not null && pattern.All(x => x is 'd' or 'm' or 'y' or '.' or '/' or '-' or ' ') ? pattern : null;
         }
 
         /// <summary>

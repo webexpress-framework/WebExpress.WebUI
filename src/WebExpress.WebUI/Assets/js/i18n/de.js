@@ -2,6 +2,19 @@
  * German translation for WebExpress
  */
 webexpress.webui.I18N.register("de", "webexpress.webui", {
+    "filepreview.download": "Herunterladen",
+    "filepreview.failed": "Die Datei konnte nicht angezeigt werden.",
+    "filepreview.loading": "Wird geladen …",
+    "filepreview.next": "Nächste Datei",
+    "filepreview.previous": "Vorherige Datei",
+    "filepreview.sheet": "Seite",
+    "filepreview.sheet.next": "Nächste Seite",
+    "filepreview.sheet.previous": "Vorherige Seite",
+    "filepreview.slide": "Folie",
+    "filepreview.slide.next": "Nächste Folie",
+    "filepreview.slide.previous": "Vorherige Folie",
+    "filepreview.toolarge": "Die Datei ist für eine Vorschau zu groß.",
+    "filepreview.unavailable": "Für diese Datei steht keine Vorschau bereit.",
     "editor.addon.document.category": "Dokument",
     "editor.addon.document.callout": "Hinweisbox",
     "editor.addon.document.callout.description": "Eine editierbare Hinweisbox.",
