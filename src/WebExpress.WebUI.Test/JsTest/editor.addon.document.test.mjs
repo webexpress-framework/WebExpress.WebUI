@@ -75,5 +75,6 @@ test("the carousel shows only the pictures laid into it", () => {
     new rt.wx.DocumentCarouselCtrl(host);
     assert.deepEqual(Array.from(host.querySelectorAll("img")).map(image => image.getAttribute("src")), ["/a.png", "/b.png"]);
     assert.equal(slides[0].getAttribute("data-wx-interval"), "3000");
+    assert.equal(slides[0].getAttribute("data-wx-motion"), "always");
     assert.doesNotMatch(rt.editor.value, /carousel-item/);
 });

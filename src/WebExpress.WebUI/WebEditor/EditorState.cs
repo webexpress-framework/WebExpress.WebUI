@@ -388,7 +388,7 @@ namespace WebExpress.WebUI.WebEditor
                 {
                     var carousel = Element("div", children);
                     carousel.Class = "wx-document-carousel wx-webui-document-carousel";
-                    carousel.AddUserAttribute("data-interval", Text(data, "interval") is { Length: > 0 } interval ? interval : "5");
+                    carousel.AddUserAttribute("data-interval", Text(data, "interval") is { Length: > 0 } interval ? interval : "auto");
                     return [carousel];
                 }
                 if (name == "toc")

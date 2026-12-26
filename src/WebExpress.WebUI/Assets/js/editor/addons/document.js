@@ -34,7 +34,8 @@
         renderer: () => '<nav class="wx-document-toc wx-webui-document-toc"></nav>'
     });
 
-    const speeds = ["0", "10", "5", "3", "2"];
+    // "auto" leaves the pace to the control and respects reduced motion, a chosen time does not
+    const speeds = ["auto", "0", "10", "5", "3", "2"];
     ui.EditorAddOns.register("carousel", {
         label: t("carousel"), description: t("carousel.description"), icon: "images",
         type: "block", category: t("category"), isContainer: true,
@@ -42,7 +43,7 @@
         // the reading view turns the block into slides
         bodyClass: "wx-document-carousel-body", contentClass: "wx-document-carousel wx-webui-document-carousel",
         properties: [
-            { name: "interval", label: t("carousel.interval"), type: "select", default: "5",
+            { name: "interval", label: t("carousel.interval"), type: "select", default: "auto",
                 options: speeds.map(value => ({ value, label: t("carousel.interval." + value) })) }
         ],
         content: "<p></p>"
@@ -73,7 +74,10 @@
                 return node;
             };
             const carousel = create("div", "carousel");
-            carousel.setAttribute("data-wx-interval", String(Number(element.getAttribute("data-interval") ?? 5) * 1000));
+            // a block read back from HTML carries an empty value where none was chosen
+            const pace = element.getAttribute("data-interval") || "auto";
+            carousel.setAttribute("data-wx-interval", String(Number(pace === "auto" ? 10 : pace) * 1000));
+            if (pace !== "auto") carousel.setAttribute("data-wx-motion", "always");
             const track = create("div", "carousel-inner");
             slides.forEach(([src, alt]) => {
                 const slide = create("div", "carousel-item");

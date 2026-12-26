@@ -39,10 +39,13 @@ webexpress.webui.CarouselCtrl = class extends webexpress.webui.Ctrl {
         this._select(0);
         this._interval = Number(element.getAttribute("data-wx-interval") ?? 5000);
         this._motion = matchMedia("(prefers-reduced-motion: reduce)");
+        // an author who chose a pace gets it even where the reader prefers reduced motion;
+        // hovering and focusing still pause the slides
+        const always = element.getAttribute("data-wx-motion") === "always";
         this._resume = () => {
             this._pause();
             if (this._disposed || this._slides.length < 2 || this._interval <= 0 || !Number.isFinite(this._interval) ||
-                document.hidden || this._motion.matches || element.matches(":hover, :focus-within")) { return; }
+                document.hidden || !always && this._motion.matches || element.matches(":hover, :focus-within")) { return; }
             this._timer = setInterval(() => this.goTo(this._index + 1), this._interval);
         };
         element.addEventListener("pointerenter", this._pause);

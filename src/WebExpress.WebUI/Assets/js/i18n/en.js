@@ -11,6 +11,7 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
     "editor.addon.document.carousel.description": "Shows the pictures placed inside it as an endless loop.",
     "editor.addon.document.carousel.empty": "This carousel has no pictures.",
     "editor.addon.document.carousel.interval": "Speed",
+    "editor.addon.document.carousel.interval.auto": "Automatic (10 seconds)",
     "editor.addon.document.carousel.interval.0": "No automatic advance",
     "editor.addon.document.carousel.interval.10": "Slow (10 seconds)",
     "editor.addon.document.carousel.interval.5": "Normal (5 seconds)",

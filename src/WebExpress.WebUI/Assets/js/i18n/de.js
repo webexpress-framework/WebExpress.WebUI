@@ -11,6 +11,7 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
     "editor.addon.document.carousel.description": "Zeigt die Bilder, die in ihm liegen, als Endlosschleife.",
     "editor.addon.document.carousel.empty": "Dieses Karussell enthält keine Bilder.",
     "editor.addon.document.carousel.interval": "Geschwindigkeit",
+    "editor.addon.document.carousel.interval.auto": "Automatisch (10 Sekunden)",
     "editor.addon.document.carousel.interval.0": "Kein automatischer Wechsel",
     "editor.addon.document.carousel.interval.10": "Langsam (10 Sekunden)",
     "editor.addon.document.carousel.interval.5": "Normal (5 Sekunden)",
