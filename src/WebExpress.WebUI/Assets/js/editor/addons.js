@@ -272,7 +272,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
      * `type: "select"` and its `options` as `{ value, label }` pairs, which are offered in a
      * searchable selection. A yes-or-no
      * property declares `type: "switch"` and may name its two values as `on` and `off`
-     * (by default "true" and "false"). Color properties
+     * (by default "true" and "false"). `type: "range"` is a slider between `min` and `max`
+     * in steps of `step`, its value shown with `unit`. Color properties
      * receive a host for InputColorCtrl; remaining types use native input fields.
      * @param {object} prop - The property definition.
      * @param {string} id - The id the label of the property points at.
@@ -288,6 +289,10 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             return webexpress.webui.InputSelectionCtrl.create({ id: id, choices: prop.options });
         }
 
+        if (prop.type === "range") {
+            return this._createRange(prop, id);
+        }
+
         if (prop.type === "switch") {
             return this._createSwitch(prop, id);
         }
@@ -297,6 +302,41 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         input.className = "form-control";
         input.type = prop.type || "text";
         return input;
+    },
+
+    /**
+     * Builds a slider with its current value beside it, filled and read through `value`.
+     * @param {object} prop - The property definition with `min`, `max`, `step` and `unit`.
+     * @param {string} id - The id the label of the property points at.
+     * @returns {HTMLElement} The field element.
+     */
+    _createRange: function(prop, id) {
+        const field = document.createElement("div");
+        field.className = "wx-editor-range";
+
+        const input = document.createElement("input");
+        input.id = id;
+        input.type = "range";
+        input.className = "form-range";
+        input.min = String(prop.min ?? 0);
+        input.max = String(prop.max ?? 100);
+        input.step = String(prop.step ?? 1);
+        const output = document.createElement("output");
+        output.setAttribute("for", id);
+        const show = () => output.textContent = input.value + (prop.unit ?? "");
+        input.addEventListener("input", show);
+        field.appendChild(input);
+        field.appendChild(output);
+
+        Object.defineProperty(field, "value", {
+            get: () => input.value,
+            set: value => {
+                input.value = value;
+                show();
+            }
+        });
+
+        return field;
     },
 
     /**

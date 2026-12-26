@@ -59,10 +59,10 @@ test("the carousel shows only the pictures laid into it", () => {
     const M = rt.wx.EditorModel;
     const definition = rt.wx.EditorAddOns.get("carousel");
     assert.equal(definition.isContainer, true);
-    assert.deepEqual(Array.from(definition.properties, p => p.name), ["interval"]);
+    assert.deepEqual(Array.from(definition.properties, p => p.name), ["interval", "align", "width"]);
     const picture = (src, alt) => M.node("image", [], { src, alt });
     rt.editor.dispatch({ type: "insertNodes", nodes: [M.node("addon", [M.node("p", [picture("/a.png", "first"), picture("/b.png", "")])],
-        { name: "carousel", container: true, data: { interval: "3" } })] });
+        { name: "carousel", container: true, data: { interval: "3", align: "wrap-left", width: "35" } })] });
     const slides = [];
     rt.wx.CarouselCtrl = class {
         constructor(element) { slides.push(element); }
@@ -76,5 +76,17 @@ test("the carousel shows only the pictures laid into it", () => {
     assert.deepEqual(Array.from(host.querySelectorAll("img")).map(image => image.getAttribute("src")), ["/a.png", "/b.png"]);
     assert.equal(slides[0].getAttribute("data-wx-interval"), "3000");
     assert.equal(slides[0].getAttribute("data-wx-motion"), "always");
+    assert.equal(host.getAttribute("data-align"), "wrap-left");
+    assert.equal(host.getAttribute("data-width"), "35");
     assert.doesNotMatch(rt.editor.value, /carousel-item/);
+});
+
+test("a range property is a slider that shows and returns its value", () => {
+    const rt = loadEditor({ files: ["editor/addons.js", ADDON] });
+    const property = rt.wx.EditorAddOns.get("carousel").properties.find(p => p.name === "width");
+    const field = rt.plugins.get("addons")._createPropertyInput(property, "width");
+    field.value = "45";
+    assert.equal(field.value, "45");
+    assert.equal(field.querySelector("input").type, "range");
+    assert.equal(field.querySelector("output").textContent, "45 %");
 });

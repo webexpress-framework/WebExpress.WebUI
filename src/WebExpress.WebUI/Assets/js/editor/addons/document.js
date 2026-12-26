@@ -44,7 +44,12 @@
         bodyClass: "wx-document-carousel-body", contentClass: "wx-document-carousel wx-webui-document-carousel",
         properties: [
             { name: "interval", label: t("carousel.interval"), type: "select", default: "auto",
-                options: speeds.map(value => ({ value, label: t("carousel.interval." + value) })) }
+                options: speeds.map(value => ({ value, label: t("carousel.interval." + value) })) },
+            // the frame and the reading block carry these as data-align and data-width, the
+            // stylesheet does the rest; its width rules follow the steps of the slider
+            { name: "align", label: t("align"), type: "select", default: "left",
+                options: ["left", "center", "right", "wrap-left", "wrap-right"].map(value => ({ value, label: t("align." + value) })) },
+            { name: "width", label: t("width"), type: "range", default: "100", min: 20, max: 100, step: 5, unit: " %" }
         ],
         content: "<p></p>"
     });
