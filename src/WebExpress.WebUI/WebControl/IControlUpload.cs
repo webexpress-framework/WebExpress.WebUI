@@ -39,6 +39,21 @@ namespace WebExpress.WebUI.WebControl
         Func<IRenderControlFormContext, bool> FullScreenDropzone { get; }
 
         /// <summary>
+        /// Gets whether the page is read again once every file was taken.
+        /// </summary>
+        Func<IRenderControlFormContext, bool> ReloadOnSuccess { get; }
+
+        /// <summary>
+        /// Gets the name of the form field that receives a value of the server's answer.
+        /// </summary>
+        Func<IRenderControlFormContext, string> TargetField { get; }
+
+        /// <summary>
+        /// Gets which value of the server's answer the field receives.
+        /// </summary>
+        Func<IRenderControlFormContext, string> TargetProperty { get; }
+
+        /// <summary>
         /// Checks the form for correctness of the data.
         /// </summary>
         /// <param name="handler">The action to execute for validation the form.</param>

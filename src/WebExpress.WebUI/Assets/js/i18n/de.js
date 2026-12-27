@@ -277,6 +277,7 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
 
     "upload.button": "Dateien hochladen",
     "upload.remove.file": "Datei entfernen",
+    "upload.failed": "Die Datei konnte nicht hochgeladen werden.",
 
     "view.switch": "Ansicht wechseln",
     "view.select.item": "Wählen Sie ein Element aus, um Details anzuzeigen.",

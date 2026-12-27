@@ -277,6 +277,7 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
 
     "upload.button": "Upload Files",
     "upload.remove.file": "Remove file",
+    "upload.failed": "The file could not be uploaded.",
 
     "view.switch": "Switch view",
     "view.select.item": "Select an item to view details.",

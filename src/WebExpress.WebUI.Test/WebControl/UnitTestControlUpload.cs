@@ -181,5 +181,29 @@ namespace WebExpress.WebUI.Test.WebControl
             // validation
             AssertExtensions.EqualWithPlaceholders(expected, html);
         }
+
+        /// <summary>
+        /// Tests what the upload control declares to follow an upload.
+        /// </summary>
+        [Fact]
+        public void AfterUpload()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlUpload(null)
+            {
+                ReloadOnSuccess = _ => true,
+                TargetField = _ => "location",
+                TargetProperty = _ => "name"
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(@"<div class=""wx-webui-upload"" data-uri=""*"" data-reload=""true"" data-target-field=""location"" data-target-property=""name"" name=""*""></div>", html);
+        }
     }
 }

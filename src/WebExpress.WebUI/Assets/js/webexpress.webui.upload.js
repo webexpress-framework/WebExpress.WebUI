@@ -5,6 +5,12 @@
  * - webexpress.webui.Event.UPLOAD_SUCCESS_EVENT
  * - webexpress.webui.Event.UPLOAD_ERROR_EVENT
  * - webexpress.webui.Event.UPLOAD_PROGRESS_EVENT
+ *
+ * What follows an upload can be declared on the host element:
+ * - data-target-field: name of a field of the enclosing form that receives a value of the
+ *   server's answer; data-target-property names that value (default "file").
+ * - data-reload="true": the page is read again once every file was taken.
+ * A refused file is answered with the message of the server below the drop area.
  */
 webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
 
@@ -27,8 +33,13 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
         this._autoupload = this._element.dataset.autoupload === "true";
         this._showProgress = this._element.dataset.progress === "true" || true;
         this._placeholder = this._element.getAttribute("placeholder") || this._i18n("webexpress.webui:upload.placeholder", "");
+        this._reload = this._element.dataset.reload === "true";
+        this._targetField = this._element.dataset.targetField || null;
+        this._targetProperty = this._element.dataset.targetProperty || "file";
 
         this.files = [];
+        this._pending = 0;
+        this._failed = false;
 
         this._initDOM();
         this._bindEvents();
@@ -145,6 +156,7 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
             this.files.push(...uniqueNewFiles);
         }
 
+        this._clearProblem();
         this._renderPreview();
         this._dispatch(webexpress.webui.Event.FILE_SELECTED_EVENT, { files: this.files });
 
@@ -216,6 +228,11 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
         // create a copy of the files array to avoid issues with modification during iteration
         const filesToUpload = [...this.files];
         this.files = []; // clear the main files array
+        this._clearProblem();
+        if (this._pending === 0) {
+            this._failed = false;
+        }
+        this._pending += filesToUpload.length;
 
         filesToUpload.forEach(file => {
             this._uploadFile(file);
@@ -248,14 +265,84 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
                 if (previewElement) {
                     previewElement.remove();
                 }
+                this._fillTarget(result.data);
+                this._settle();
                 return;
             }
 
-            this._dispatch(webexpress.webui.Event.UPLOAD_ERROR_EVENT, { file, error: result.error.message, status: result.status });
+            this._dispatch(webexpress.webui.Event.UPLOAD_ERROR_EVENT, { file, error: result.error.message, status: result.status, data: result.data });
             if (previewElement) {
                 previewElement.classList.add("error");
             }
+            this._failed = true;
+            this._showProblem(file, result.data);
+            this._settle();
         });
+    }
+
+    /**
+     * Enters a value of the server's answer into the declared field of the enclosing form.
+     * @param {object} data The answer of the server.
+     */
+    _fillTarget(data) {
+        if (!this._targetField) {
+            return;
+        }
+
+        const value = data?.[this._targetProperty];
+        const scope = this._element.closest("form") || document;
+        const input = Array.from(scope.querySelectorAll("[name]"))
+            .find(x => x.getAttribute("name") === this._targetField);
+
+        if (value === undefined || value === null || !input) {
+            return;
+        }
+
+        input.value = String(value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    /**
+     * Counts a finished upload and reads the page again after the last one, unless a file was
+     * refused: the reason has to stay readable.
+     */
+    _settle() {
+        this._pending -= 1;
+
+        if (this._pending === 0 && !this._failed && this._reload) {
+            window.location.reload();
+        }
+    }
+
+    /**
+     * Tells why a file was not taken, in the words of the server where it gave any.
+     * @param {File} file The refused file.
+     * @param {object} data The answer of the server.
+     */
+    _showProblem(file, data) {
+        const reason = typeof data?.message === "string" && data.message
+            ? data.message
+            : this._i18n("webexpress.webui:upload.failed", "The file could not be uploaded.");
+
+        if (!this._problem) {
+            this._problem = document.createElement("div");
+            this._problem.className = "wx-upload-problem alert alert-danger mt-2";
+            this._problem.setAttribute("role", "alert");
+            this._element.appendChild(this._problem);
+        }
+
+        const line = document.createElement("div");
+        line.textContent = file.name + ": " + reason;
+        this._problem.appendChild(line);
+    }
+
+    /**
+     * Removes what was told about earlier files.
+     */
+    _clearProblem() {
+        this._problem?.remove();
+        this._problem = null;
     }
 
     /**

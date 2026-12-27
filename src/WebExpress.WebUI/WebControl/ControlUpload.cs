@@ -55,6 +55,23 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlFormContext, bool> FullScreenDropzone { get; set; }
 
         /// <summary>
+        /// Gets or sets whether the page is read again once every file was taken.
+        /// </summary>
+        public Func<IRenderControlFormContext, bool> ReloadOnSuccess { get; set; }
+
+        /// <summary>
+        /// Gets or sets the name of the field of the enclosing form that receives a value of
+        /// the server's answer.
+        /// </summary>
+        public Func<IRenderControlFormContext, string> TargetField { get; set; }
+
+        /// <summary>
+        /// Gets or sets which value of the server's answer the field receives ("file" when
+        /// unset).
+        /// </summary>
+        public Func<IRenderControlFormContext, string> TargetProperty { get; set; }
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         public ControlUpload()
@@ -134,6 +151,9 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("data-accept", accept)
                 .AddUserAttribute("data-autoupload", autoUpload ? "true" : null)
                 .AddUserAttribute("data-fullscreen-dropzone", fullScreenDropzone ? "true" : null)
+                .AddUserAttribute("data-reload", ReloadOnSuccess?.Invoke(formRenderContext) == true ? "true" : null)
+                .AddUserAttribute("data-target-field", TargetField?.Invoke(formRenderContext))
+                .AddUserAttribute("data-target-property", TargetProperty?.Invoke(formRenderContext))
                 .AddUserAttribute("name", name);
 
             return html;
