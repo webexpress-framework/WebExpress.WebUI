@@ -460,7 +460,7 @@ webexpress.webui.FilePreview = new class {
     };
 
     /** Pictures that are decoration of a widget rather than content of the text. */
-    DECORATION = ".wx-mention, .wx-avatar, .avatar, .wx-editor-instruction, [data-wx-preview=\"off\"]";
+    DECORATION = ".wx-mention, .wx-avatar, .avatar, .wx-icon, .wx-editor-instruction, [data-wx-preview=\"off\"]";
 
     /**
      * The dialog, built on first use, and the delayed opening of the editor.

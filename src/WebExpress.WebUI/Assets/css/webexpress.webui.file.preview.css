@@ -7,6 +7,13 @@
     cursor: zoom-in;
 }
 
+/* icons are decoration and open no preview */
+.wx-content img.wx-icon,
+.wx-editor-content img.wx-icon,
+[data-wx-preview="off"] img {
+    cursor: inherit;
+}
+
 .wx-content a img:not([src=""]) {
     cursor: pointer;
 }
