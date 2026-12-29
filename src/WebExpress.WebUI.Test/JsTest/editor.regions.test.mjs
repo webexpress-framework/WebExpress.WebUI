@@ -102,3 +102,26 @@ test("layout action limits prevent accidental unbounded columns", () => {
     for (let i = 0; i < 10; i++) r.editor.dispatch({ type: "layout", command: "addColumn" });
     assert.equal(regions(r.editor).length, 6);
 });
+
+test("every region of a layout has a name of its own, with and without a field name", () => {
+    const r = loadEditor();
+    const names = () => Array.from(r.root.querySelectorAll(".wx-editor-region"), region => region.getAttribute("aria-label"));
+    let field = "";
+    Object.defineProperty(r.editor, "fieldName", { get: () => field });
+
+    r.editor.dispatch({ type: "layout", command: "addColumn" });
+    assert.deepEqual(names(), ["webexpress.webui:editor.region.label 1", "webexpress.webui:editor.region.label 2"]);
+
+    field = "Description";
+    r.editor.dispatch({ type: "layout", command: "addColumn" });
+    assert.deepEqual(names(), [1, 2, 3].map(number => "Description, webexpress.webui:editor.region.label " + number));
+
+    r.editor.dispatch({ type: "layout", command: "removeRegion" });
+    r.editor.dispatch({ type: "layout", command: "removeRegion" });
+    assert.deepEqual(names(), ["Description"], "a single region is the field itself");
+
+    field = "";
+    r.editor.dispatch({ type: "layout", command: "addRow" });
+    r.editor.dispatch({ type: "layout", command: "removeRegion" });
+    assert.deepEqual(names(), ["webexpress.webui:editor.region.label"], "a single region of an unnamed editor needs no number");
+});

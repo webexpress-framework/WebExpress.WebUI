@@ -144,7 +144,7 @@ webexpress.webui.DropdownCtrl = class extends webexpress.webui.Ctrl {
             // create a regular menu item (enabled or disabled)
             if (!item.disabled) {
                 const link = document.createElement("a");
-                link.id = item.id;
+                if (item.id) link.id = item.id;
                 link.className = "wx-link dropdown-item";
                 if (item.color) link.classList.add(item.color);
 

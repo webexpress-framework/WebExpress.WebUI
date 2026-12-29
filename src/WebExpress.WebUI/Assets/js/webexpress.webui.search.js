@@ -172,6 +172,8 @@ webexpress.webui.SearchCtrl = class extends webexpress.webui.MenuCtrl {
 
         if (footer) {
             const footerElem = document.createElement("footer");
+            // the foot of a menu is no landmark of the page
+            footerElem.setAttribute("role", "presentation");
             footerElem.innerHTML = footer;
             suggestionMenu.appendChild(footerElem);
         }

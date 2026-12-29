@@ -64,6 +64,19 @@ HTML elements can trigger registered actions via `data-wx-primary-action` (click
 </tr>
 ```
 
+An element that carries a primary action is operable by keyboard. The browser provides that for a button and for a link with an address. For a link without one and for a tile card (`.wx-tile-card`) the Controller adds it: a tab stop, the role `button` (`menuitem` inside a menu), and the keys Enter and Space, which run the action like a click. An element with a `tabindex` of its own and a card that holds focusable controls are left as they are.
+
+### Start and Return of the Focus
+
+`webexpress.webui.FocusEntry` puts the focus where a user starts in a region whose content may still be loading, such as a dialog or the step of a wizard. It takes the first field that is visible and enabled, and the element its fallback names when there is none. A field that arrives later still takes the focus, until the user presses a key or clicks. `ModalCtrl` and `RestWizardCtrl` use it, so their content must not move the focus itself.
+
+```javascript
+const entry = new webexpress.webui.FocusEntry(region, () => region.querySelector("button"));
+entry.begin();
+// when the region is closed or replaced
+entry.end();
+```
+
 ### Dismiss Actions
 
 Dismiss actions are handled directly by the Controller, independently of the Actions registry:

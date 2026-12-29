@@ -1493,6 +1493,20 @@ webexpress.webui.EditorCtrl = class extends webexpress.webui.Ctrl {
     _setupFormIntegration() { const form = this._uiContainer.closest("form"); if (form) this.listen(form, "submit", () => this._syncValue(false)); }
 
     /**
+     * Gets the name of the field the editor stands for: what the page or the control around the
+     * editor called it, else the text of the label the form rendered for it.
+     * @returns {string} The name, or an empty string for an editor nobody named.
+     */
+    get fieldName() {
+        const host = this._uiContainer;
+        const own = host.dataset.label || host.getAttribute("aria-label");
+        if (own) { return own; }
+        const id = host.id && window.CSS?.escape ? CSS.escape(host.id) : host.id;
+        const label = id ? document.querySelector(`label[for="${id}"], [id="${id}_label"]`) : null;
+        return label?.textContent.trim() || "";
+    }
+
+    /**
      * Creates the editing surface. The surface itself is not editable, only the regions the view
      * marks as owned are, which keeps the layout chrome out of the text.
      * @param {HTMLElement} element - The editor host.

@@ -3392,7 +3392,7 @@ webexpress.webui.SpreadsheetCtrl = class extends webexpress.webui.Ctrl {
         for (const peer of this.collaborators) {
             const badge = document.createElement("span");
             badge.className = "wx-spreadsheet-person";
-            badge.style.backgroundColor = this._peerColor(peer.user);
+            Object.assign(badge.style, webexpress.webui.ContrastColor.style(this._peerColor(peer.user)));
             const name = String(peer.user?.name ?? "?");
             badge.textContent = name.slice(0, 1).toUpperCase();
             badge.title = name;

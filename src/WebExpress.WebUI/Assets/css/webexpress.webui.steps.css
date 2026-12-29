@@ -52,7 +52,7 @@
 
 .wx-steps-item-active .wx-steps-marker {
     background: var(--wx-primary, #0d6efd);
-    color: #fff;
+    color: var(--wx-primary-contrast);
     border-color: var(--wx-primary, #0d6efd);
 }
 

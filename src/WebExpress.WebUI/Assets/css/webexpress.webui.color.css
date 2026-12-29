@@ -19,7 +19,7 @@
 .wx-color-input .wx-color-trigger {
     --wx-color-face: calc(1.5em + 0.75rem);
     background-color: var(--wx-body-bg);
-    border: 1px solid var(--wx-border-color);
+    border: 1px solid var(--wx-form-border-color);
     border-radius: 4px;
     transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
     box-sizing: border-box;

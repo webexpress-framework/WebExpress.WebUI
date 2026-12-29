@@ -595,6 +595,7 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
                     const img = document.createElement("img");
                     img.className = "wx-icon";
                     img.src = item.image;
+                    img.alt = "";
                     contentWrapper.prepend(img);
                 }
                 li.appendChild(contentWrapper);
@@ -638,6 +639,7 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
                     const img = document.createElement("img");
                     img.className = "wx-icon";
                     img.src = item.image;
+                    img.alt = "";
                     span.appendChild(img);
                 }
                 if (item.icon) {

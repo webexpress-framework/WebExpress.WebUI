@@ -67,7 +67,7 @@
 }
 
 .wx-section-toggle:focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 2px;
     border-radius: 2px;
 }
@@ -139,6 +139,17 @@ img.wx-section-icon {
 .wx-section-collapsed > .wx-section-wrapper > .wx-section-body,
 .wx-section-animating > .wx-section-wrapper > .wx-section-body {
     overflow: hidden;
+}
+
+/* a folded body is out of sight only because it is clipped, so its controls would still take
+   the focus; hidden, they leave the tab order. on the way out it is hidden once the fold is done */
+.wx-section-wrapper > .wx-section-body {
+    transition: visibility 0s;
+}
+
+.wx-section-collapsed > .wx-section-wrapper > .wx-section-body {
+    visibility: hidden;
+    transition: visibility 0s var(--wx-section-duration);
 }
 
 /* the guide sits on the wrapper rather than on the body, for two reasons: the wrapper is what

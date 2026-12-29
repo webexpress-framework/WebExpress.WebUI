@@ -15,6 +15,9 @@
     --wx-border-radius-lg: 0.5rem;
     --wx-border-radius-xl: 1rem;
     --wx-box-shadow: 0 0.5rem 1rem #0002;
+    /* the frame is all that marks a field, so it needs the 3:1 of a graphic against every
+       surface a form stands on, light and dark; the hairlines between areas do not */
+    --wx-form-border-color: #7f868d;
     --wx-form-valid-border-color: var(--wx-success);
     --wx-form-invalid-border-color: var(--wx-danger);
 }
@@ -191,7 +194,7 @@ legend {
     }
 
 :focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 2px;
 }
 
@@ -265,12 +268,12 @@ legend {
     font: inherit;
     color: var(--wx-body-color);
     background-color: var(--wx-body-bg);
-    border: 1px solid var(--wx-border-color);
+    border: 1px solid var(--wx-form-border-color);
     border-radius: var(--wx-border-radius);
 }
 
     .form-control:focus, .form-select:focus {
-        border-color: var(--wx-primary);
+        border-color: var(--wx-focus-ring-color);
         outline: 0;
         box-shadow: 0 0 0 0.2rem rgba(var(--wx-primary-rgb), 0.2);
     }
@@ -1191,7 +1194,7 @@ legend {
    4.5:1 on most brand colors. the same color is published as --wx-on-surface, so a control
    that paints its own text takes it over instead of the body color */
 .text-primary {
-    color: var(--wx-primary) !important;
+    color: var(--wx-link-color) !important;
 }
 
 .bg-primary {
@@ -1220,7 +1223,7 @@ legend {
 }
 
 .text-secondary {
-    color: var(--wx-secondary) !important;
+    color: var(--wx-secondary-color) !important;
 }
 
 .bg-secondary {
@@ -2954,7 +2957,7 @@ legend {
 }
 
 .form-range:focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 2px;
 }
 
@@ -3050,9 +3053,15 @@ legend {
     --wx-gray-900: #212529;
 
     /* links and code */
-    --wx-link-color: #0d6efd;
-    --wx-link-color-rgb: 13, 110, 253;
-    --wx-link-hover-color: #0a58ca;
+    /* a shade darker than the primary color, which falls below 4.5:1 on every grey surface */
+    --wx-link-color: #0a58ca;
+    --wx-link-color-rgb: 10, 88, 202;
+    --wx-link-hover-color: #084298;
+
+    /* where the focus is has to be seen on every surface and in every theme; the primary color is a
+       fill, pale in many themes, while the link color is kept readable */
+    --wx-focus-ring-color: var(--wx-link-color);
+    --wx-focus-ring-width: 2px;
     --wx-code-color: #d63384;
 
     /* central highlight/accent — consumed by the *-highlight utilities below */
@@ -3118,6 +3127,7 @@ legend {
     --wx-link-color: #6ea8fe;
     --wx-link-color-rgb: 110, 168, 254;
     --wx-link-hover-color: #8bb9fe;
+    --wx-focus-ring-color: var(--wx-link-color);
     --wx-code-color: #e685b5;
 
     /* deepen dropdown elevation so it reads against dark surfaces */
@@ -3848,7 +3858,10 @@ img.wx-icon-large {
 
 /* the label of a hollow button sits on the body background, where the surface colors of
    info and warning fall short of 4.5:1 in either theme and every brand color does on the
-   dark body; the emphasis variant of the hue is the readable one. the frame keeps the hue */
+   dark body; the emphasis variant of the hue is the readable one. the frame keeps the hue.
+   primary and secondary hold on white alone and give way on a grey surface */
+.btn-outline-primary { --wx-btn-color: var(--wx-link-color); }
+.btn-outline-secondary { --wx-btn-color: var(--wx-secondary-text-emphasis); }
 .btn-outline-info { --wx-btn-color: var(--wx-info-text-emphasis); }
 .btn-outline-warning { --wx-btn-color: var(--wx-warning-text-emphasis); }
 @scope ([data-wx-theme="dark"]) to ([data-wx-theme="light"]) {

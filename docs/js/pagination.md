@@ -35,6 +35,7 @@ The `PaginationCtrl` is designed as a self-contained, reactive component that ma
         - **At the beginning**: The first few pages are displayed, followed by an ellipsis and the last page (e.g., `< 1 2 3 4 5 ... 20 >`).
         - **At the end**: The first page, an ellipsis, and the last few pages are displayed (e.g., `< 1 ... 16 17 18 19 20 >`).
         - **In the middle**: The first page, an ellipsis, a few pages around the current page, another ellipsis, and the last page are displayed (e.g., `< 1 ... 8 9 10 11 12 ... 20 >`).
+- **Focus**: Redrawing replaces the button that was pressed. The focus moves on to its replacement, or to the current page when that button is locked at either end, so paging by keyboard goes on where it was.
 - **Event-Based Communication**: Instead of interacting directly with other parts of the application, the component communicates by dispatching global custom events. This promotes loose coupling and allows other components to react to page changes.
 
 ## Programmatic Control

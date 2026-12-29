@@ -75,7 +75,7 @@
 }
 
 .wx-smart-edit button:focus {
-    outline: 2px solid #0078d7;
+    outline: 2px solid var(--wx-focus-ring-color);
 }
 
 .wx-smart-edit > form {
@@ -117,6 +117,6 @@
 
 /* the editor field drops the browser outline, so the focus ring is drawn here */
 .wx-smart-edit-editor:focus-visible {
-    border-color: var(--wx-primary);
+    border-color: var(--wx-focus-ring-color);
     box-shadow: 0 0 0 0.2rem rgba(var(--wx-primary-rgb), 0.2);
 }

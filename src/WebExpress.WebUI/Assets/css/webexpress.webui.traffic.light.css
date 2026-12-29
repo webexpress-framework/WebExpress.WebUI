@@ -86,6 +86,6 @@
 }
 
 .wx-traffic-light-lamp:focus {
-  outline: 2px solid #007bff;
+  outline: 2px solid var(--wx-focus-ring-color);
   outline-offset: 2px;
 }

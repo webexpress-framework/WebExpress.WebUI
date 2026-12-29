@@ -90,7 +90,7 @@
 
 .wx-spreadsheet-btn:focus-visible,
 .wx-spreadsheet-tab:focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 1px;
 }
 
@@ -313,7 +313,7 @@
 }
 
 .wx-spreadsheet-viewport:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--wx-primary);
+    box-shadow: inset 0 0 0 2px var(--wx-focus-ring-color);
 }
 
 .wx-spreadsheet-inner {

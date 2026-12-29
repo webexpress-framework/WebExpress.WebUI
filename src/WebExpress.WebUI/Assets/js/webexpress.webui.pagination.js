@@ -82,6 +82,11 @@ webexpress.webui.PaginationCtrl = class extends webexpress.webui.Ctrl {
      * Updates the DOM element based on the current properties.
      */
     render() {
+        // the buttons are built anew; the one with the focus takes it along, or a reader who
+        // pages by keyboard starts at the top of the page again after every step
+        const focused = this._list.contains(document.activeElement)
+            ? document.activeElement.getAttribute("aria-label") : null;
+
         this._list.replaceChildren();
 
         if (this._count <= 0) {
@@ -106,6 +111,13 @@ webexpress.webui.PaginationCtrl = class extends webexpress.webui.Ctrl {
             this._disablePageItem(successor);
         }
         this._list.appendChild(successor);
+
+        if (focused) {
+            const buttons = Array.from(this._list.querySelectorAll("button"));
+            // at either end the arrow is locked, so the current page stands in for it
+            (buttons.find((button) => button.getAttribute("aria-label") === focused && !button.disabled)
+                ?? buttons.find((button) => button.getAttribute("aria-current") === "page"))?.focus({ preventScroll: true });
+        }
     }
 
     /**

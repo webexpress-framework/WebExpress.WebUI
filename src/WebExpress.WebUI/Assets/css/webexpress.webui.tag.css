@@ -68,7 +68,7 @@
 
 .wx-tag > ul > li > .wx-tag-remove:focus-visible {
     opacity: 1;
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 1px;
 }
 
@@ -127,6 +127,6 @@
 
 /* the text field inside the box has no outline of its own, so the box shows the focus */
 .wx-tag:focus-within {
-    border-color: var(--wx-primary);
+    border-color: var(--wx-focus-ring-color);
     box-shadow: 0 0 0 0.2rem rgba(var(--wx-primary-rgb), 0.2);
 }

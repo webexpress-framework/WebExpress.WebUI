@@ -45,6 +45,8 @@ The `ModalCtrl` is designed as a controller for the browser’s native dialog li
 
 - **Dynamic DOM Construction**: Upon initialization, the component reads the content marked with the `.wx-modal-*` classes, removes it from the original DOM, and inserts it into the native dialog as header, body and footer.
 - **Automatic Controls**: A "Close" button (X) in the header and a "Close" button with text and an icon in the footer are automatically generated to ensure accessibility and consistent user guidance.
+- **Start of the Focus**: An opened dialog puts the focus on its first form field, in the title bar or the body, not on the window buttons the browser would choose. A dialog without a field starts at the button that leaves it (Cancel or Close). A field that arrives later, because the dialog loads its content, still takes the focus until the user presses a key or clicks. A handler of `MODAL_SHOW_EVENT` that focuses an element itself, or an element with `autofocus`, has precedence.
+- **Return of the Focus**: Closing a dialog returns the focus to the element that opened it. If that was an entry of a menu, which is closed by then, the button of the menu takes it.
 - **Scrollable Body**: `data-scrollable="true"` adds `wx-dialog-scrollable`. Native popovers stay above the body even when it scrolls.
 - **Programmatic Control**: Through the `show()` and `hide()` methods, the visibility of the modal can be dynamically controlled via JavaScript.
 

@@ -203,7 +203,7 @@
 
 .wx-master-detail .wx-detail-close:focus-visible {
     outline: 0;
-    box-shadow: 0 0 0 var(--wx-focus-ring-width, 0.25rem) var(--wx-focus-ring-color, rgba(var(--wx-primary-rgb), 0.25));
+    box-shadow: 0 0 0 var(--wx-focus-ring-width) var(--wx-focus-ring-color);
 }
 
 /* The back button leads a whole screen back, which only exists in the
@@ -228,7 +228,7 @@
 
 .wx-master-detail .wx-detail-back:focus-visible {
     outline: 0;
-    box-shadow: 0 0 0 var(--wx-focus-ring-width, 0.25rem) var(--wx-focus-ring-color, rgba(var(--wx-primary-rgb), 0.25));
+    box-shadow: 0 0 0 var(--wx-focus-ring-width) var(--wx-focus-ring-color);
 }
 
 /* Embedded collection controls draw a card frame of their own. The composite is
@@ -257,7 +257,7 @@
 
 .wx-master-detail .wx-master [role="option"]:focus-visible {
     outline: 0;
-    box-shadow: inset 0 0 0 2px var(--wx-primary);
+    box-shadow: inset 0 0 0 2px var(--wx-focus-ring-color);
 }
 
 /* Sequential (single column) mode.

@@ -281,8 +281,15 @@ webexpress.webui.EditorView = class {
                     element.setAttribute("data-wx-editor-owned", "true");
                     element.setAttribute("role", "textbox");
                     element.setAttribute("aria-multiline", "true");
-                    element.setAttribute("aria-label", webexpress.webui.I18N.translate("webexpress.webui:editor.region.label"));
-                    element.setAttribute("data-region-label", webexpress.webui.I18N.translate("webexpress.webui:editor.region.label") + " " + (++this._regionNumber));
+                    const region = webexpress.webui.I18N.translate("webexpress.webui:editor.region.label");
+                    const numbered = region + " " + (++this._regionNumber);
+                    // the region is what takes the focus, so it carries the name of the field;
+                    // its place in the layout matters only beside others, where it is what tells
+                    // the regions of an unnamed editor apart
+                    const field = this.editor?.fieldName || "";
+                    const place = this._multipleRegions ? numbered : "";
+                    element.setAttribute("aria-label", [field, place].filter(Boolean).join(", ") || region);
+                    element.setAttribute("data-region-label", numbered);
                     if (this._multipleRegions) element.appendChild(this._dragHandle("wx-editor-region-handle", "editor.region.move"));
                 }
             }

@@ -101,7 +101,7 @@ namespace WebExpress.WebUI.WebControl
 
             var button = new HtmlElementTextSemanticsA()
             {
-                Id = string.IsNullOrWhiteSpace(Id) ? "" : Id + "_btn",
+                Id = string.IsNullOrWhiteSpace(Id) ? null : Id + "_btn",
                 Class = Css.Concatenate("btn", Css.Remove(GetClasses(renderContext), margin?.ToClass())),
                 Style = GetStyles(renderContext),
                 Target = target,
@@ -136,7 +136,7 @@ namespace WebExpress.WebUI.WebControl
             var anchorName = "--wx-menu-" + Guid.NewGuid().ToString("N");
             var dropdownButton = new HtmlElementFieldButton(new HtmlElementTextSemanticsI() { Class = Css.Concatenate(new IconAngleDown().Class, "wx-dropdown-caret") })
             {
-                Id = string.IsNullOrWhiteSpace(Id) ? "" : Id + "_toggle",
+                Id = string.IsNullOrWhiteSpace(Id) ? null : Id + "_toggle",
                 Class = Css.Concatenate("btn dropdown-toggle dropdown-toggle-split", Css.Remove(GetClasses(renderContext), "btn-block", margin?.ToClass())),
                 Style = GetStyles(renderContext)
             };

@@ -149,7 +149,7 @@
 .wx-calendar-day.preview.range-start,
 .wx-calendar-day.preview.range-end {
     background: #8ab4f8;
-    color: #fff;
+    color: #000;
     font-weight: bold;
     text-decoration: underline;
     text-underline-offset: 2px;

@@ -24,7 +24,7 @@
 
 .wx-estimate-chip:hover,
 .wx-estimate-chip:focus-visible {
-    border-color: var(--wx-primary, #0d6efd);
+    border-color: var(--wx-focus-ring-color);
     background: rgba(13, 110, 253, 0.08);
 }
 
@@ -32,7 +32,7 @@
 .wx-estimate-container:not(.wx-estimate-colored) .wx-estimate-chip.active {
     border-color: var(--wx-primary, #0d6efd);
     background: var(--wx-primary, #0d6efd);
-    color: #fff;
+    color: var(--wx-primary-contrast);
 }
 
 /* selection accent for a colored scale: a ring keeps the chip's own color visible */

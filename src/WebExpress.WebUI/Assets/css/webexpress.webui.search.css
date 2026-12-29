@@ -128,6 +128,6 @@
 
 /* the text field inside the box has no outline of its own, so the box shows the focus */
 .wx-search:focus-within {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 2px;
 }

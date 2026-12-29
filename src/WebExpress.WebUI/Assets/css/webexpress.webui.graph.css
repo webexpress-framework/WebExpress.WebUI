@@ -48,7 +48,7 @@
 }
 
 .wx-graph-fit-button:focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 1px;
 }
 
@@ -324,7 +324,7 @@
     color: var(--wx-emphasis-color); box-shadow: inset 0 1px 2px rgba(0,0,0,0.15);
 }
 .wx-simple-btn:disabled { color: var(--wx-secondary-color); cursor: default; }
-.wx-simple-btn:focus-visible { outline: 2px solid var(--wx-primary); outline-offset: 1px; }
+.wx-simple-btn:focus-visible { outline: 2px solid var(--wx-focus-ring-color); outline-offset: 1px; }
 .wx-simple-sep { width: 1px; height: 24px; background: var(--wx-border-color); margin: 0 4px; }
 .wx-graph-svg {
     flex: 1 1 auto; width: 100%; height: 100%; min-height: 300px; display: block; position: relative; z-index: 1;
@@ -361,16 +361,16 @@
    both schemes instead of painting fixed brand colours over a dark surface */
 .wx-graph-modal-btn { border: 1px solid var(--wx-border-color); }
 .wx-graph-modal-btn--primary {
-    background: var(--wx-primary); border-color: var(--wx-primary); color: #fff;
+    background: var(--wx-primary); border-color: var(--wx-primary); color: var(--wx-primary-contrast);
 }
 .wx-graph-modal-btn--primary:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--wx-primary) 85%, #000); color: #fff;
+    background: color-mix(in oklab, var(--wx-primary) 85%, #000); color: var(--wx-primary-contrast);
 }
 .wx-graph-modal-btn--danger {
-    background: var(--wx-danger); border-color: var(--wx-danger); color: #fff;
+    background: var(--wx-danger); border-color: var(--wx-danger); color: var(--wx-danger-contrast);
 }
 .wx-graph-modal-btn--danger:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--wx-danger) 85%, #000); color: #fff;
+    background: color-mix(in oklab, var(--wx-danger) 85%, #000); color: var(--wx-danger-contrast);
 }
 
 /* graphical stroke-pattern picker: the samples are drawn, because a dasharray
@@ -394,7 +394,7 @@
     border-color: var(--wx-primary);
     box-shadow: 0 0 0 2px color-mix(in oklab, var(--wx-primary) 25%, transparent);
 }
-.wx-graph-dash-option:focus-visible { outline: 2px solid var(--wx-primary); outline-offset: 1px; }
+.wx-graph-dash-option:focus-visible { outline: 2px solid var(--wx-focus-ring-color); outline-offset: 1px; }
 .wx-graph-dash-sample { width: 56px; height: 8px; display: block; }
 
 /* the selection has to outweigh the theme stroke of a node, which is scoped and so
@@ -430,7 +430,7 @@
 
 /* the canvas is a tab stop, so the focus has to be visible; the outline is
    drawn inside because an svg fills its host edge to edge */
-.wx-graph-svg:focus-visible { outline: 2px solid #0d6efd; outline-offset: -2px; }
+.wx-graph-svg:focus-visible { outline: 2px solid var(--wx-focus-ring-color); outline-offset: -2px; }
 
 /* the live region carries the spoken selection state and must stay reachable
    for assistive technology, which display:none would prevent */

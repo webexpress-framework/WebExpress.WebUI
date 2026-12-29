@@ -341,7 +341,7 @@
 
 .wx-blocks-palette-item:hover,
 .wx-blocks-palette-item:focus-visible {
-    border-color: var(--wx-primary);
+    border-color: var(--wx-focus-ring-color);
     background-color: rgba(var(--wx-primary-rgb), 0.06);
 }
 

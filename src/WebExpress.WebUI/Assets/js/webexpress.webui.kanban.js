@@ -2159,7 +2159,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
                 assignee.alt = card.assigneeName || "";
             } else {
                 assignee = document.createElement("span");
-                assignee.style.background = card.assigneeColor || "#6c757d";
+                Object.assign(assignee.style, webexpress.webui.ContrastColor.style(card.assigneeColor));
                 assignee.textContent = card.assigneeInitials || (card.assigneeName || "?").slice(0, 2).toUpperCase();
             }
             assignee.className = "card-assignee";

@@ -396,6 +396,8 @@ test("an author-chosen fill gets the text color that reads on it, unless the aut
     assert.equal(C.on("#1a237e"), "#fff", "navy takes white");
     assert.equal(C.on("rgb(25, 135, 84)"), "#000");
     assert.equal(C.on("no-such-color"), null, "a color nobody can read is left alone");
+    assert.deepEqual({ ...C.style("#ffd700") }, { background: "#ffd700", color: "#000" });
+    assert.deepEqual({ ...C.style(null) }, {}, "without a color the stylesheet keeps fill and text");
 
     const el = rt.createElement("span");
     C.paint(el, "background: #ffd700;");
@@ -404,4 +406,78 @@ test("an author-chosen fill gets the text color that reads on it, unless the aut
     C.paint(own, "background: #ffd700; color: red;");
     // the stub does not unpack cssText into properties, so the check is that paint stayed out
     assert.notEqual(own.style.color, "#000", "an author who chose the text color keeps it");
+});
+
+/**
+ * Builds an anchor that carries an action and no address, on a runtime whose observers can be
+ * told what changed.
+ */
+function operable(state = {}) {
+    const observers = [];
+    const rt = loadWebUi({
+        browser: true,
+        globals: {
+            MutationObserver: class {
+                constructor(callback) { this.callback = callback; this.targets = new Set(); observers.push(this); }
+                observe(target) { this.targets.add(target); }
+                disconnect() { this.targets.clear(); }
+                takeRecords() { return []; }
+            }
+        }
+    });
+    let runs = 0;
+    rt.wx.Actions.register("count", { execute: () => { runs++; } });
+    const anchor = rt.createElement("a");
+    anchor.setAttribute("data-wx-primary-action", "count");
+    if (state.disabled) { anchor.setAttribute("aria-disabled", "true"); }
+    rt.document.body.appendChild(anchor);
+    // the stub's click carries what the listener asks of a real event
+    anchor.click = () => anchor.dispatchEvent({ type: "click", target: anchor, preventDefault() { } });
+    rt.wx.Controller._registerWxEvents(anchor);
+
+    return {
+        anchor,
+        runs: () => runs,
+        press: () => anchor.dispatchEvent({ type: "keydown", key: "Enter", target: anchor, preventDefault() { } }),
+        change(set) {
+            set(anchor);
+            observers.filter((observer) => observer.targets.has(anchor)).forEach((observer) => observer.callback([{ type: "attributes", target: anchor }]));
+        }
+    };
+}
+
+test("an action that was disabled after it was set up answers neither the keyboard nor a click", () => {
+    const link = operable();
+    link.press();
+    assert.equal(link.runs(), 1, "enter runs the action");
+
+    // no observer has reported the change yet: the state counts at the moment of the key
+    link.anchor.setAttribute("aria-disabled", "true");
+    link.press();
+    link.anchor.click();
+    assert.equal(link.runs(), 1, "aria-disabled stops the action");
+
+    link.anchor.setAttribute("aria-disabled", "false");
+    link.anchor.classList.add("disabled");
+    link.press();
+    assert.equal(link.runs(), 1, "and so does the class");
+
+    link.anchor.classList.remove("disabled");
+    link.press();
+    assert.equal(link.runs(), 2, "an enabled action runs again");
+});
+
+test("the tab stop of an action follows its disabled state", () => {
+    const link = operable({ disabled: true });
+    assert.equal(link.anchor.getAttribute("tabindex"), "-1", "a disabled action is no tab stop");
+
+    link.change((anchor) => anchor.setAttribute("aria-disabled", "false"));
+    assert.equal(link.anchor.getAttribute("tabindex"), "0", "it becomes one once it is enabled");
+
+    link.change((anchor) => anchor.classList.add("disabled"));
+    assert.equal(link.anchor.getAttribute("tabindex"), "-1");
+
+    link.change((anchor) => { anchor.classList.remove("disabled"); });
+    link.change((anchor) => { anchor.setAttribute("tabindex", "-1"); anchor.classList.add("active"); });
+    assert.equal(link.anchor.getAttribute("tabindex"), "-1", "a group that manages its tab stops itself is left alone");
 });

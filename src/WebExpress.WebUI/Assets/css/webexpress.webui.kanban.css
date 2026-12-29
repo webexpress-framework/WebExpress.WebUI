@@ -512,7 +512,7 @@
     border-radius: 9999px;
     font-size: 0.62rem;
     font-weight: 700;
-    color: #fff;
+    color: var(--wx-secondary-contrast);
     background: var(--wx-secondary, #6c757d);
     object-fit: cover;
 }
