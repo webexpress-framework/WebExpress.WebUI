@@ -139,6 +139,12 @@ webexpress.webui.Controller = new class {
                         return;
                     }
                     actionDef.execute(element, "primary", this, e);
+                    // a link to "#" carries the action and leads nowhere itself: followed, it
+                    // resolves against the <base> of the page and leaves the page behind the
+                    // dialog that just opened
+                    if (element.getAttribute("href") === "#") {
+                        e.preventDefault();
+                    }
                 });
                 if (typeof actionDef.init === "function") {
                     actionDef.init(element, "primary", this);
