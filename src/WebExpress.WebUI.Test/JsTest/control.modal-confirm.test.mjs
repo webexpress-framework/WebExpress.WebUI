@@ -144,3 +144,19 @@ test("leaving fullscreen keeps the native dialog open and handles an unspecified
     assert.equal(modal._element.open, true);
     assert.equal(modal._fullscreenButton.getAttribute("aria-pressed"), "false");
 });
+
+test("the title bar shows the icon of what is confirmed, and of a question without one", async () => {
+    const { modal } = setup();
+    const shown = () => modal._headerDiv.querySelectorAll(".wx-modal-icon i").map(icon => icon.className);
+
+    modal.confirmation("Delete?", "Tab A", () => true, { icon: "trash" });
+    modal.show();
+    assert.equal(shown().length, 1);
+    assert.match(shown()[0], /trash/);
+
+    await confirm(modal);
+    modal.confirmation("Leave?", "Tab A", () => true);
+    modal.show();
+    assert.equal(shown().length, 1, "the icon of the last question is gone");
+    assert.match(shown()[0], /circle-question/);
+});

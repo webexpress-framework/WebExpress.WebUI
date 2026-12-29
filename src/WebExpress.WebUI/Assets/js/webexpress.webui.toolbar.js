@@ -636,7 +636,7 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
             // attach specific listener for modal opening
             item.element.addEventListener("click", (e) => {
                 e.preventDefault();
-                this._openModal(item.modalKey, item.modalTitle, item.modalSubmitId);
+                this._openModal(item.modalKey, item.modalTitle, item.modalSubmitId, item.icon || item.image);
             });
 
             // attributes for detection logic
@@ -864,7 +864,7 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
      * @param {string} title - Title for the modal.
      * @param {string} submitId - ID for the submit button.
      */
-    _openModal(key, title, submitId) {
+    _openModal(key, title, submitId, icon) {
         if (!key) {
             return;
         }
@@ -910,6 +910,7 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
         }
 
         if (modalInstance && typeof modalInstance.show === "function") {
+            modalInstance.openerIcon = webexpress.webui.Icon.create(icon);
             modalInstance.show();
         }
     }

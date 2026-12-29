@@ -1033,7 +1033,9 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
         return h("div", { key: "dialog", class: "wx-graph-modal-backdrop" },
             h("div", { class: "wx-graph-modal-dialog" },
                 h("div", { key: "header", class: "wx-graph-modal-header" },
-                    h("span", { key: "title" }, dialog.title),
+                    h("span", { key: "icon", class: "wx-modal-icon", "aria-hidden": "true" },
+                        h("i", { class: this._iconClass(dialog.kind === "confirm" ? "trash" : "pen") })),
+                    h("span", { key: "title", class: "wx-graph-modal-title" }, dialog.title),
                     h("span", {
                         key: "close",
                         style: dialog.kind === "confirm" ? { cursor: "pointer" } : { cursor: "pointer", fontSize: "20px" },

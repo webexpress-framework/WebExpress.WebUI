@@ -64,7 +64,7 @@ webexpress.webui.ModalConfirm = class extends webexpress.webui.ModalCtrl {
      * @param {string} header - A title or translation key.
      * @param {string} message - The confirmation text.
      * @param {function} action - A synchronous or asynchronous action.
-     * @param {object} options - Optional confirmLabel, icon (of the confirm button), errorMessage and fallbackFocus callback.
+     * @param {object} options - Optional confirmLabel, icon (of the title and the confirm button), errorMessage and fallbackFocus callback.
      * @returns {boolean} Whether the dialog accepted a new action.
      */
     confirmation(header, message, action, options = {}) {
@@ -80,6 +80,9 @@ webexpress.webui.ModalConfirm = class extends webexpress.webui.ModalCtrl {
         this._confirmButton.disabled = false;
         this._cancelButton.disabled = false;
         this._titleHeading.textContent = this._i18n(header, header || "Confirmation");
+        // the title says with the icon of the action what is about to happen; a question without
+        // one is marked as the question it is
+        this.openerIcon = webexpress.webui.Icon.create(options.icon || "circle-question");
 
         const paragraph = document.createElement("p");
         paragraph.textContent = message;

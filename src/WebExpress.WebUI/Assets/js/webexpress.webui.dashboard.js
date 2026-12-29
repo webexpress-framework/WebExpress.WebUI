@@ -1433,6 +1433,7 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
             () => this._removeColumn(col.id),
             {
                 confirmLabel: this._i18n("webexpress.webui:dashboard.column.delete.confirm", "Delete"),
+                icon: "trash",
                 // the trigger that opened the menu is gone with the column, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
                 fallbackFocus: () => this._firstMenuButton()
@@ -1748,6 +1749,7 @@ webexpress.webui.DashboardCtrl = class extends webexpress.webui.Ctrl {
             () => this._removeWidget(instanceId),
             {
                 confirmLabel: this._i18n("webexpress.webui:dashboard.widget.remove.confirm", "Remove"),
+                icon: "trash",
                 // the trigger that opened the menu is gone with the widget, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
                 fallbackFocus: () => this._firstMenuButton()

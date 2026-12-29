@@ -122,6 +122,7 @@ namespace WebExpress.WebUI.WebControl
             });
 
 
+            Icon = _ => new IconUpload();
             SubmitButtonIcon = _ => new IconUpload();
             SubmitButtonColor = _ => new PropertyColorButton(TypeColorButton.Primary);
 

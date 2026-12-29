@@ -69,6 +69,7 @@ webexpress.webui.ModalElevation = class extends webexpress.webui.ModalCtrl {
 
         this._elevation = elevation;
         this._render();
+        this.openerIcon = webexpress.webui.Icon.create("lock");
 
         return new Promise((resolve) => {
             this._resolve = resolve;

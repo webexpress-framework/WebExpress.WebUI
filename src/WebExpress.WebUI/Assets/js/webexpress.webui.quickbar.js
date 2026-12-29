@@ -887,7 +887,8 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
         this._confirm.confirmation(
             "webexpress.webui:quickbar.remove.title",
             this._i18n("webexpress.webui:quickbar.remove.message", "Remove this filter?"),
-            () => this._removeFilter(config)
+            () => this._removeFilter(config),
+            { icon: "trash" }
         );
         this._confirm.show();
     }

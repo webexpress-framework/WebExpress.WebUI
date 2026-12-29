@@ -1545,6 +1545,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
             () => this._removeColumn(col.id),
             {
                 confirmLabel: this._i18n("webexpress.webui:kanban.column.delete.confirm", "Delete"),
+                icon: "trash",
                 // the trigger that opened the menu is gone with the column, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
                 fallbackFocus: () => this._firstMenuButton()
@@ -1952,6 +1953,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
             () => this._removeSwimlane(lane.id),
             {
                 confirmLabel: this._i18n("webexpress.webui:kanban.swimlane.delete.confirm", "Delete"),
+                icon: "trash",
                 // the trigger that opened the menu is gone with the lane, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
                 fallbackFocus: () => this._firstMenuButton()

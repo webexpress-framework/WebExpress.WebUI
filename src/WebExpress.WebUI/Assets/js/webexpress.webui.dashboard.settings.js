@@ -31,6 +31,7 @@ webexpress.webui.DashboardWidgetSettings = class extends webexpress.webui.ModalC
      */
     open(widget, definition, onSave) {
         this._titleHeading.textContent = this._i18n("webexpress.webui:dashboard.settings.title", "Settings");
+        this.openerIcon = webexpress.webui.Icon.create("gear");
 
         const form = document.createElement("form");
         form.className = "wx-dashboard-settings-form";

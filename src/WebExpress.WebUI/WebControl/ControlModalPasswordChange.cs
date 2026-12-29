@@ -3,6 +3,7 @@ using System.Linq;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebUri;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebUI.WebControl
@@ -100,6 +101,7 @@ namespace WebExpress.WebUI.WebControl
             // the dialog's title bar is the control's title, so the caption the control would
             // draw on its card is what the header defaults to
             Header = _ => "webexpress.webui:password.change.title";
+            Icon = _ => new IconKey();
         }
 
         /// <summary>
