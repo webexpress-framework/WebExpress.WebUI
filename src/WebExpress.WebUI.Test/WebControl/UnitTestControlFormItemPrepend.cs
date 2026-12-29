@@ -13,8 +13,8 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the id property of the form item prepend control.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<div class=""input-group-prepend""></div>")]
-        [InlineData("id", @"<div id=""id"" class=""input-group-prepend""></div>")]
+        [InlineData(null, @"<div class=""input-group-text""></div>")]
+        [InlineData("id", @"<div id=""id"" class=""input-group-text""></div>")]
         public void Id(string id, string expected)
         {
             // arrange
@@ -37,11 +37,11 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the direction property of the form item prepend control.
         /// </summary>
         [Theory]
-        [InlineData(TypeDirection.Default, @"<div class=""input-group-prepend""></div>")]
-        [InlineData(TypeDirection.Vertical, @"<div class=""input-group-prepend flex-column""></div>")]
-        [InlineData(TypeDirection.VerticalReverse, @"<div class=""input-group-prepend flex-column-reverse""></div>")]
-        [InlineData(TypeDirection.Horizontal, @"<div class=""input-group-prepend flex-row""></div>")]
-        [InlineData(TypeDirection.HorizontalReverse, @"<div class=""input-group-prepend flex-row-reverse""></div>")]
+        [InlineData(TypeDirection.Default, @"<div class=""input-group-text""></div>")]
+        [InlineData(TypeDirection.Vertical, @"<div class=""input-group-text flex-column""></div>")]
+        [InlineData(TypeDirection.VerticalReverse, @"<div class=""input-group-text flex-column-reverse""></div>")]
+        [InlineData(TypeDirection.Horizontal, @"<div class=""input-group-text flex-row""></div>")]
+        [InlineData(TypeDirection.HorizontalReverse, @"<div class=""input-group-text flex-row-reverse""></div>")]
         public void Direction(TypeDirection direction, string expected)
         {
             // arrange
@@ -65,9 +65,9 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the fluid property of the form item prepend control.
         /// </summary>
         [Theory]
-        [InlineData(TypePanelContainer.None, @"<div class=""input-group-prepend""></div>")]
-        [InlineData(TypePanelContainer.Default, @"<div class=""input-group-prepend container""></div>")]
-        [InlineData(TypePanelContainer.Fluid, @"<div class=""input-group-prepend container-fluid""></div>")]
+        [InlineData(TypePanelContainer.None, @"<div class=""input-group-text""></div>")]
+        [InlineData(TypePanelContainer.Default, @"<div class=""input-group-text container""></div>")]
+        [InlineData(TypePanelContainer.Fluid, @"<div class=""input-group-text container-fluid""></div>")]
         public void Fluid(TypePanelContainer fluid, string expected)
         {
             // arrange
@@ -91,9 +91,9 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the add function of the form item prepend control.
         /// </summary>
         [Theory]
-        [InlineData(typeof(ControlText), @"<div class=""input-group-prepend""><div></div></div>")]
-        [InlineData(typeof(ControlLink), @"<div class=""input-group-prepend""><a class=""wx-link""></a></div>")]
-        [InlineData(typeof(ControlImage), @"<div class=""input-group-prepend""><img alt></div>")]
+        [InlineData(typeof(ControlText), @"<div class=""input-group-text""><div></div></div>")]
+        [InlineData(typeof(ControlLink), @"<div class=""input-group-text""><a class=""wx-link""></a></div>")]
+        [InlineData(typeof(ControlImage), @"<div class=""input-group-text""><img alt></div>")]
         public void Add(Type child, string expected)
         {
             // arrange

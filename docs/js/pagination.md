@@ -27,7 +27,7 @@ The initialization of the control is done via `data-` attributes directly on the
 
 The `PaginationCtrl` is designed as a self-contained, reactive component that manages its own lifecycle from initialization to interaction.
 
-- **Dynamic DOM Construction**: During initialization, the component reads the configuration attributes, completely clears the host element, and programmatically rebuilds the pagination buttons using `<li>` and `<a>` elements that correspond to the Bootstrap pagination classes.
+- **Dynamic DOM Construction**: During initialization, the component reads the configuration attributes, completely clears the host element, and programmatically rebuilds the pagination buttons using `<li>` and `<a>` elements that carry the pagination classes of WebExpress.
 - **State-Driven Rendering**: The visual representation is directly coupled with the internal properties `_page` and `_count`. Any change to these properties, whether through user interaction or programmatic access, automatically triggers a call to the `render()` method. This method redraws the control completely based on the new state.
 - **Intelligent Pagination Logic**: The core logic resides in the `_addPageItems` method. It decides how the page numbers are displayed:
     - **Few pages (≤ 10)**: All page numbers are displayed directly.

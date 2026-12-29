@@ -17,7 +17,7 @@ namespace WebExpress.WebUI.WebControl
         public ControlFormItemPrepend(string id = null, params Control[] content)
             : base(id, content)
         {
-            Classes = Classes.Append("input-group-prepend");
+            Classes = Classes.Append("input-group-text");
         }
 
         /// <summary>

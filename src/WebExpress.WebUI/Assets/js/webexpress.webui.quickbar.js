@@ -1330,7 +1330,7 @@ webexpress.webui.QuickbarCtrl = class extends webexpress.webui.Ctrl {
         label.textContent = config.name;
 
         const removeBtn = document.createElement("button");
-        removeBtn.className = "btn-close btn-close-white";
+        removeBtn.className = "btn-close";
         removeBtn.setAttribute("aria-label", this._i18n("webexpress.webui:remove", "Remove"));
 
         // directly invoke the action mechanism via action attribute conventions

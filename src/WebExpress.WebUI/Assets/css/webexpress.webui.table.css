@@ -348,8 +348,8 @@
 .wx-table-actions .btn { border: none; }
 
 /* Allow overflow for specific interactive elements */
-.wx-table-cell:where(:has(.wx-smart-edit, .dropdown-menu.show, input, select)),
-.wx-grid-cell:where(:has(.wx-smart-edit, .dropdown-menu.show, input, select)) {
+.wx-table-cell:where(:has(.wx-smart-edit, .dropdown-menu:popover-open, input, select)),
+.wx-grid-cell:where(:has(.wx-smart-edit, .dropdown-menu:popover-open, input, select)) {
     overflow: visible !important;
 }
 

@@ -446,22 +446,6 @@
     background-color: var(--wx-drop-line-color);
 }
 
-/*
-   Ensure Modals are ABOVE the fullscreen editor (Z-Index 2000).
-   WebExpress Modals default to 1055/1060.
-   We force them and their backdrop higher.
-*/
-.wx-addon-modal,
-.wx-prop-modal,
-.modal.fade,
-.modal.show {
-    z-index: 2100 !important;
-}
-
-.modal-backdrop {
-    z-index: 2050 !important;
-}
-
 .wx-addon-tile-list {
     max-height: 400px;
     overflow-y: auto;

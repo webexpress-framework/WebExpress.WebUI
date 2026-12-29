@@ -241,13 +241,13 @@
 
 .wx-sidebar .wx-sidebar-link:hover > .wx-sidebar-options,
 .wx-sidebar .wx-sidebar-link > .wx-sidebar-options:focus-within,
-.wx-sidebar .wx-sidebar-link > .wx-sidebar-options:has(.dropdown-menu.show) {
+.wx-sidebar .wx-sidebar-link > .wx-sidebar-options:has(.dropdown-menu:popover-open) {
     opacity: 1;
 }
 
 /* the row clips its label with overflow:hidden; lift the clip while the menu is
    open so the dropdown can extend past the row bounds */
-.wx-sidebar .wx-sidebar-link:has(.wx-sidebar-options .dropdown-menu.show) {
+.wx-sidebar .wx-sidebar-link:has(.wx-sidebar-options .dropdown-menu:popover-open) {
     overflow: visible;
 }
 

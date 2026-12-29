@@ -13,8 +13,8 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the id property of the form file input control.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<input id=""file"" name=""file"" type=""file"" class=""form-control-file me-2"">")]
-        [InlineData("id", @"<input id=""id"" name=""id"" type=""file"" class=""form-control-file me-2"">")]
+        [InlineData(null, @"<input id=""file"" name=""file"" type=""file"" class=""form-control me-2"">")]
+        [InlineData("id", @"<input id=""id"" name=""id"" type=""file"" class=""form-control me-2"">")]
         public void Id(string id, string expected)
         {
             // arrange
@@ -36,7 +36,7 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the auto id property of the form file input control.
         /// </summary>
         [Theory]
-        [InlineData(@"<input id=""*"" name=""*"" type=""file"" class=""form-control-file me-2"">")]
+        [InlineData(@"<input id=""*"" name=""*"" type=""file"" class=""form-control me-2"">")]
         public void AutoId(string expected)
         {
             // arrange
@@ -58,8 +58,8 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the name property of the form file input control.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<input id=""file"" type=""file"" class=""form-control-file me-2"">")]
-        [InlineData("abc", @"<input id=""file"" name=""abc"" type=""file"" class=""form-control-file me-2"">")]
+        [InlineData(null, @"<input id=""file"" type=""file"" class=""form-control me-2"">")]
+        [InlineData("abc", @"<input id=""file"" name=""abc"" type=""file"" class=""form-control me-2"">")]
         public void Name(string name, string expected)
         {
             // arrange
@@ -82,8 +82,8 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the required property of the form file input control.
         /// </summary>
         [Theory]
-        [InlineData(false, @"<input id=""file"" name=""file"" type=""file"" class=""form-control-file me-2"">")]
-        [InlineData(true, @"<input id=""file"" name=""file"" type=""file"" class=""form-control-file me-2"">")]
+        [InlineData(false, @"<input id=""file"" name=""file"" type=""file"" class=""form-control me-2"">")]
+        [InlineData(true, @"<input id=""file"" name=""file"" type=""file"" class=""form-control me-2"">")]
         public void Required(bool required, string expected)
         {
             // arrange
@@ -106,8 +106,8 @@ namespace WebExpress.WebUI.Test.WebControl
         /// Tests the accept property of the form file input control.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<input id=""file"" name=""file"" type=""file"" class=""form-control-file me-2"">")]
-        [InlineData("image/*", @"<input id=""file"" name=""file"" type=""file"" class=""form-control-file me-2"" accept=""image/*"">")]
+        [InlineData(null, @"<input id=""file"" name=""file"" type=""file"" class=""form-control me-2"">")]
+        [InlineData("image/*", @"<input id=""file"" name=""file"" type=""file"" class=""form-control me-2"" accept=""image/*"">")]
         public void Accept(string accept, string expected)
         {
             // arrange
