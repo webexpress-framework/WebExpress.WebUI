@@ -1351,7 +1351,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
     /**
      * Builds the content of a cell into it, anew only when the cell, its column or what
      * it shows changed, so a control a cell template placed there survives a sort, an
-     * expand or a selection.
+     * expand or a selection. A cell that is being edited in place is left alone until the
+     * edit has ended.
      * @param {HTMLElement} el - The cell element.
      * @param {Object} row - The row.
      * @param {Object} col - The column.
@@ -1371,10 +1372,18 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         if (el._wxCell === cell && el._wxColumn === col && el._wxRow === source && el._wxSignature === signature) {
             return;
         }
-        el._wxCell = cell;
-        el._wxColumn = col;
-        el._wxRow = source;
-        el._wxSignature = signature;
+        const take = () => {
+            el._wxCell = cell;
+            el._wxColumn = col;
+            el._wxRow = source;
+            el._wxSignature = signature;
+        };
+        if (webexpress.webui.SmartEditCtrl?.isEditing(el)) {
+            this._holdCell(el, take, () => this._placeCell(el, row, col, cell, treeCell, firstVisible));
+            return;
+        }
+        el._wxHeld = null;
+        take();
 
         el.replaceChildren();
         if (cell) {
@@ -1410,6 +1419,37 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         if (treeCell) {
             this._injectTreeToggle(el, row);
         }
+    }
+
+    /**
+     * Keeps what arrived for a cell while it is being edited. A cancelled edit shows it, a
+     * saved one keeps the value just entered, which is newer.
+     * @param {HTMLElement} el - The cell element.
+     * @param {Function} take - Takes the content for the one shown.
+     * @param {Function} place - Builds the content into the cell.
+     */
+    _holdCell(el, take, place) {
+        const waiting = !!el._wxHeld;
+        el._wxHeld = { take, place };
+        if (waiting) {
+            return;
+        }
+
+        const Event = webexpress.webui.Event;
+        let saved = false;
+        const onSaved = () => { saved = true; };
+        el.addEventListener(Event.SAVED_EVENT, onSaved);
+        el.addEventListener(Event.END_INLINE_EDIT_EVENT, () => {
+            // the edit announces its end before it is through and its save afterwards
+            Promise.resolve().then(() => {
+                const held = el._wxHeld;
+                el.removeEventListener(Event.SAVED_EVENT, onSaved);
+                el._wxHeld = null;
+                if (held) {
+                    saved ? held.take() : held.place();
+                }
+            });
+        }, { once: true });
     }
 
     /**

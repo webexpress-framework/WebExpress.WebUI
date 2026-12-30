@@ -1,7 +1,8 @@
 /**
  * SmartEditCtrl allows inline editing of the content of a wrapper element.
  * On mouseover, a pen icon appears next to the content.
- * When the pen is clicked, an editor form is displayed to change the value.
+ * When the pen is clicked, an editor form is displayed to change the value. The edit ends by
+ * the buttons of this form only; a click anywhere else leaves it open.
  * The following events are triggered:
  * - webexpress.webui.Event.START_INLINE_EDIT_EVENT: triggered when editing starts.
  * - webexpress.webui.Event.BEFORE_SAVE_EVENT: triggered before a value is saved; cancelable,
@@ -308,23 +309,6 @@ webexpress.webui.SmartEditCtrl = class extends webexpress.webui.Ctrl {
             this._finishEditing(false, element, this._previousValue);
         });
 
-        this._outsideClickHandler = (e) => {
-            if (!element.contains(e.target)) {
-                e.stopPropagation();
-                // a click outside counts as cancel
-                this._finishEditing(false, element, this._previousValue);
-            }
-        };
-
-        setTimeout(() => {
-            // torn down within the tick the edit opened in
-            if (this._destroyed || !this._outsideClickHandler) {
-                return;
-            }
-            document.addEventListener("mousedown", this._outsideClickHandler);
-            document.addEventListener("touchstart", this._outsideClickHandler);
-        }, 0);
-
         const buttonWrapper = document.createElement("div");
         buttonWrapper.className = "form-buttons";
         buttonWrapper.appendChild(btnOk);
@@ -344,7 +328,6 @@ webexpress.webui.SmartEditCtrl = class extends webexpress.webui.Ctrl {
      */
     _finishEditing(save, element, value) {
         const changed = save && JSON.stringify(value ?? null) !== JSON.stringify(this._previousValue ?? null);
-        this._detachOutsideClick();
 
         element.innerHTML = "";
         this._dispatch(webexpress.webui.Event.END_INLINE_EDIT_EVENT, { value: this.value });
@@ -413,25 +396,19 @@ webexpress.webui.SmartEditCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Stops listening for a click outside the editor, which cancels the edit.
+     * Tells whether a value is being edited in an element. An edit ends by its own buttons
+     * only, so a host that draws itself anew asks before it replaces the element.
+     * @param {HTMLElement} element - The element, which may be the edited one itself.
+     * @returns {boolean} True while an edit is open in it.
      */
-    _detachOutsideClick() {
-        if (this._outsideClickHandler) {
-            document.removeEventListener("mousedown", this._outsideClickHandler);
-            document.removeEventListener("touchstart", this._outsideClickHandler);
-            this._outsideClickHandler = null;
-        }
+    static isEditing(element) {
+        return !!element.querySelector(".wx-smart-edit > form");
     }
 
     /**
-     * Releases the document listeners of an open edit. A host that builds the inline
-     * editor itself, rather than through the controller, throws it away on its next
-     * render; without this the listener of an edit that was open at that moment would
-     * keep cancelling edits on a detached element.
+     * Releases the control and the callbacks of its host.
      */
     destroy() {
-        this._destroyed = true;
-        this._detachOutsideClick();
         this.onSave = null;
         this.onCancel = null;
         super.destroy();
@@ -481,7 +458,6 @@ webexpress.webui.SmartEditCtrl = class extends webexpress.webui.Ctrl {
 
         if (decision) {
             this._saving = true;
-            this._detachOutsideClick();
             this._showEditSpinner(element);
             confirmed = await decision;
         }

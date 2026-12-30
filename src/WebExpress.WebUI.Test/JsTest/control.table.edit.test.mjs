@@ -11,12 +11,13 @@ import { loadWebUi } from "./harness.mjs";
 /**
  * Builds a reorderable table of two columns and two rows.
  * @param {object} [host={}] - The dataset of the host.
+ * @param {string[]} [files=[]] - Further scripts to load.
  * @returns {object} The runtime and the control.
  */
-function table(host = {}) {
+function table(host = {}, files = []) {
     const rt = loadWebUi({
         browser: true,
-        extraFiles: ["webexpress.webui.table.js", "webexpress.webui.table.reorderable.js"]
+        extraFiles: ["webexpress.webui.table.js", "webexpress.webui.table.reorderable.js", ...files]
     });
     const element = rt.document.createElement("div");
     Object.assign(element.dataset, host);
@@ -112,4 +113,78 @@ test("a cell whose template brings an editor of its own is left to that editor",
     ctrl._onBodyInput({ target: input });
 
     assert.equal(steve.cells[0].content, "Steve", "the editor reports through its save event instead");
+});
+
+/**
+ * Builds a table whose cells are edited in place, opens the edit of a name and types into it.
+ * @returns {object} The runtime, the control, a way to refresh the rows and one to read a cell.
+ */
+function editing() {
+    const { rt, ctrl } = table({}, ["webexpress.webui.smartedit.js"]);
+    for (const name of ["InputSelectionCtrl", "InputMoveCtrl", "InputCalendarCtrl", "InputDateCtrl", "InputTagCtrl", "InputRatingCtrl", "InputColorCtrl", "InputTrafficLightCtrl", "EditorCtrl"]) {
+        rt.wx[name] ||= class { };
+    }
+
+    const edits = [];
+    rt.wx.TableTemplates.register("inline", (value) => {
+        const host = rt.document.createElement("div");
+        const input = rt.document.createElement("input");
+        input.type = "text";
+        input.value = value;
+        host.appendChild(input);
+        edits.push(new rt.wx.SmartEditCtrl(host));
+        return host;
+    });
+
+    // like a refresh from the server, every call brings row and cell records of its own
+    const refresh = (steve, emma) => {
+        ctrl.setRows([["steve", steve], ["emma", emma]].map(([id, name]) =>
+            ({ id, cells: [{ content: name, text: name, type: "inline" }, { content: "1", text: "1" }], children: [] })));
+        ctrl._store.flush();
+    };
+    const cell = (index) => cellOf(ctrl._rows[index], "col_0");
+
+    refresh("Steve", "Emma");
+    const host = cell(0).querySelector(".wx-smart-edit");
+    const edit = edits.find((x) => x._element === host);
+    edit._startEditing(host);
+    cell(0).querySelector("input").value = "Stanley";
+    // the document of the tests does not let events bubble
+    for (const type of [rt.wx.Event.END_INLINE_EDIT_EVENT, rt.wx.Event.SAVED_EVENT]) {
+        host.addEventListener(type, (event) => host.parentNode.dispatchEvent(event));
+    }
+
+    return { rt, ctrl, refresh, cell, edit, host };
+}
+
+test("a refresh leaves the cell being edited alone and updates the others", async () => {
+    const { rt, refresh, cell } = editing();
+
+    refresh("Steven", "Emily");
+    refresh("Stefan", "Emilia");
+
+    assert.equal(cell(0).querySelector("input").value, "Stanley", "what was typed is still there");
+    assert.equal(cell(1).textContent, "Emilia");
+
+    cell(0).querySelector(".wx-smart-edit-cancel").parentNode.dispatchEvent({ type: "click", preventDefault() { } });
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.wx.SmartEditCtrl.isEditing(cell(0)), false);
+    assert.equal(cell(0).textContent, "Stefan", "a cancelled edit shows what arrived last");
+});
+
+test("a saved edit keeps its value over what arrived before", async () => {
+    const { ctrl, refresh, cell, edit, host } = editing();
+
+    refresh("Steven", "Emma");
+    edit._finishEditing(true, host, "Stanley");
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(cell(0).textContent, "Stanley");
+    ctrl.render();
+    ctrl._store.flush();
+    assert.equal(cell(0).textContent, "Stanley", "drawing the same rows again does not bring the old value back");
+
+    refresh("Stanley Jr.", "Emma");
+    assert.equal(cell(0).textContent, "Stanley Jr.", "the next refresh shows again what the server has");
 });
