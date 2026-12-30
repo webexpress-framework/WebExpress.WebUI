@@ -1,6 +1,8 @@
 /**
  * A button that has to be held down before it counts as clicked.
  * The click reaches the bound actions and listeners only after the hold has completed.
+ * Who cannot hold it - a short key press, a click of assistive technology - presses it twice:
+ * the first press asks for the second one, without a limit of time between them.
  * The following events are triggered:
  * - webexpress.webui.Event.CONFIRM_EVENT
  */
@@ -8,6 +10,7 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
     static DEFAULT_DURATION = 1500;
     static HOLDING_CLASS = "wx-holding";
     static CONFIRMED_CLASS = "wx-confirmed";
+    static ARMED_CLASS = "wx-armed";
     static REPEAT_DELAY = 1500;
 
     /**
@@ -20,6 +23,7 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
         this._timer = null;
         this._repeatTimer = null;
         this._confirming = false;
+        this._pointed = false;
         this._duration = webexpress.webui.HoldButtonCtrl.DEFAULT_DURATION;
         this.duration = element.dataset.duration;
         element.removeAttribute("data-duration");
@@ -50,13 +54,18 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
         this._check.appendChild(this._message);
         element.appendChild(this._check);
 
+        // beside the button rather than in it: what a button contains is read as its name only
+        this._live = document.createElement("span");
+        this._live.className = "visually-hidden";
+        this._live.setAttribute("role", "status");
+
         this._listeners = {
             pointerdown: (e) => this._onPointerDown(e),
             pointermove: (e) => this._onPointerMove(e),
             pointerup: () => this.cancel(),
             pointerleave: () => this.cancel(),
             pointercancel: () => this.cancel(),
-            blur: () => this.cancel(),
+            blur: () => { this.cancel(); this._disarm(); },
             keydown: (e) => this._onKeyDown(e),
             keyup: (e) => this._onKeyUp(e),
             click: (e) => this._guard(e),
@@ -131,10 +140,19 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
+     * Returns whether the button was pressed once and waits for the second press.
+     * @returns {boolean} True until the second press, a hold, or until the focus leaves.
+     */
+    get armed() {
+        return this._element.classList.contains(webexpress.webui.HoldButtonCtrl.ARMED_CLASS);
+    }
+
+    /**
      * Takes the confirmation back, so the button can be held again.
      */
     reset() {
         clearTimeout(this._repeatTimer);
+        this._disarm();
         this._element.classList.remove(webexpress.webui.HoldButtonCtrl.CONFIRMED_CLASS);
         this._message.textContent = "";
         this._element.style.minWidth = "";
@@ -144,7 +162,7 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
      * Starts the hold, unless it is running, completed or the button is disabled.
      */
     start() {
-        if (this._timer !== null || this.confirmed || this._element.disabled || this._element.classList.contains("disabled")) {
+        if (this._timer !== null || this.confirmed || this._isDisabled()) {
             return;
         }
         this._element.style.setProperty("--wx-hold-duration", `${this._duration}ms`);
@@ -174,10 +192,52 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
         }
         this._progress.remove();
         this._check.remove();
+        this._live.remove();
+    }
+
+    /**
+     * Counts a press that is no hold: the first one asks for the second, which confirms.
+     */
+    _press() {
+        if (this.confirmed || this._isDisabled()) {
+            return;
+        }
+        if (this.armed) {
+            this._confirm();
+            return;
+        }
+        const text = this._i18n("webexpress.webui:button.hold.again", "Press again to confirm");
+        this._element.classList.add(webexpress.webui.HoldButtonCtrl.ARMED_CLASS);
+        this._showMessage(text);
+        this._element.after(this._live);
+        this._live.textContent = text;
+    }
+
+    /**
+     * Forgets the first press.
+     */
+    _disarm() {
+        if (!this.armed) {
+            return;
+        }
+        this._element.classList.remove(webexpress.webui.HoldButtonCtrl.ARMED_CLASS);
+        this._message.textContent = "";
+        this._element.style.minWidth = "";
+        this._live.textContent = "";
+        this._live.remove();
+    }
+
+    /**
+     * Tells whether the button must not act.
+     * @returns {boolean} True for a disabled button.
+     */
+    _isDisabled() {
+        return this._element.disabled || this._element.classList.contains("disabled");
     }
 
     _confirm() {
         this._endHold();
+        this._disarm();
         // the click is replayed so bound actions work exactly as on a plain button
         this._confirming = true;
         try {
@@ -196,15 +256,19 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
 
     _showCheck() {
         this._element.classList.add(webexpress.webui.HoldButtonCtrl.CONFIRMED_CLASS);
-        this._message.textContent = this._confirmText;
+        this._showMessage(this._confirmText);
+        if (this._repeatable) {
+            this._repeatTimer = setTimeout(() => this.reset(), webexpress.webui.HoldButtonCtrl.REPEAT_DELAY);
+        }
+    }
+
+    _showMessage(text) {
+        this._message.textContent = text;
         // a text longer than the label would be clipped by the fill's overflow guard
         const style = getComputedStyle(this._element);
         const needed = this._check.offsetWidth + parseFloat(style.paddingLeft || 0) + parseFloat(style.paddingRight || 0);
         if (needed > this._element.offsetWidth) {
             this._element.style.minWidth = `${Math.ceil(needed)}px`;
-        }
-        if (this._repeatable) {
-            this._repeatTimer = setTimeout(() => this.reset(), webexpress.webui.HoldButtonCtrl.REPEAT_DELAY);
         }
     }
 
@@ -214,9 +278,16 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
         }
         e.preventDefault();
         e.stopImmediatePropagation();
+        // a pointer that clicks could have held; a click without one comes from assistive
+        // technology, which has no other way
+        if (e.type === "click" && !this._pointed) {
+            this._press();
+        }
+        this._pointed = false;
     }
 
     _onPointerDown(e) {
+        this._pointed = true;
         if (e.button === 0) {
             this.start();
         }
@@ -234,8 +305,10 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
     }
 
     _onKeyDown(e) {
+        this._pointed = false;
         if (e.key === "Escape") {
             this.cancel();
+            this._disarm();
         } else if (e.key === "Enter" || e.key === " ") {
             // enter would click at once and auto repeat would restart the hold after it confirmed
             e.preventDefault();
@@ -248,7 +321,12 @@ webexpress.webui.HoldButtonCtrl = class extends webexpress.webui.Ctrl {
     _onKeyUp(e) {
         if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
+            // a key let go early was a press; one pressed elsewhere started nothing here
+            const pressed = this._timer !== null;
             this.cancel();
+            if (pressed) {
+                this._press();
+            }
         }
     }
 };

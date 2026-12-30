@@ -24,7 +24,11 @@ The initial state and appearance of the button are defined using standard HTML a
 | `disabled`          | A standard boolean attribute to render the button in a disabled state.             | `<button disabled>...</button>`
 | Element Content     | The label of the button, including icons and images.                               | `<button>Delete</button>`
 
-The hold starts with the primary mouse button, a touch, `Space`, or `Enter`. It aborts on release, on leaving the button, on losing focus, and on `Escape`. A plain click, a double click, and a call of `click()` are swallowed, so a secondary action does not apply to this button. Assistive technology that only sends a click cannot hold the button; offer another way to reach the action where that matters. The hold is a safeguard of the user interface only, so the server has to authorize the action as usual.
+The hold starts with the primary mouse button, a touch, `Space`, or `Enter`. It aborts on release, on leaving the button, on losing focus, and on `Escape`. A plain click and a double click are swallowed, so a secondary action does not apply to this button.
+
+Nobody has to hold the button to use it: a short press of `Space` or `Enter`, a click of assistive technology, and a call of `click()` count as a press. The first press asks for a second one ("Press again to confirm", also read out), and the second confirms. There is no time limit between them; the first press is forgotten when the button loses the focus, on `Escape`, and on `reset()`. This keeps the button within WCAG 2.1.1, which allows no timing for single keystrokes.
+
+The hold is a safeguard of the user interface only, so the server has to authorize the action as usual.
 
 ## Programmatic Control
 
@@ -36,6 +40,7 @@ Once initialized, the button can be controlled programmatically through its cont
 | `confirmText` | Reads or writes the text shown after a completed hold.
 | `repeatable`  | Reads or writes whether the button can be confirmed repeatedly.
 | `confirmed`   | Tells whether the hold has been completed.
+| `armed`       | Tells whether the button was pressed once and waits for the second press.
 | `start()`     | Starts the hold.
 | `cancel()`    | Aborts a running hold.
 | `reset()`     | Takes the confirmation back, so the button can be held again.

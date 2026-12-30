@@ -40,15 +40,25 @@
 
 /* hidden rather than removed, so the button keeps its width; the fill color leaves
    currentColor intact, which the check mark is painted with */
+.wx-button-hold.wx-armed,
 .wx-button-hold.wx-confirmed {
     -webkit-text-fill-color: transparent;
 }
 
+.wx-button-hold.wx-armed > *,
 .wx-button-hold.wx-confirmed > * {
     visibility: hidden;
 }
 
+/* a hold that starts on an armed button still shows its fill */
+.wx-button-hold.wx-armed > .wx-button-hold-progress,
+.wx-button-hold.wx-armed > .wx-button-hold-check,
 .wx-button-hold.wx-confirmed > .wx-button-hold-check {
     visibility: visible;
     -webkit-text-fill-color: currentColor;
+}
+
+/* nothing is confirmed yet */
+.wx-button-hold.wx-armed > .wx-button-hold-check > i {
+    display: none;
 }

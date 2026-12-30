@@ -143,3 +143,78 @@ test("a disabled or destroyed button confirms nothing", (t) => {
 
     assert.equal(seen.confirmed, 0);
 });
+
+test("a short key press asks for a second one, which confirms", (t) => {
+    const { host, ctrl, seen, fire } = setup(t);
+    const press = (key) => {
+        fire("keydown", { key });
+        t.mock.timers.tick(100);
+        fire("keyup", { key });
+    };
+
+    press("Enter");
+    assert.ok(ctrl.armed);
+    assert.equal(seen.clicks, 0);
+    assert.ok(host.textContent.includes("again"));
+
+    t.mock.timers.tick(600000);
+    assert.ok(ctrl.armed, "there is no time limit");
+
+    press(" ");
+    assert.equal(seen.clicks, 1);
+    assert.equal(seen.confirmed, 1);
+    assert.equal(ctrl.armed, false);
+});
+
+test("a click without a pointer counts as a press", (t) => {
+    const { ctrl, seen, fire } = setup(t);
+
+    assert.ok(fire("click").stopped);
+    assert.ok(ctrl.armed);
+    fire("click");
+    assert.equal(seen.confirmed, 1);
+});
+
+test("a click of the pointer never counts as a press", (t) => {
+    const { ctrl, seen, fire } = setup(t);
+
+    for (let i = 0; i < 3; i++) {
+        fire("pointerdown");
+        t.mock.timers.tick(100);
+        fire("pointerup");
+        assert.ok(fire("click").stopped);
+    }
+
+    assert.equal(ctrl.armed, false);
+    assert.equal(seen.confirmed, 0);
+});
+
+test("the first press is forgotten on blur, escape and reset", (t) => {
+    const { ctrl, seen, fire } = setup(t);
+
+    for (const forget of [() => fire("blur"), () => fire("keydown", { key: "Escape" }), () => ctrl.reset()]) {
+        fire("click");
+        assert.ok(ctrl.armed);
+        forget();
+        assert.equal(ctrl.armed, false);
+    }
+
+    assert.equal(seen.confirmed, 0);
+});
+
+test("a key pressed elsewhere and released here is no press", (t) => {
+    const { ctrl, fire } = setup(t);
+
+    fire("keyup", { key: "Enter" });
+
+    assert.equal(ctrl.armed, false);
+});
+
+test("a disabled button takes no press", (t) => {
+    const { host, ctrl, fire } = setup(t);
+
+    host.disabled = true;
+    fire("click");
+
+    assert.equal(ctrl.armed, false);
+});

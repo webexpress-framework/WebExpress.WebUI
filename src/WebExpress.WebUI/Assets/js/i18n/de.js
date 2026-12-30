@@ -282,6 +282,7 @@ webexpress.webui.I18N.register("de", "webexpress.webui", {
     "filelist.file": "Datei",
     "filelist.versions": "Frühere Versionen",
 
+    "button.hold.again": "Zum Bestätigen erneut drücken",
     "button.hold.confirmed": "Bestätigt",
     "button.hold.hint": "Zum Bestätigen gedrückt halten",
 

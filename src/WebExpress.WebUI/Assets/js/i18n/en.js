@@ -282,6 +282,7 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
     "filelist.versions": "Earlier versions",
     "filelist.file": "File",
 
+    "button.hold.again": "Press again to confirm",
     "button.hold.confirmed": "Confirmed",
     "button.hold.hint": "Press and hold to confirm",
 
