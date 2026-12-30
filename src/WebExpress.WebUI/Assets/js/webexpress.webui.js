@@ -2206,7 +2206,8 @@ webexpress.webui.EditorAddOns = new class {
      * @param {string} [definition.bodyClass] - Presentation classes shared by the editable body and reading view.
      * @param {string} [definition.content] - Static HTML content (used if no renderer is provided).
      * @param {string} [definition.description] - Optional description text shown in the picker.
-     * @param {Array<object>} [definition.properties] - Array of property definitions for the settings dialog. A property with `type: "select"` lists its values as `options` of `{ value, label }`.
+     * @param {Array<object>} [definition.properties] - Array of property definitions for the settings dialog. A property with `type: "select"` lists its values as `options` of `{ value, label }`, one with `create(id)` brings its own field.
+     * @param {Function} [definition.upgrade] - Function(data) returning the properties a document of an earlier version stands for today; the settings dialog opens with them.
      * @param {Function} [definition.caption] - Function(data) returning the title of the frame, for an add-on whose configuration tells several of them apart. Falls back to the label.
      * @param {object} [definition.child] - The part a container consists of, added from its frame: the `name` of its add-on, the `label` of the command and `data(count)`, the configuration of the next part.
      * @param {string} [definition.parent] - The add-on this one is a part of; the library does not offer it on its own.

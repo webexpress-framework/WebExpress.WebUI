@@ -160,10 +160,11 @@ test("notes remain visible in ContentCtrl while author instructions stay hidden"
  * Opens the property dialog of an add-on whose entries are found by a search.
  * @param {Array<object>} properties - The properties.
  * @param {object} [data] - The values of an add-on that is in the document already.
+ * @param {object} [members] - Further members of the add-on's definition.
  * @returns {object} The runtime, the plugin and the field of a property by its name.
  */
-function searching(properties, data) {
-    const r = loadEditor({ files: ["editor/addons.js"], addons: { page: { type: "block", properties, renderer: () => "<div></div>" } } });
+function searching(properties, data, members) {
+    const r = loadEditor({ files: ["editor/addons.js"], addons: { page: { type: "block", properties, renderer: () => "<div></div>", ...members } } });
     const plugin = r.plugins.get("addons");
     plugin._currentEditor = r.editor;
     plugin._activeAddonId = null;
@@ -261,4 +262,43 @@ test("an answer that is overtaken by a later search is dropped", async () => {
     waiting[0]([{ value: "old", text: "old" }]);
     await answered();
     assert.deepEqual(Array.from(ctrl("key")._items, x => x.id), ["new"]);
+});
+
+test("a property brings its own field, which is filled and read through its value", () => {
+    const ids = [];
+    const own = document => (id) => {
+        const field = document.createElement("div");
+        field.id = id;
+        ids.push(id);
+        Object.defineProperty(field, "value", { get: () => field.textContent, set: value => field.textContent = value });
+        return field;
+    };
+    const { r, plugin, saved, field } = searching([{ name: "max", type: "number", default: 5 }]);
+
+    // the fields are built with the document of the runtime, which exists from here on
+    r.wx.EditorAddOns.get("page").properties.unshift(
+        { name: "filter", type: "text", default: "a", create: own(r.document) },
+        { name: "tone", type: "color", default: "b", create: own(r.document) });
+    plugin._openPropertyDialog(r.wx.EditorAddOns.get("page"));
+
+    assert.deepEqual(ids, [plugin._propModal.id + "-filter", plugin._propModal.id + "-tone"]);
+    assert.equal(field("filter").value, "a", "a missing value falls back to the default");
+    assert.equal(field("tone").value, "b", "the field decides over the type");
+    field("filter").value = "x and y";
+    plugin._handlePropertySave();
+    assert.deepEqual({ ...saved() }, { filter: "x and y", tone: "b", max: "5" });
+});
+
+test("an add-on shows former properties as those of today and stores them when saved", () => {
+    const properties = [{ name: "filter", type: "text", default: "everything" }];
+    const upgrade = data => ({ filter: data.filter ?? "project = " + data.project });
+    const former = searching(properties, { project: "KB" }, { upgrade });
+
+    assert.equal(former.field("filter").value, "project = KB");
+    assert.deepEqual({ ...former.saved() }, { project: "KB" }, "opening the dialog changes nothing");
+    former.plugin._handlePropertySave();
+    assert.deepEqual({ ...former.saved() }, { filter: "project = KB" });
+
+    const fresh = searching(properties, undefined, { upgrade: () => assert.fail("a new add-on has no former properties") });
+    assert.equal(fresh.field("filter").value, "everything");
 });

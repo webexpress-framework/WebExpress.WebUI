@@ -538,6 +538,8 @@ A widget that shows data builds elements instead of markup: `build: (data) => No
 
 AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion. A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; one that names something of the application declares `type: "search"` (see [Add-on properties](#add-on-properties)); every other `type` becomes an input of that type.
 
+An add-on whose properties changed gives the documents that hold the former ones a way on with `upgrade: (data) => data`. The property dialog opens with what it returns, and the document takes it over when the author saves; until then it keeps what it holds, so the renderer still has to know the former properties.
+
 Three further members concern containers that consist of parts, as the tabs do:
 
 |Member    |Description
@@ -650,3 +652,23 @@ author looks for it and picks it instead of typing its key.
 The document stores the `value` alone. What it names already is shown with the `text` of the
 entry of that value; where the answer has none, because it was deleted or the author may not see
 it, the value is shown as it is and stays, so saving the dialog never loses it.
+
+A property none of these fields suits brings its own with `create`. The function receives the id the
+label points at and returns an element whose `value` the dialog sets when it opens and reads when it
+is saved. `type` stays the field an older version of the editor falls back to.
+
+```javascript
+{
+    name: "filter", label: "Filter", type: "text", default: "",
+    create: (id) => {
+        const field = document.createElement("textarea");
+        field.id = id;
+        field.className = "form-control";
+        return field;
+    }
+}
+```
+
+A field that is a control registers its instance for the returned element
+(`webexpress.webui.Controller.instanceMap`), so that it is destroyed together with the dialog's
+content.

@@ -262,7 +262,9 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         formContainer.innerHTML = "";
 
         const active = this._activeAddonId && webexpress.webui.EditorModel.find(this._currentEditor._state.doc, this._activeAddonId);
-        const values = active?.node.attrs.data ?? {};
+        const stored = active?.node.attrs.data;
+        // the document keeps what it holds until the author saves the dialog
+        const values = (stored && addonDef.upgrade?.(stored)) ?? stored ?? {};
         webexpress.webui.Icon.label(this._propModal.querySelector(".save-prop"), active ? "floppy-disk" : "plus",
             webexpress.webui.I18N.translate(active ? "webexpress.webui:save" : "webexpress.webui:insert"));
 
@@ -280,13 +282,14 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             label.setAttribute("for", inputId);
             // a value the author emptied is a choice, only a missing one falls back to the default
             const value = values[prop.name] ?? prop.default ?? "";
-            if (prop.type === "color") input.dataset.value = value;
+            const color = prop.type === "color" && !prop.create;
+            if (color) input.dataset.value = value;
             else input.value = value;
 
             wrapper.appendChild(label);
             wrapper.appendChild(input);
             formContainer.appendChild(wrapper);
-            if (prop.type === "color") this._propertyColorControls.set(prop.name, new webexpress.webui.InputColorCtrl(input));
+            if (color) this._propertyColorControls.set(prop.name, new webexpress.webui.InputColorCtrl(input));
         });
 
         this._propModal.dataset.addonId = addonDef.id;
@@ -313,12 +316,17 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
      * (by default "true" and "false"). `type: "range"` is a slider between `min` and `max`
      * in steps of `step`, its value shown with `unit`. `type: "search"` is a selection whose
      * entries the property finds itself (`_createSearch`). Color properties
-     * receive a host for InputColorCtrl; remaining types use native input fields.
+     * receive a host for InputColorCtrl; remaining types use native input fields. A property
+     * with `create(id)` brings its own field, which is filled and read through `value`.
      * @param {object} prop - The property definition.
      * @param {string} id - The id the label of the property points at.
      * @returns {HTMLElement} The field element.
      */
     _createPropertyInput: function(prop, id) {
+        if (typeof prop.create === "function") {
+            return prop.create(id);
+        }
+
         if (prop.type === "color") {
             const host = document.createElement("div");
             host.id = id;
