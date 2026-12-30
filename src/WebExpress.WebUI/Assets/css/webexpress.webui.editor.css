@@ -1226,6 +1226,16 @@
 .wx-document-toc { padding: .75rem 1rem; border-radius: var(--wx-border-radius); background: var(--wx-tertiary-bg); color: var(--wx-body-color); }
 .wx-document-toc ol { margin-bottom: 0; }
 
+/* a section that is no pane of a tab control says what it is about by itself: one that was moved
+   out of its tabs, and every section on paper, where nothing can be opened */
+.wx-document-tab[data-title]:not([data-title=""])::before { content: attr(data-title); display: block; margin-bottom: 0.5rem; font-weight: bold; font-size: 1.1em; }
+@media print {
+    .wx-document-tabs > .wx-tab-container > .wx-tab-header { display: none; }
+    .wx-document-tabs > .wx-tab-container > .wx-tab-content { padding: 0 !important; border: 0 !important; }
+    .wx-document-tabs > .wx-tab-container > .wx-tab-content > .tab-pane { display: block !important; opacity: 1; margin-bottom: 1rem; }
+    .wx-document-tabs > .wx-tab-container > .wx-tab-content > .tab-pane::before { content: attr(data-label); display: block; margin-bottom: 0.5rem; font-weight: bold; font-size: 1.1em; break-after: avoid; }
+}
+
 /* the size slider in the bubble of a selected picture */
 .wx-editor-bubble-size {
     display: inline-flex;

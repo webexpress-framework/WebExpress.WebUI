@@ -444,7 +444,8 @@ Each filter object supports the following properties:
 The `I18N` singleton provides internationalization support with module-scoped translation keys. The language
 follows the `lang` attribute the server renders on `<html>` (the request culture, which the user may have chosen
 with `?lang=`), so client texts match the server-rendered page; the browser language is only the fallback when the
-attribute is missing. Format dates and numbers with `I18N.language` rather than `undefined` for the same reason.
+attribute is missing. Format dates and numbers with `I18N.locale`, the language with the region the page names (`en-GB`), rather than
+`undefined` for the same reason.
 
 ### Methods
 

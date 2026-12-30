@@ -141,7 +141,10 @@ webexpress.webui.EditorHtml = class {
             const attrs = { align: style.textAlign, dir: node.getAttribute("dir"), indent: Math.round((parseFloat(style.marginLeft) || 0) / 40), background: options.clipboard ? "" : style.backgroundColor };
             if (["td", "th"].includes(tag)) Object.assign(attrs, { colspan: Number(node.getAttribute("colspan")), rowspan: Number(node.getAttribute("rowspan")), scope: node.getAttribute("scope") });
             if (tag === "ol") attrs.start = Number(node.getAttribute("start"));
-            if (tag === "table") attrs.widths = Array.from(node.querySelectorAll("col")).map(col => parseFloat(col.style.width) || 100);
+            if (tag === "table") {
+                attrs.widths = Array.from(node.querySelectorAll("col")).map(col => parseFloat(col.style.width) || 100);
+                for (const key of ["sortable", "filterable"]) attrs[key] = node.getAttribute("data-" + key) === "true";
+            }
             if (["colgroup", "col"].includes(tag)) return [];
             if (Model.TEXT_BLOCKS.has(tag)) return [Model.node(tag, children.length === 1 && children[0].type === "br" ? [] : children, attrs)];
             if (Model.CONTAINERS.has(tag) && tag !== "doc" && tag !== "addon") return [Model.node(tag, children, attrs)];
@@ -300,6 +303,7 @@ webexpress.webui.EditorView = class {
             for (const key of ["colspan", "rowspan", "scope", "start"]) if (attrs[key]) element.setAttribute(key, attrs[key]);
             if (node.type === "table") {
                 element.className = "table table-striped table-bordered wx-native-table";
+                for (const key of ["sortable", "filterable"]) if (attrs[key]) element.setAttribute("data-" + key, "true");
                 if (!exporting) {
                     element.setAttribute("contenteditable", this.editor?.disabled ? "false" : "true");
                     element.setAttribute("data-wx-editor-owned", "true");
@@ -381,7 +385,8 @@ webexpress.webui.EditorView = class {
             body.appendChild(webexpress.webui.EditorHtml.widget(def, node.attrs.data));
         }
         if (!exporting) {
-            frame.appendChild(this._frameHeader(def?.label || node.attrs.name, node.attrs.inline));
+            // an add-on with a title of its own, such as a tab, is told apart by it
+            frame.appendChild(this._frameHeader(def?.caption?.(node.attrs.data) || def?.label || node.attrs.name, node.attrs.inline));
         }
         if (!exporting && node.attrs.inline) frame.setAttribute("draggable", "true");
         frame.appendChild(body);

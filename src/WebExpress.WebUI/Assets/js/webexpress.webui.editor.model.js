@@ -113,6 +113,8 @@ webexpress.webui.EditorModel = class {
             if (["row", "col"].includes(raw.scope)) a.scope = raw.scope;
         }
         if (type === "table" && Array.isArray(raw.widths)) a.widths = raw.widths.slice(0, 100).map(w => Math.max(30, Math.min(2000, Number(w) || 100)));
+        // written only where they are on, so a table without them is stored as it always was
+        if (type === "table") for (const key of ["sortable", "filterable"]) if (raw[key] === true) a[key] = true;
         if (type === "ol") a.start = Math.max(1, Math.min(100000, Math.floor(Number(raw.start) || 1)));
         if (type === "image") {
             a.src = this.url(raw.src, true);

@@ -34,24 +34,62 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     onContentChange: function(editor) {
         editor.getEditorElement().querySelectorAll(".wx-addon-frame[data-addon-id],.wx-addon-inline-frame[data-addon-id]").forEach(frame => {
             const definition = webexpress.webui.EditorAddOns.get(frame.dataset.addonId);
-            if (!definition?.properties?.length) return;
             const header = Array.from(frame.children).find(child => child.classList.contains("wx-addon-header"));
-            if (!header) return;
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "wx-editor-btn wx-editor-frame-settings";
-            button.dataset.addonCommand = "properties";
-            button.title = webexpress.webui.I18N.translate("webexpress.webui:editor.addon.properties");
-            button.setAttribute("aria-label", button.title);
-            const icon = document.createElement("i");
-            icon.className = webexpress.webui.IconSet.resolve("gear");
-            button.appendChild(icon);
-            button.addEventListener("mousedown", event => { editor._saveCurrentSelection(); event.preventDefault(); });
-            button.addEventListener("click", () => { if (!editor.disabled) this._openSettingsForNode(editor, frame); });
-            // beside the frame options, so the settings cost no line of their own
-            header.insertBefore(button, header.querySelector(".wx-editor-frame-options"));
+            if (!definition || !header) return;
+            if (definition.child) {
+                this._addHeaderButton(editor, header, "add-child", "plus", definition.child.label, () => this._insertChild(editor, frame, definition.child));
+            }
+            if (definition.properties?.length) {
+                this._addHeaderButton(editor, header, "properties", "gear", webexpress.webui.I18N.translate("webexpress.webui:editor.addon.properties"),
+                    () => this._openSettingsForNode(editor, frame));
+            }
         });
     },
+
+    /**
+     * Places a command beside the frame options, so it costs no line of its own.
+     * @param {object} editor - The editor owning the frame.
+     * @param {HTMLElement} header - The header of the frame.
+     * @param {string} command - The name of the command.
+     * @param {string} icon - The icon.
+     * @param {string} label - The localized name.
+     * @param {Function} action - What the command does.
+     */
+    _addHeaderButton: function(editor, header, command, icon, label, action) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "wx-editor-btn wx-editor-frame-settings";
+        button.dataset.addonCommand = command;
+        button.title = label;
+        button.setAttribute("aria-label", button.title);
+        const image = document.createElement("i");
+        image.className = webexpress.webui.IconSet.resolve(icon);
+        button.appendChild(image);
+        button.addEventListener("mousedown", event => { editor._saveCurrentSelection(); event.preventDefault(); });
+        button.addEventListener("click", () => { if (!editor.disabled) action(); });
+        header.insertBefore(button, header.querySelector(".wx-editor-frame-options"));
+    },
+
+    /**
+     * Appends a part to an add-on that consists of parts, such as a tab to the tabs, and puts
+     * the caret into it.
+     * @param {object} editor - The editor owning the frame.
+     * @param {HTMLElement} frame - The frame of the add-on.
+     * @param {object} child - What is added: the `name` of its add-on and its `data` by count.
+     */
+    _insertChild: function(editor, frame, child) {
+        const Model = webexpress.webui.EditorModel;
+        const parent = Model.find(editor._state.doc, editor.nodeId(frame))?.node;
+        if (!parent) return;
+        const parts = parent.children.filter(node => node.type === "addon" && node.attrs.name === child.name);
+        // the paragraph an emptied container is left with makes room for the first part
+        const kept = parts.length ? parent.children : parent.children.filter(node => node.type !== "p" || node.children.length);
+        const node = Model.node("addon", [Model.node("p")], { name: child.name, data: child.data?.(parts.length) ?? {}, inline: false, container: true });
+        editor.updateNode(parent.id, {}, [...kept, node]);
+        const entry = Model.find(editor._state.doc, node.id);
+        if (entry) editor.selection = { anchor: entry.start, focus: entry.start };
+    },
+
     /**
      * Creates the plugin toolbar button.
      * @param {object} editor -The editor instance.

@@ -1400,6 +1400,24 @@ webexpress.webui.I18N = new class {
     }
 
     /**
+     * Returns the language with the region the page names, for dates and numbers: the texts
+     * are the same in the US and in Great Britain, 3/4/2024 is not. A language set against the
+     * page, and a tag Intl does not know, leave the language alone.
+     * @returns {string} The language tag, for example "en-GB".
+     */
+    get locale() {
+        const page = typeof document !== "undefined" ? document.documentElement?.getAttribute("lang") : null;
+        if (page && page.split("-")[0].toLowerCase() === this.language) {
+            try {
+                return Intl.getCanonicalLocales(page)[0];
+            } catch {
+                // the tag is no language Intl could format with
+            }
+        }
+        return this.language;
+    }
+
+    /**
      * Registers translation values for a specific language and module.
      * Ensures existing translations are preserved and extended.
      * @param {string} lang - Language code (e.g. "en")
@@ -2189,6 +2207,9 @@ webexpress.webui.EditorAddOns = new class {
      * @param {string} [definition.content] - Static HTML content (used if no renderer is provided).
      * @param {string} [definition.description] - Optional description text shown in the picker.
      * @param {Array<object>} [definition.properties] - Array of property definitions for the settings dialog. A property with `type: "select"` lists its values as `options` of `{ value, label }`.
+     * @param {Function} [definition.caption] - Function(data) returning the title of the frame, for an add-on whose configuration tells several of them apart. Falls back to the label.
+     * @param {object} [definition.child] - The part a container consists of, added from its frame: the `name` of its add-on, the `label` of the command and `data(count)`, the configuration of the next part.
+     * @param {string} [definition.parent] - The add-on this one is a part of; the library does not offer it on its own.
      * @param {Function} [definition.build] - Function(data) returning the DOM node that shows the properties; preferred to renderer, because nothing has to be escaped.
      * @param {Function} [definition.renderer] - Function(data) returning HTML string based on properties.
      * @returns {this} The registry instance for chaining.

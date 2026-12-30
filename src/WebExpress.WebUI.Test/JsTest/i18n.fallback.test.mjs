@@ -74,3 +74,16 @@ test("slash commands and add-ons label themselves in the page language", () => {
     ];
     assert.deepEqual(texts.filter(text => /^webexpress\.webui:/.test(text || "")), []);
 });
+
+test("the locale is the language with the region of the page", () => {
+    const locale = (lang, language) => {
+        const { wx } = loadWebUi({ rootAttributes: lang ? { lang } : {} });
+        if (language) wx.I18N.setLanguage(language);
+        return [wx.I18N.language, wx.I18N.locale];
+    };
+    assert.deepEqual(locale("en-GB"), ["en", "en-GB"]);
+    assert.deepEqual(locale("de"), ["de", "de"]);
+    assert.deepEqual(locale(null), ["en", "en"], "the browser is the fallback of the language alone");
+    assert.deepEqual(locale("en-GB", "de"), ["de", "de"], "a language set against the page has no region of the page");
+    assert.deepEqual(locale("en-_"), ["en", "en"], "a tag Intl does not know");
+});

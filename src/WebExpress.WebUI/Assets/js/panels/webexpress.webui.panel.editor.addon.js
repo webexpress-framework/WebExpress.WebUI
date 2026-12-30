@@ -23,7 +23,8 @@ webexpress.webui.DialogPanels.register("editor-addon", {
             };
         }
         const state = modal._addonState;
-        state.addons = webexpress.webui.EditorAddOns.getAll() || [];
+        // a part of another add-on is added from the frame of that one
+        state.addons = (webexpress.webui.EditorAddOns.getAll() || []).filter((addon) => !addon.parent);
 
         const root = document.createElement("div");
         root.className = "wx-addon-library";

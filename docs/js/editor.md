@@ -115,6 +115,12 @@ The note add-on inserts an editable block for information that belongs in the pu
 
 The document model stores notes as `note-box` container add-ons. Insertion, editing and removal use the editor history, and loading the stored JSON restores the note content. `ControlContent` displays notes by default with the same background and formatting while removing the editing frame. The `Instruction` setting does not affect notes.
 
+## Tabs
+
+The tabs add-on (`tabs`) holds several sections of which the reader sees one at a time. In the editor the sections stand below each other, each in a frame showing its title, so all of them can be written and read at once. The plus button in the frame of the tabs adds a section, the properties of a section change its title, and the drag handle changes the order. A section (`tab`) is a container like any other: it takes tables, pictures, add-ons and further tabs.
+
+The reading view hands the sections to a [tab control](tab.md). What stands between two sections joins the one before it, and what stands ahead of the first one stays above the tabs. A link to a heading inside a hidden section opens that section, also when the page is opened with it. On paper, and wherever a document is read without a browser (`EditorState.ToPlainText`, `ToHtml`, the conversion to Markdown and PDF), every section appears under its title.
+
 ## Inline Comments
 
 The comment command attaches a plain-text annotation to selected document text. Select existing text and use **Comment** in the selection bubble. The selected text remains editable and keeps its formatting. A comment can span multiple formatted runs and paragraphs. Each text position belongs to at most one comment, so a selection overlapping a different comment must be narrowed before another annotation can be added.
@@ -354,6 +360,8 @@ Copying or cutting a rectangle puts exactly its cells on the clipboard, as a tab
 
 Toolbar availability follows the selected cells within each table. Cell actions are disabled when the selection is outside that table. Merge requires a complete rectangle within one row group. Split requires one cell spanning multiple rows or columns. The table deletion action remains available for its own frame. The background color picker uses `InputColorCtrl`, shows the common selected color and can remove backgrounds from mixed selections.
 
+The two switches at the end of the toolbar decide what the *reader* may do with the table. **Sortable** lets the headings order the rows, **filterable** adds a search field above the table. Both are off by default and stored with the table as `sortable` and `filterable`; a table without them is stored as before. They need no selected cell. See [Content](content.md) for what the reader gets.
+
 ### Editing links
 
 The link dialog adds a destination to the selected text. If the text field is left
@@ -529,6 +537,14 @@ webexpress.webui.EditorAddOns.register("alert-box", {
 A widget that shows data builds elements instead of markup: `build: (data) => Node` takes the place of `renderer`. Its texts are set as `textContent`, so nothing has to be encoded, and it receives the values of the document unchanged.
 
 AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion. A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; every other `type` becomes an input of that type.
+
+Three further members concern containers that consist of parts, as the tabs do:
+
+|Member    |Description
+|----------|-------------
+|`caption` |`(data) => string`, the title of the frame. It tells several frames of the same add-on apart; without it the frame shows the `label`.
+|`child`   |What the container consists of: the `name` of an add-on, the `label` of the command and `data(count)`, the configuration of the next part. The frame shows a button that appends one and puts the caret into it.
+|`parent`  |The add-on this one is a part of. It is left out of the library, because it is added from the frame of its parent.
 
 Semantic containers include Info, Warning, Error and Success. Their bodies support ordinary text editing, paragraphs, formatting and nested content. The `bodyClass` definition supplies presentation classes shared by the editor and reading view, keeping the alert appearance separate from authored text. The former Card Container is no longer offered in the catalog.
 

@@ -18,8 +18,15 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         ["mergeCells", "merge.cells", "table-merge-cells"],
         ["splitCell", "split.cell", "split-cell"],
         ["deleteRow", "delete.row", "del-row"],
-        ["deleteColumn", "delete.col", "del-column"]
+        ["deleteColumn", "delete.col", "del-column"],
+        ["sortable", "sortable", "table-sort"],
+        ["filterable", "filterable", "table-filter"]
     ],
+
+    /**
+     * The commands that switch a property of the whole table and therefore need no cell.
+     */
+    _properties: ["sortable", "filterable"],
 
     /**
      * Keeps navigation and selection listeners tied to the owning editor's lifetime.
@@ -362,7 +369,8 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
             button.innerHTML = '<i class="' + webexpress.webui.IconSet.resolve(icon) + '"></i>';
             button.addEventListener("click", () => {
                 if (button.disabled || editor.disabled) return;
-                this._modifyTable(editor, command);
+                if (this._properties.includes(command)) this._toggleProperty(editor, table, command);
+                else this._modifyTable(editor, command);
             });
             toolbar.appendChild(button);
         });
@@ -396,7 +404,8 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
             if (!toolbar) continue;
             toolbar.querySelectorAll("[data-table-command]").forEach(button => {
                 const command = button.dataset.tableCommand;
-                let enabled = cells.length > 0;
+                const property = this._properties.includes(command);
+                let enabled = property || cells.length > 0;
                 if (command === "mergeCells") enabled = this._canMergeCells(cells);
                 if (command === "splitCell") enabled = cells.length === 1 && (cells[0].colSpan > 1 || cells[0].rowSpan > 1);
                 button.dataset.wxSelectionDisabled = String(!enabled);
@@ -404,6 +413,11 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
                 if (command === "toggleLeftHeader") {
                     const first = Array.from(table.rows).find(row => row.parentElement.tagName !== "THEAD")?.cells[0];
                     const active = first?.tagName === "TH";
+                    button.setAttribute("aria-pressed", String(active));
+                    button.classList.toggle("active", active);
+                }
+                if (property) {
+                    const active = table.getAttribute("data-" + command) === "true";
                     button.setAttribute("aria-pressed", String(active));
                     button.classList.toggle("active", active);
                 }
@@ -775,6 +789,18 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         if (!cells.length) return;
         editor.dispatch({ type: "table", command: action, ids: cells.map(cell => editor.nodeId(cell)), text: webexpress.webui.I18N.translate("webexpress.webui:editor.table.intermediate.header") });
         this._updateTableToolbars(editor);
+    },
+
+    /**
+     * Switches what the reader may do with the table: order it by a column or search in it.
+     * @param {object} editor - Editor instance.
+     * @param {HTMLTableElement} table - The table.
+     * @param {string} property - The property, `sortable` or `filterable`.
+     */
+    _toggleProperty: function(editor, table, property) {
+        const id = editor.nodeId(table);
+        const attrs = webexpress.webui.EditorModel.find(editor._state.doc, id)?.node.attrs;
+        if (attrs) editor.updateNode(id, { [property]: attrs[property] !== true });
     },
 
     /**
