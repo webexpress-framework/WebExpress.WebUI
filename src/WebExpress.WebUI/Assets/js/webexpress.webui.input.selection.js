@@ -899,6 +899,9 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
      * the term, assigns what it finds to `choices`, and the menu shows it as it is. An answer
      * has to name the chosen entry as well, otherwise that one is no longer chosen.
      *
+     * With `multiple` several entries can be chosen: `values` is the list of them, in the order
+     * they were chosen, and `value` joins it with semicolons. Nothing is chosen by itself then.
+     *
      * The events of the parts inside (the filter, the menu, the value of the control) stay
      * inside, so a form or an editor around it hears of nothing but the choice.
      * @param {object} [options] - The settings.
@@ -913,6 +916,7 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
      * @param {boolean} [options.stickySelection] - True to keep the user from removing the chosen
      * entry, false to allow it; left out, a choice without a value decides.
      * @param {Function} [options.search] - Called with the term of the filter whenever it changes.
+     * @param {boolean} [options.multiple] - True to let the user choose several entries.
      * @returns {HTMLElement} The element.
      */
     static create(options = {}) {
@@ -927,6 +931,9 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
         if (options.label) {
             host.setAttribute("aria-label", options.label);
         }
+        if (options.multiple) {
+            host.dataset.multiselection = "true";
+        }
 
         const ctrl = new webexpress.webui.InputSelectionCtrl(host);
         webexpress.webui.Controller.instanceMap.set(host, ctrl);
@@ -936,17 +943,19 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
         let silent = false;
 
         const write = (value) => {
-            const text = value === null || value === undefined ? "" : String(value);
-            const known = choices.some((choice) => choice.value === text);
-            const fallback = options.stickySelection === undefined && ctrl.stickySelection ? choices.find((choice) => !choice.disabled)?.value : "";
-            const next = known ? text : (fallback ?? "");
+            // a single value is taken as it is: only the joined list of several is split
+            const wanted = Array.isArray(value) ? value : options.multiple ? String(value ?? "").split(";") : [value ?? ""];
+            const next = wanted.map(String).filter((text) => text !== "" && choices.some((choice) => choice.value === text));
+            if (next.length === 0 && options.stickySelection === undefined && ctrl.stickySelection) {
+                next.push(...choices.filter((choice) => !choice.disabled && choice.value !== "").slice(0, 1).map((choice) => choice.value));
+            }
             silent = true;
-            ctrl.value = next === "" ? [] : [next];
+            ctrl.value = next;
             silent = false;
         };
 
         const offer = (list) => {
-            const current = ctrl.value[0] ?? "";
+            const current = [...ctrl.value];
             choices = (list || []).map((choice) => typeof choice === "object" && choice !== null
                 ? { ...choice, value: String(choice.value ?? ""), text: String(choice.text ?? choice.label ?? choice.value ?? "") }
                 : { value: String(choice), text: String(choice) });
@@ -973,13 +982,14 @@ webexpress.webui.InputSelectionCtrl = class extends webexpress.webui.MenuCtrl {
                 items.push(...entries);
             });
             ctrl._placeholder = empty?.text || placeholder;
-            ctrl._stickySelection = options.stickySelection ?? !empty;
+            ctrl._stickySelection = options.stickySelection ?? (!empty && !options.multiple);
             ctrl.options = items;
             write(current);
         };
 
         Object.defineProperties(host, {
-            value: { configurable: true, get: () => ctrl.value[0] ?? "", set: write },
+            value: { configurable: true, get: () => options.multiple ? ctrl.value.join(";") : ctrl.value[0] ?? "", set: write },
+            values: { configurable: true, get: () => [...ctrl.value], set: write },
             choices: { configurable: true, get: () => choices, set: offer },
             disabled: { configurable: true, get: () => ctrl.disabled, set: (flag) => { ctrl.disabled = !!flag; } }
         });

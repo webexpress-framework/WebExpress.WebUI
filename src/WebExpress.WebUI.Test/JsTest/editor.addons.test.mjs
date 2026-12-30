@@ -155,3 +155,110 @@ test("notes remain visible in ContentCtrl while author instructions stay hidden"
     content.destroy();
     r.editor.destroy();
 });
+
+/**
+ * Opens the property dialog of an add-on whose entries are found by a search.
+ * @param {Array<object>} properties - The properties.
+ * @param {object} [data] - The values of an add-on that is in the document already.
+ * @returns {object} The runtime, the plugin and the field of a property by its name.
+ */
+function searching(properties, data) {
+    const r = loadEditor({ files: ["editor/addons.js"], addons: { page: { type: "block", properties, renderer: () => "<div></div>" } } });
+    const plugin = r.plugins.get("addons");
+    plugin._currentEditor = r.editor;
+    plugin._activeAddonId = null;
+    if (data) {
+        const node = r.wx.EditorModel.node("addon", [], { name: "page", container: false, data });
+        r.editor.dispatch({ type: "insertNodes", nodes: [node] });
+        plugin._activeAddonId = node.id;
+    }
+    plugin._openPropertyDialog(r.wx.EditorAddOns.get("page"));
+    const saved = () => r.wx.EditorModel.entries(r.editor._state.doc).find(e => e.node.type === "addon").node.attrs.data;
+    return { r, plugin, saved, field: name => plugin._propModal.querySelector(`[data-prop-name="${name}"]`), ctrl: name => r.wx.Controller.instanceMap.get(plugin._propModal.querySelector(`[data-prop-name="${name}"]`)) };
+}
+/** Waits for the answers of the searches under way. */
+const answered = () => new Promise(resolve => setImmediate(resolve));
+
+test("a search property offers what it finds and stores the value, not the name", async () => {
+    const asked = [];
+    const pages = [{ value: "KB-1", text: "KB-1 First" }, { value: "KB-2", text: "KB-2 Second" }];
+    const { r, plugin, saved, field, ctrl } = searching([{ name: "key", type: "search", placeholder: "Search", search: async (term) => { asked.push(term); return pages.filter(x => x.text.includes(term)); } }]);
+
+    await answered();
+    assert.deepEqual(asked, [""], "the first entries are there before anything is typed");
+    assert.deepEqual(Array.from(ctrl("key")._items, x => x.id), ["KB-1", "KB-2"]);
+    assert.equal(ctrl("key")._selection.textContent, "Search");
+
+    ctrl("key")._filterInput.value = "Second";
+    ctrl("key")._dispatch(r.wx.Event.CHANGE_FILTER_EVENT, { filter: "Second" });
+    r.flush();
+    await answered();
+    assert.deepEqual(asked, ["", "Second"]);
+    assert.deepEqual(Array.from(ctrl("key")._items, x => x.id), ["KB-2"]);
+
+    ctrl("key").value = ["KB-2"];
+    assert.equal(field("key").value, "KB-2");
+    plugin._handlePropertySave();
+    assert.equal(saved().key, "KB-2");
+});
+
+test("a search property names a stored value and keeps one that is not found", async () => {
+    const properties = [{ name: "key", type: "search", search: async () => [{ value: "KB-1", text: "KB-1 First" }] }];
+    const known = searching(properties, { key: "KB-1" });
+    assert.equal(known.ctrl("key")._selection.textContent, "KB-1", "until the answer is there the value stands for itself");
+    await answered();
+    assert.equal(known.ctrl("key")._selection.textContent, "KB-1 First");
+
+    const gone = searching(properties, { key: "OLD-9" });
+    await answered();
+    assert.equal(gone.ctrl("key")._selection.textContent, "OLD-9");
+    gone.plugin._handlePropertySave();
+    assert.equal(gone.saved().key, "OLD-9");
+
+    const broken = searching([{ name: "key", type: "search", search: async () => { throw new Error("offline"); } }], { key: "KB-1" });
+    const warn = console.warn;
+    console.warn = () => {};
+    await answered();
+    console.warn = warn;
+    broken.plugin._handlePropertySave();
+    assert.equal(broken.saved().key, "KB-1", "a search that fails loses nothing");
+});
+
+test("a search property knows the other fields and is asked anew when its menu opens", async () => {
+    const asked = [];
+    const { r, field } = searching([
+        { name: "class", type: "search", search: (term, context) => { asked.push([context.data.workspace, Array.from(context.values)]); return []; } },
+        { name: "workspace", type: "text", default: "KB" }
+    ], { class: "Page" });
+
+    await answered();
+    assert.deepEqual(asked, [["KB", ["Page"]]], "the field after it is there already");
+    field("workspace").value = "OPS";
+    field("class").dispatchEvent({ type: r.wx.Event.DROPDOWN_SHOW_EVENT, stopPropagation() {} });
+    await answered();
+    assert.deepEqual(asked[1], ["OPS", ["Page"]]);
+});
+
+test("a search property for several values reads and writes them with its separator", async () => {
+    const properties = [{ name: "columns", type: "search", multiple: true, separator: ",", search: async () => [{ value: "Key", text: "Key" }, { value: "Owner", text: "Responsible" }] }];
+    const { plugin, saved, ctrl } = searching(properties, { columns: "Owner, Nonsense" });
+
+    await answered();
+    assert.deepEqual(Array.from(ctrl("columns")._selection.querySelectorAll(".wx-chip"), x => x.textContent), ["Responsible", "Nonsense"]);
+    ctrl("columns").value = [...ctrl("columns").value, "Key"];
+    plugin._handlePropertySave();
+    assert.equal(saved().columns, "Owner,Nonsense,Key");
+});
+
+test("an answer that is overtaken by a later search is dropped", async () => {
+    const waiting = [];
+    const { r, field, ctrl } = searching([{ name: "key", type: "search", search: () => new Promise(resolve => waiting.push(resolve)) }]);
+
+    await answered();
+    field("key").dispatchEvent({ type: r.wx.Event.DROPDOWN_SHOW_EVENT, stopPropagation() {} });
+    await answered();
+    waiting[1]([{ value: "new", text: "new" }]);
+    waiting[0]([{ value: "old", text: "old" }]);
+    await answered();
+    assert.deepEqual(Array.from(ctrl("key")._items, x => x.id), ["new"]);
+});

@@ -536,7 +536,7 @@ webexpress.webui.EditorAddOns.register("alert-box", {
 
 A widget that shows data builds elements instead of markup: `build: (data) => Node` takes the place of `renderer`. Its texts are set as `textContent`, so nothing has to be encoded, and it receives the values of the document unchanged.
 
-AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion. A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; every other `type` becomes an input of that type.
+AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion. A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; one that names something of the application declares `type: "search"` (see [Add-on properties](#add-on-properties)); every other `type` becomes an input of that type.
 
 Three further members concern containers that consist of parts, as the tabs do:
 
@@ -624,5 +624,29 @@ The editor includes comment removal in its existing document editing permission.
 ## Add-on properties
 
 Besides the native input types, a property of an add-on may be a `select` (with `options` of
-`{ value, label }`), a `color`, or a `switch`: a yes-or-no value stored as `on` and `off`,
-by default `"true"` and `"false"`. The property dialog shows the icon of its add-on.
+`{ value, label }`), a `color`, a `search`, or a `switch`: a yes-or-no value stored as `on` and
+`off`, by default `"true"` and `"false"`. The property dialog shows the icon of its add-on.
+
+A property that names something of the application - a page, a project - is a `search`: the
+author looks for it and picks it instead of typing its key.
+
+```javascript
+{
+    name: "key", label: "Page", type: "search", placeholder: "Search a page",
+    search: async (term, { values, data }) => {
+        const answer = await fetch(`/api/pages?q=${encodeURIComponent(term)}&project=${data.project}`);
+        return (await answer.json()).map((page) => ({ value: page.key, text: page.title, image: page.icon }));
+    }
+}
+```
+
+|Member        |Description
+|--------------|-------------
+|`search`      |`(term, context)`, returns the entries as `{ value, text, icon, image, group }` or a promise of them. It is asked with an empty term when the dialog opens and each time the menu does, and while the author types. `context.values` lists what is chosen, `context.data` holds the values of all fields of the dialog, so that an entry can depend on another field.
+|`placeholder` |The text shown while nothing is chosen; it can say what that means, such as *All projects*.
+|`multiple`    |`true` to choose several entries, in the order they are chosen.
+|`separator`   |What separates several values in the document, a semicolon by default.
+
+The document stores the `value` alone. What it names already is shown with the `text` of the
+entry of that value; where the answer has none, because it was deleted or the author may not see
+it, the value is shown as it is and stays, so saving the dialog never loses it.

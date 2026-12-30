@@ -311,7 +311,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
      * searchable selection. A yes-or-no
      * property declares `type: "switch"` and may name its two values as `on` and `off`
      * (by default "true" and "false"). `type: "range"` is a slider between `min` and `max`
-     * in steps of `step`, its value shown with `unit`. Color properties
+     * in steps of `step`, its value shown with `unit`. `type: "search"` is a selection whose
+     * entries the property finds itself (`_createSearch`). Color properties
      * receive a host for InputColorCtrl; remaining types use native input fields.
      * @param {object} prop - The property definition.
      * @param {string} id - The id the label of the property points at.
@@ -327,6 +328,10 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             return webexpress.webui.InputSelectionCtrl.create({ id: id, choices: prop.options });
         }
 
+        if (prop.type === "search") {
+            return this._createSearch(prop, id);
+        }
+
         if (prop.type === "range") {
             return this._createRange(prop, id);
         }
@@ -340,6 +345,73 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         input.className = "form-control";
         input.type = prop.type || "text";
         return input;
+    },
+
+    /**
+     * Builds a selection whose entries are found elsewhere, usually by the server, so an author
+     * picks what a property names instead of typing its key. The property declares
+     * `search(term, context)`, which answers the entries as `{ value, text, icon, image, group }`
+     * or a promise of them; the context names what is chosen as `values` and what the other
+     * fields of the dialog say as `data`, by which an entry can depend on another field.
+     *
+     * The document may name something that is not found any more, or that the author may not
+     * see. Such a value stays chosen under its own name, so that opening the dialog and saving
+     * it never loses it.
+     * @param {object} prop - The property definition with `search`, `placeholder` and, for a
+     * list, `multiple` and the `separator` its values are stored with (a semicolon by default).
+     * @param {string} id - The id the label of the property points at.
+     * @returns {HTMLElement} The field element.
+     */
+    _createSearch: function(prop, id) {
+        const separator = prop.separator ?? ";";
+        let term = "";
+        let round = 0;
+        let timer = null;
+
+        const offer = (found) => {
+            const known = new Map(field.choices.map(choice => [choice.value, choice]));
+            const missing = field.values.filter(value => !found.some(choice => String(choice.value) === value));
+            field.choices = [...missing.map(value => known.get(value)), ...found];
+        };
+        const find = async () => {
+            const current = ++round;
+            clearTimeout(timer);
+            let found = [];
+            try {
+                found = await prop.search(term, { values: field.values, data: this._propertyValues() }) || [];
+            } catch (error) {
+                console.warn("The entries of the property " + prop.name + " could not be read.", error);
+            }
+            // an answer that was overtaken by a later question belongs to another term
+            if (current === round) offer(found);
+        };
+        const field = webexpress.webui.InputSelectionCtrl.create({
+            id: id,
+            placeholder: prop.placeholder,
+            multiple: prop.multiple === true,
+            stickySelection: false,
+            search: value => {
+                term = value;
+                clearTimeout(timer);
+                timer = setTimeout(find, 200);
+            }
+        });
+        // another field may have changed what is offered since the menu was open last
+        field.addEventListener(webexpress.webui.Event.DROPDOWN_SHOW_EVENT, find);
+
+        Object.defineProperty(field, "value", {
+            get: () => field.values.join(separator),
+            set: value => {
+                const text = String(value ?? "");
+                const values = (prop.multiple ? text.split(separator) : [text]).map(x => x.trim()).filter(Boolean);
+                field.choices = values.map(x => ({ value: x, text: x }));
+                field.values = values;
+                // the names follow, once the fields the search may depend on are there too
+                Promise.resolve().then(find);
+            }
+        });
+
+        return field;
     },
 
     /**
@@ -404,17 +476,26 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     },
 
     /**
+     * Returns what the fields of the property dialog say.
+     * @returns {object} The values by the name of their property.
+     */
+    _propertyValues: function() {
+        const data = {};
+
+        this._propModal.querySelectorAll("[data-prop-name]").forEach(input => {
+            data[input.dataset.propName] = this._propertyColorControls.get(input.dataset.propName)?.value ?? input.value;
+        });
+
+        return data;
+    },
+
+    /**
      * Saves properties from the dialog and updates or inserts the add-on.
      */
     _handlePropertySave: function() {
         const addonId = this._propModal.dataset.addonId;
         const addonDef = webexpress.webui.EditorAddOns.get(addonId);
-        const inputs = this._propModal.querySelectorAll("[data-prop-name]");
-        const data = {};
-
-        inputs.forEach(input => {
-            data[input.dataset.propName] = this._propertyColorControls.get(input.dataset.propName)?.value ?? input.value;
-        });
+        const data = this._propertyValues();
 
         if (this._activeAddonId) {
             this._currentEditor.updateNode(this._activeAddonId, { data });

@@ -20,7 +20,7 @@ export function loadEditor(options = {}) {
     document.execCommand = () => { throw new Error("Native editing commands are forbidden"); };
     const wx = {
         Controller: { registerClass(name, cls) { classes.set(name, cls); }, getInstanceByElement(element) { return instances.get(element); }, classRegistry: classes, instanceMap: instances },
-        Event: { CHANGE_VALUE_EVENT: "wx-change-value" }, I18N: { translate: key => key }, IconSet: { resolve: key => key },
+        Event: { CHANGE_VALUE_EVENT: "wx-change-value", CHANGE_FILTER_EVENT: "wx-change-filter", DROPDOWN_SHOW_EVENT: "wx-dropdown-show", DROPDOWN_HIDDEN_EVENT: "wx-dropdown-hidden" }, I18N: { translate: key => key }, IconSet: { resolve: key => key },
         EditorPlugins: { register(name, order, plugin) { plugins.set(name, plugin); }, getAll: () => [...plugins.values()] },
         EditorAddOns: { register(id, definition) { addons.set(id, { ...definition, id }); }, get: id => addons.get(id) },
         EditorShortcuts: { getAll: () => [], register() {} },

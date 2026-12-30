@@ -256,3 +256,20 @@ test("create with search hands on the term and shows the answer unfiltered", () 
     assert.deepEqual(terms, ["room", ""]);
     assert.deepEqual(heard, [], "a search is no choice");
 });
+
+test("create with multiple chooses several entries in their order and none by itself", () => {
+    const { element, heard, ctrl } = choice({ choices: ["a", "b", "c"], multiple: true });
+
+    assert.equal(element.value, "", "nothing is chosen by itself");
+    pick(ctrl, "c");
+    pick(ctrl, "a");
+    assert.equal(element.value, "c;a");
+    assert.deepEqual([...element.values], ["c", "a"]);
+    assert.equal(heard.length, 2);
+
+    element.value = "b;gone;a";
+    assert.deepEqual([...element.values], ["b", "a"], "what no choice names is left out");
+    element.choices = ["a", "b"];
+    assert.equal(element.value, "b;a", "new choices keep what is chosen");
+    assert.equal(ctrl._selection.querySelectorAll(".wx-chip-remove").length, 2);
+});
