@@ -25,6 +25,10 @@ namespace WebExpress.WebUI.WebPdf
     /// each cell breaking onto the following pages on its own.
     /// </para>
     /// <para>
+    /// A page has a size of its own, because an orientation may turn the pages of a part of the
+    /// document; whatever depends on the size asks the page the cursor stands on.
+    /// </para>
+    /// <para>
     /// Coordinates run from the top of the page downwards while laying out, as they do in a
     /// browser, and are turned into the bottom-up coordinates of PDF only when an instruction
     /// is written.
@@ -51,12 +55,12 @@ namespace WebExpress.WebUI.WebPdf
         private readonly PdfDocument _document;
         private readonly Resources _resources;
         private readonly bool _measuring;
-        private readonly float _pageHeight;
         private readonly float _top;
-        private readonly float _bottom;
         private readonly List<Page> _pages = [];
         private readonly List<OutlineEntry> _outline = [];
 
+        private PdfPageSize _size;
+        private PdfPageSize? _return;
         private int _page;
         private float _y;
         private Marker _marker;
@@ -100,10 +104,9 @@ namespace WebExpress.WebUI.WebPdf
             _document = document;
             _resources = resources;
             _measuring = measuring;
-            _pageHeight = document.PageSize.Height;
+            _size = document.PageSize;
             _top = measuring ? 0 : document.Margin.Top;
-            _bottom = measuring ? float.MaxValue : document.PageSize.Height - document.Margin.Bottom;
-            _pages.Add(new Page());
+            _pages.Add(new Page(_size));
             _y = _top;
         }
 
@@ -112,12 +115,39 @@ namespace WebExpress.WebUI.WebPdf
         /// </summary>
         public void Run()
         {
-            var left = _document.Margin.Left;
-            var width = Math.Max(1, _document.PageSize.Width - _document.Margin.Left - _document.Margin.Right);
+            LayoutBlocks(_document.Elements, _document.Margin.Left, ContentWidth(_size));
+            DrawRunningText(_document.Header, true);
+            DrawRunningText(_document.Footer, false);
+        }
 
-            LayoutBlocks(_document.Elements, left, width);
-            DrawRunningText(_document.Header, true, left, width);
-            DrawRunningText(_document.Footer, false, left, width);
+        /// <summary>
+        /// Returns the height of the current page.
+        /// </summary>
+        private float PageHeight => _pages[_page].Size.Height;
+
+        /// <summary>
+        /// Returns where the content of the current page ends.
+        /// </summary>
+        private float Bottom => BottomOf(_page);
+
+        /// <summary>
+        /// Returns where the content of a page ends.
+        /// </summary>
+        /// <param name="page">The index of the page.</param>
+        /// <returns>The distance from the top of the page.</returns>
+        private float BottomOf(int page)
+        {
+            return _measuring ? float.MaxValue : _pages[page].Size.Height - _document.Margin.Bottom;
+        }
+
+        /// <summary>
+        /// Returns the width between the margins of a page.
+        /// </summary>
+        /// <param name="size">The size of the page.</param>
+        /// <returns>The width in points.</returns>
+        private float ContentWidth(PdfPageSize size)
+        {
+            return Math.Max(1, size.Width - _document.Margin.Left - _document.Margin.Right);
         }
 
         /// <summary>
@@ -145,6 +175,11 @@ namespace WebExpress.WebUI.WebPdf
             for (var i = 0; i < sequence.Count; i++)
             {
                 var block = sequence[i];
+
+                if (_return is PdfPageSize size && block is not PdfBlockElementOrientation)
+                {
+                    Turn(size);
+                }
 
                 if (i > 0 && !AtPageTop)
                 {
@@ -208,6 +243,9 @@ namespace WebExpress.WebUI.WebPdf
                     {
                         NewPage();
                     }
+                    break;
+                case PdfBlockElementOrientation orientation:
+                    LayoutOrientation(orientation, x, width);
                     break;
                 case PdfBlockElementContainer container:
                     LayoutBlocks(container.Content, x, width);
@@ -308,6 +346,60 @@ namespace WebExpress.WebUI.WebPdf
         }
 
         /// <summary>
+        /// Lays out blocks on pages of their own orientation. The page after them is turned back
+        /// only when something follows, so a document that ends with them has no empty page.
+        /// </summary>
+        /// <param name="orientation">The blocks.</param>
+        /// <param name="x">The left edge.</param>
+        /// <param name="width">The available width.</param>
+        private void LayoutOrientation(PdfBlockElementOrientation orientation, float x, float width)
+        {
+            var spansPage = Math.Abs(x - _document.Margin.Left) < 0.01f && Math.Abs(width - ContentWidth(_size)) < 0.01f;
+
+            // turned back already, only not on a page yet
+            spansPage |= _return is PdfPageSize outside && Math.Abs(width - ContentWidth(outside)) < 0.01f;
+
+            if (_measuring || !spansPage || !orientation.Content.Any())
+            {
+                LayoutBlocks(orientation.Content, x, width);
+                return;
+            }
+
+            var before = _return ?? _size;
+            var size = orientation.Landscape ? _document.PageSize.Landscape() : _document.PageSize.Portrait();
+
+            _return = null;
+
+            if (size.Width != _size.Width)
+            {
+                Turn(size);
+            }
+
+            LayoutBlocks(orientation.Content, _document.Margin.Left, ContentWidth(size));
+
+            _return = before.Width == size.Width ? null : before;
+        }
+
+        /// <summary>
+        /// Continues on a page of another orientation. An empty page is turned itself.
+        /// </summary>
+        /// <param name="size">The size of the page and of the ones after it.</param>
+        private void Turn(PdfPageSize size)
+        {
+            _return = null;
+            _size = size;
+
+            if (AtPageTop)
+            {
+                _pages[_page].Size = size;
+            }
+            else
+            {
+                NewPage();
+            }
+        }
+
+        /// <summary>
         /// Moves the cursor to the top of the next page, creating it when needed. The page may
         /// already exist when a neighbouring table cell has broken onto it before.
         /// </summary>
@@ -317,7 +409,7 @@ namespace WebExpress.WebUI.WebPdf
 
             if (_page >= _pages.Count)
             {
-                _pages.Add(new Page());
+                _pages.Add(new Page(_size));
             }
 
             _y = _top;
@@ -331,7 +423,7 @@ namespace WebExpress.WebUI.WebPdf
         /// <param name="height">The height that should fit.</param>
         private void EnsureSpace(float height)
         {
-            if (!_measuring && _y + height > _bottom && !AtPageTop)
+            if (!_measuring && _y + height > Bottom && !AtPageTop)
             {
                 NewPage();
             }
@@ -369,13 +461,13 @@ namespace WebExpress.WebUI.WebPdf
                 : FontSize * LineHeight * 2;
 
             // capped so heading and lead always fit on a fresh page together
-            EnsureSpace(first + Math.Min(lead, _bottom - _top - first));
+            EnsureSpace(first + Math.Min(lead, Bottom - _top - first));
 
             var title = string.Concat(Resolve(heading.Content).Select(x => x.PlainText)).Trim();
 
             if (!_measuring && _document.Outline && !string.IsNullOrEmpty(title))
             {
-                _outline.Add(new OutlineEntry(title, heading.Level, _page, _pageHeight - _y));
+                _outline.Add(new OutlineEntry(title, heading.Level, _page, PageHeight - _y));
             }
 
             DrawLines(lines, x, width, heading.Align ?? _align);
@@ -665,13 +757,13 @@ namespace WebExpress.WebUI.WebPdf
             {
                 var height = MeasureRow(row, widths, padX, padY);
 
-                if (!_measuring && !AtPageTop && _y + height > _bottom)
+                if (!_measuring && !AtPageTop && _y + height > Bottom)
                 {
                     NewPage();
 
                     var headerHeight = header.Sum(h => MeasureRow(h, widths, padX, padY));
 
-                    if (!row.Header && header.Count > 0 && headerHeight + height <= _bottom - _top)
+                    if (!row.Header && header.Count > 0 && headerHeight + height <= Bottom - _top)
                     {
                         foreach (var repeated in header)
                         {
@@ -929,10 +1021,10 @@ namespace WebExpress.WebUI.WebPdf
                 w = width;
             }
 
-            if (!_measuring && h > _bottom - _top)
+            if (!_measuring && h > Bottom - _top)
             {
-                w *= (_bottom - _top) / h;
-                h = _bottom - _top;
+                w *= (Bottom - _top) / h;
+                h = Bottom - _top;
             }
 
             EnsureSpace(h);
@@ -947,7 +1039,7 @@ namespace WebExpress.WebUI.WebPdf
             if (!_measuring)
             {
                 var name = _resources.Register(image);
-                _pages[_page].Foreground.Append($"q {F(w)} 0 0 {F(h)} {F(left)} {F(_pageHeight - _y - h)} cm /{name} Do Q\n");
+                _pages[_page].Foreground.Append($"q {F(w)} 0 0 {F(h)} {F(left)} {F(PageHeight - _y - h)} cm /{name} Do Q\n");
             }
 
             DrawMarker(_page, _y + Math.Min(h, FontSize) * PdfFont.Ascent);
@@ -959,9 +1051,7 @@ namespace WebExpress.WebUI.WebPdf
         /// </summary>
         /// <param name="template">The text with its placeholders, or null.</param>
         /// <param name="isHeader">Whether the text is set in the top margin.</param>
-        /// <param name="x">The left edge.</param>
-        /// <param name="width">The content width.</param>
-        private void DrawRunningText(string template, bool isHeader, float x, float width)
+        private void DrawRunningText(string template, bool isHeader)
         {
             if (string.IsNullOrWhiteSpace(template) || _measuring)
             {
@@ -970,9 +1060,6 @@ namespace WebExpress.WebUI.WebPdf
 
             var size = FontSize * 0.8f;
             var face = PdfFont.Resolve(_document.FontFamily, false, false);
-            var baseline = isHeader
-                ? _document.Margin.Top / 2 + size * PdfFont.Ascent / 2
-                : _pageHeight - _document.Margin.Bottom / 2 + size * PdfFont.Ascent / 2;
 
             for (var i = 0; i < _pages.Count; i++)
             {
@@ -982,7 +1069,12 @@ namespace WebExpress.WebUI.WebPdf
                 var textWidth = PdfFont.Measure(face, text, size);
 
                 _page = i;
-                DrawText(x + (width - textWidth) / 2, baseline, face, size, MutedColor, text);
+
+                var baseline = isHeader
+                    ? _document.Margin.Top / 2 + size * PdfFont.Ascent / 2
+                    : PageHeight - _document.Margin.Bottom / 2 + size * PdfFont.Ascent / 2;
+
+                DrawText(_document.Margin.Left + (ContentWidth(_pages[i].Size) - textWidth) / 2, baseline, face, size, MutedColor, text);
             }
         }
 
@@ -1434,7 +1526,7 @@ namespace WebExpress.WebUI.WebPdf
 
             foreach (var (start, end, size, link) in Spans(placed, p => IsLinkable(p.Style.Link) ? p.Style.Link : null))
             {
-                page.Links.Add(new LinkArea(start, _pageHeight - baseline - size * PdfFont.Descent, end - start, size * (PdfFont.Ascent + PdfFont.Descent), (string)link));
+                page.Links.Add(new LinkArea(start, PageHeight - baseline - size * PdfFont.Descent, end - start, size * (PdfFont.Ascent + PdfFont.Descent), (string)link));
             }
         }
 
@@ -1588,9 +1680,9 @@ namespace WebExpress.WebUI.WebPdf
             {
                 var page = _pages[_page].Foreground;
                 page.Append($"{Rgb(color, true)} {F(Math.Max(0.8f, side * 0.14f))} w 1 J 1 j ");
-                page.Append($"{F(x + side * 0.2f)} {F(_pageHeight - (top + side * 0.52f))} m ");
-                page.Append($"{F(x + side * 0.42f)} {F(_pageHeight - (top + side * 0.75f))} l ");
-                page.Append($"{F(x + side * 0.82f)} {F(_pageHeight - (top + side * 0.22f))} l S\n");
+                page.Append($"{F(x + side * 0.2f)} {F(PageHeight - (top + side * 0.52f))} m ");
+                page.Append($"{F(x + side * 0.42f)} {F(PageHeight - (top + side * 0.75f))} l ");
+                page.Append($"{F(x + side * 0.82f)} {F(PageHeight - (top + side * 0.22f))} l S\n");
             }
         }
 
@@ -1630,7 +1722,7 @@ namespace WebExpress.WebUI.WebPdf
             }
 
             _resources.Fonts.Add(face);
-            _pages[_page].Foreground.Append($"BT /F{(int)face + 1} {F(size)} Tf {Rgb(color, false)} {F(x)} {F(_pageHeight - baseline)} Td ({Escape(encoded)}) Tj ET\n");
+            _pages[_page].Foreground.Append($"BT /F{(int)face + 1} {F(size)} Tf {Rgb(color, false)} {F(x)} {F(PageHeight - baseline)} Td ({Escape(encoded)}) Tj ET\n");
         }
 
         /// <summary>
@@ -1643,7 +1735,7 @@ namespace WebExpress.WebUI.WebPdf
                 return;
             }
 
-            _pages[_page].Foreground.Append($"{Rgb(color, false)} {F(x)} {F(_pageHeight - top - height)} {F(width)} {F(height)} re f\n");
+            _pages[_page].Foreground.Append($"{Rgb(color, false)} {F(x)} {F(PageHeight - top - height)} {F(width)} {F(height)} re f\n");
         }
 
         /// <summary>
@@ -1656,7 +1748,7 @@ namespace WebExpress.WebUI.WebPdf
                 return;
             }
 
-            _pages[page].Foreground.Append($"{Rgb(color, true)} {F(lineWidth)} w {F(x)} {F(_pageHeight - top - height)} {F(width)} {F(height)} re S\n");
+            _pages[page].Foreground.Append($"{Rgb(color, true)} {F(lineWidth)} w {F(x)} {F(_pages[page].Size.Height - top - height)} {F(width)} {F(height)} re S\n");
         }
 
         /// <summary>
@@ -1669,7 +1761,7 @@ namespace WebExpress.WebUI.WebPdf
                 return;
             }
 
-            _pages[_page].Foreground.Append($"{Rgb(color, true)} {F(lineWidth)} w {F(x1)} {F(_pageHeight - y1)} m {F(x2)} {F(_pageHeight - y2)} l S\n");
+            _pages[_page].Foreground.Append($"{Rgb(color, true)} {F(lineWidth)} w {F(x1)} {F(PageHeight - y1)} m {F(x2)} {F(PageHeight - y2)} l S\n");
         }
 
         /// <summary>
@@ -1712,7 +1804,7 @@ namespace WebExpress.WebUI.WebPdf
             for (var page = start.Page; page <= _page; page++)
             {
                 var top = page == start.Page ? start.Y : _top;
-                var bottom = page == _page ? _y : _bottom;
+                var bottom = page == _page ? _y : BottomOf(page);
 
                 if (bottom > top)
                 {
@@ -1780,8 +1872,14 @@ namespace WebExpress.WebUI.WebPdf
         /// <summary>
         /// Represents the drawing of a page, in two layers.
         /// </summary>
-        internal sealed class Page
+        /// <param name="size">The size of the page.</param>
+        internal sealed class Page(PdfPageSize size)
         {
+            /// <summary>
+            /// Returns or sets the size of the page.
+            /// </summary>
+            public PdfPageSize Size { get; set; } = size;
+
             /// <summary>
             /// Returns the layer drawn first: the backgrounds of containers.
             /// </summary>

@@ -73,8 +73,6 @@ namespace WebExpress.WebUI.WebPdf
                 }
             }
 
-            var size = document.PageSize;
-
             for (var i = 0; i < pages.Count; i++)
             {
                 var page = layout.Pages[i];
@@ -82,7 +80,7 @@ namespace WebExpress.WebUI.WebPdf
                     $"<< /Type /Annot /Subtype /Link /Rect [{PdfLayout.F(l.X)} {PdfLayout.F(l.Y)} {PdfLayout.F(l.X + l.Width)} {PdfLayout.F(l.Y + l.Height)}]"
                     + $" /Border [0 0 0] /A << /S /URI /URI ({PdfLayout.Escape(new Uri(l.Uri).AbsoluteUri)}) >> >>");
 
-                file.Object(pages[i].Page, $"<< /Type /Page /Parent {Ref(pageTree)} /MediaBox [0 0 {PdfLayout.F(size.Width)} {PdfLayout.F(size.Height)}]"
+                file.Object(pages[i].Page, $"<< /Type /Page /Parent {Ref(pageTree)} /MediaBox [0 0 {PdfLayout.F(page.Size.Width)} {PdfLayout.F(page.Size.Height)}]"
                     + $" /Resources {Ref(resources)} /Contents {Ref(pages[i].Content)}"
                     + (page.Links.Count > 0 ? $" /Annots [{string.Join(" ", annotations)}]" : "")
                     + " >>");

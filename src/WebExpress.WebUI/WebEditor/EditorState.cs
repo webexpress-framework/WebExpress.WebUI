@@ -69,11 +69,27 @@ namespace WebExpress.WebUI.WebEditor
         /// <exception cref="JsonException">The value is not a supported document.</exception>
         public static string ToHtml(string value)
         {
+            return ToHtml(value, null);
+        }
+
+        /// <summary>
+        /// Converts a validated document into HTML for a renderer that lays out pages. Regions
+        /// beside each other are kept, and so are the add-ons somebody else renders:
+        /// each becomes the division a markdown plugin is written as, with its name, its settings
+        /// and its content (<see cref="WebPdf.PdfRendererHtml"/> reads it).
+        /// </summary>
+        /// <param name="value">The serialized editor document.</param>
+        /// <param name="isPlugin">Tells by its name whether a block add-on is rendered by somebody
+        /// else. Null writes the regions below each other and the add-ons as their content.</param>
+        /// <returns>Sanitized markup.</returns>
+        /// <exception cref="JsonException">The value is not a supported document.</exception>
+        internal static string ToHtml(string value, Func<string, bool> isPlugin)
+        {
             using var json = Parse(value);
             var builder = new StringBuilder();
             var count = 0;
             var headings = PrepareContents(Child(json.RootElement, "doc"));
-            foreach (var node in Read(Child(json.RootElement, "doc"), ref count, headings))
+            foreach (var node in Read(Child(json.RootElement, "doc"), ref count, headings, isPlugin))
             {
                 node.ToString(builder, 0);
             }
@@ -311,8 +327,9 @@ namespace WebExpress.WebUI.WebEditor
         /// <param name="node">The serialized node to validate and render.</param>
         /// <param name="count">The shared node count enforcing the document size limit.</param>
         /// <param name="headings">The bounded, encoded captions shared by the contents widgets.</param>
+        /// <param name="isPlugin">Tells by its name whether a block add-on is rendered by somebody else.</param>
         /// <returns>The supported HTML nodes for this document node.</returns>
-        private static List<IHtmlNode> Read(JsonElement node, ref int count, IReadOnlyList<string> headings)
+        private static List<IHtmlNode> Read(JsonElement node, ref int count, IReadOnlyList<string> headings, Func<string, bool> isPlugin = null)
         {
             if (++count > 50000) throw new JsonException("Editor document exceeds its structural limit.");
             var type = Text(node, "type");
@@ -363,7 +380,21 @@ namespace WebExpress.WebUI.WebEditor
             }
             if (type != "doc" && type != "row" && type != "region" && type != "addon" && !Tags.Contains(type)) return [];
             var children = new List<IHtmlNode>();
-            foreach (var child in Children(node)) children.AddRange(Read(child, ref count, headings));
+            foreach (var child in Children(node)) children.AddRange(Read(child, ref count, headings, isPlugin));
+            if (isPlugin is not null && type == "row" && Children(node).Count(x => Text(x, "type") == "region") > 1)
+            {
+                // regions beside each other stay beside each other where pages are laid out
+                var row = Element("div", children);
+                row.Class = "wx-editor-row";
+                return [row];
+            }
+            if (isPlugin is not null && type == "region")
+            {
+                var region = Element("div", children);
+                region.Class = "wx-editor-region";
+                region.AddUserAttribute("data-weight", Child(attrs, "weight") is { ValueKind: JsonValueKind.Number } weight ? weight.GetRawText() : "1");
+                return [region];
+            }
             if (type is "doc" or "row" or "region") return children;
             if (type == "addon")
             {
@@ -371,6 +402,20 @@ namespace WebExpress.WebUI.WebEditor
                 var data = Child(attrs, "data");
                 var tone = Text(data, "tone");
                 if (!new[] { "info", "success", "warning", "danger", "secondary", "primary" }.Contains(tone)) tone = "info";
+                if (!Flag(attrs, "inline") && isPlugin?.Invoke(name) == true)
+                {
+                    var plugin = Element("div", children);
+                    plugin.Class = "wx-plugin wx-plugin-block";
+                    plugin.AddUserAttribute("data-plugin", name);
+                    foreach (var setting in data.ValueKind == JsonValueKind.Object ? data.EnumerateObject().ToArray() : [])
+                    {
+                        if (setting.Value.ValueKind == JsonValueKind.String && Regex.IsMatch(setting.Name, "^[a-zA-Z0-9_-]{1,100}$"))
+                        {
+                            plugin.AddUserAttribute("data-plugin-" + setting.Name, setting.Value.GetString());
+                        }
+                    }
+                    return [plugin];
+                }
                 if (name == "callout")
                 {
                     var box = Element("aside", children);
@@ -395,6 +440,12 @@ namespace WebExpress.WebUI.WebEditor
                     }
                     return [carousel];
                 }
+                if (name == "tab")
+                {
+                    // without a browser the sections of a tabs block stand below each other
+                    if (Text(data, "title").Trim() is { Length: > 0 } title) children.Insert(0, Element("h3", [new HtmlText(title)]));
+                    return children;
+                }
                 if (name == "toc")
                 {
                     var entries = headings.Select(caption => (IHtmlNode)Element("li", [new HtmlText(caption)]));
@@ -409,6 +460,11 @@ namespace WebExpress.WebUI.WebEditor
             var element = Element(type, children);
             var align = Text(attrs, "align");
             if (new[] { "left", "right", "center", "justify", "start", "end" }.Contains(align)) element.Style = "text-align:" + align;
+            if (type == "table")
+            {
+                // what the reader may do with the table travels with it, as in the editor's own HTML
+                foreach (var name in new[] { "sortable", "filterable" }.Where(x => Flag(attrs, x))) element.AddUserAttribute("data-" + name, "true");
+            }
             foreach (var name in new[] { "colspan", "rowspan", "start" })
             {
                 var attribute = Child(attrs, name);
