@@ -1033,7 +1033,9 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
         return h("div", { key: "dialog", class: "wx-graph-modal-backdrop" },
             h("div", { class: "wx-graph-modal-dialog" },
                 h("div", { key: "header", class: "wx-graph-modal-header" },
-                    h("span", { key: "title" }, dialog.title),
+                    h("span", { key: "icon", class: "wx-modal-icon", "aria-hidden": "true" },
+                        h("i", { class: this._iconClass(dialog.kind === "confirm" ? "trash" : "pen") })),
+                    h("span", { key: "title", class: "wx-graph-modal-title" }, dialog.title),
                     h("span", {
                         key: "close",
                         style: dialog.kind === "confirm" ? { cursor: "pointer" } : { cursor: "pointer", fontSize: "20px" },
@@ -1435,29 +1437,21 @@ webexpress.webui.GraphEditorCtrl = class extends webexpress.webui.GraphViewerCtr
     }
 
     /**
-     * Adds a labeled select field to a modal container.
+     * Adds a labeled searchable selection to a modal container.
      * @param {HTMLElement} container - parent element
      * @param {string} label - field label text
      * @param {string[]} options - available option values
      * @param {string} value - currently selected value
-     * @param {string} id - select element id
+     * @param {string} id - id of the element carrying the value
      */
     _addModalSelect(container, label, options, value, id) {
         const div = document.createElement("div");
         div.className = "wx-graph-form-group";
         const lbl = document.createElement("label");
         lbl.textContent = label;
-        const sel = document.createElement("select");
+        lbl.htmlFor = id + "-open";
+        const sel = webexpress.webui.InputSelectionCtrl.create({ id: lbl.htmlFor, choices: options, value: value });
         sel.id = id;
-        options.forEach(o => {
-            const opt = document.createElement("option");
-            opt.value = o;
-            opt.textContent = o;
-            if (o === value) {
-                opt.selected = true;
-            }
-            sel.appendChild(opt);
-        });
         div.appendChild(lbl);
         div.appendChild(sel);
         container.appendChild(div);

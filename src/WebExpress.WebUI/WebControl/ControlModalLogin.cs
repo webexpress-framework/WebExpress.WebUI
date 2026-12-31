@@ -2,6 +2,7 @@ using System.Linq;
 using System;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebUI.WebControl
@@ -81,6 +82,7 @@ namespace WebExpress.WebUI.WebControl
             // the dialog's title bar is the login's title, so the caption the login
             // control would draw on its card is what the header defaults to
             Header = _ => "webexpress.webui:login.title";
+            Icon = _ => new IconRightToBracket();
         }
 
         /// <summary>

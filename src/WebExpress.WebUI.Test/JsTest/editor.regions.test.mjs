@@ -1,6 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { loadEditor } from "./editor.runtime.mjs";
+import { webuiAsset } from "./harness.mjs";
+
+/** Reads a stylesheet without its comments. */
+const stylesheet = name => fs.readFileSync(webuiAsset(name).replace(/([\\/])js([\\/])/, "$1css$2"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+
+test("the reading view shows the regions of a row side by side by their weight", () => {
+    const r = loadEditor({ files: ["webexpress.webui.content.js"] });
+    const M = r.wx.EditorModel, region = (weight, text) => M.node("region", [M.node("p", [{ type: "text", text, marks: {} }])], { weight });
+    for (const weights of [[4, 8], [3, 6, 3]]) {
+        const state = M.validate({ version: 1, doc: M.node("doc", [M.node("row", weights.map(weight => region(weight, "w" + weight)))]) });
+        const reading = r.wx.ContentFormat.toFragment(state);
+        const row = reading.querySelector(".wx-editor-row");
+        assert.deepEqual(Array.from(row.children, element => element.style.flexGrow), weights.map(String));
+        assert.deepEqual(Array.from(row.children, element => element.textContent), weights.map(weight => "w" + weight));
+        assert.equal(reading.querySelector(".wx-editor-region-handle"), null);
+        assert.equal(row.children[0].hasAttribute("contenteditable"), false);
+    }
+});
+
+test("regions share the width by their weight and wrap on a narrow screen", () => {
+    const css = stylesheet("webexpress.webui.editor.css");
+    // the rules hold for the reading view as well, so neither of them names the editor
+    assert.match(css, /(?:^|\})\s*\.wx-editor-row \{[^}]*display: flex/);
+    assert.match(css, /(?:^|\})\s*\.wx-editor-region \{[^}]*flex: 1 1 0[^}]*min-width: 0/);
+    const narrow = /@media \(max-width: 600px\) \{([\s\S]*?)\n\}/.exec(css)[1];
+    assert.match(narrow, /\.wx-editor-row \{ flex-wrap: wrap; \}/);
+    assert.match(narrow, /\.wx-editor-region \{ flex-basis: 100%; \}/);
+});
 
 const regions = editor => editor._state.doc.children.flatMap(row => row.children);
 test("the outer editor and row gutters are not editing hosts", () => {
@@ -101,4 +130,27 @@ test("layout action limits prevent accidental unbounded columns", () => {
     const r = loadEditor();
     for (let i = 0; i < 10; i++) r.editor.dispatch({ type: "layout", command: "addColumn" });
     assert.equal(regions(r.editor).length, 6);
+});
+
+test("every region of a layout has a name of its own, with and without a field name", () => {
+    const r = loadEditor();
+    const names = () => Array.from(r.root.querySelectorAll(".wx-editor-region"), region => region.getAttribute("aria-label"));
+    let field = "";
+    Object.defineProperty(r.editor, "fieldName", { get: () => field });
+
+    r.editor.dispatch({ type: "layout", command: "addColumn" });
+    assert.deepEqual(names(), ["webexpress.webui:editor.region.label 1", "webexpress.webui:editor.region.label 2"]);
+
+    field = "Description";
+    r.editor.dispatch({ type: "layout", command: "addColumn" });
+    assert.deepEqual(names(), [1, 2, 3].map(number => "Description, webexpress.webui:editor.region.label " + number));
+
+    r.editor.dispatch({ type: "layout", command: "removeRegion" });
+    r.editor.dispatch({ type: "layout", command: "removeRegion" });
+    assert.deepEqual(names(), ["Description"], "a single region is the field itself");
+
+    field = "";
+    r.editor.dispatch({ type: "layout", command: "addRow" });
+    r.editor.dispatch({ type: "layout", command: "removeRegion" });
+    assert.deepEqual(names(), ["webexpress.webui:editor.region.label"], "a single region of an unnamed editor needs no number");
 });

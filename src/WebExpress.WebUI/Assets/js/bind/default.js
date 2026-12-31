@@ -247,7 +247,21 @@
                     }
                 }
 
-                element.setAttribute("aria-pressed", isDark ? "true" : "false");
+                // the template of a menu entry hands its aria attributes on to the entry, which
+                // is bound itself
+                if (element.classList.contains("wx-dropdown-item")) {
+                    return;
+                }
+
+                // a menu entry knows no pressed state, only a checked one, and an entry that
+                // renames itself with the mode already says what it does
+                const role = element.getAttribute("role") || "";
+                if (!role.startsWith("menuitem")) {
+                    element.setAttribute("aria-pressed", isDark ? "true" : "false");
+                } else if (!textLight || !textDark) {
+                    element.setAttribute("role", "menuitemcheckbox");
+                    element.setAttribute("aria-checked", isDark ? "true" : "false");
+                }
             };
 
             // sync on initialization

@@ -57,13 +57,17 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
             }
         });
 
-        // hide when the editor loses focus, unless focus moved into the bubble
-        editor.listen(editorElem, "blur", () => {
+        // hide when the editor loses focus, unless focus moved into the bubble or to another region;
+        // the regions take the focus, and only focusout reaches the surface from them
+        editor.listen(editorElem, "focusout", () => {
             editor.defer(() => {
                 if (this._currentEditor !== editor) {
                     return;
                 }
                 const active = document.activeElement;
+                if (editorElem.contains(active)) {
+                    return;
+                }
                 if (this._bubbleEl && this._bubbleEl.contains(active)) {
                     return;
                 }
@@ -102,8 +106,9 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
     _onSelectionChange: function(editor) {
         if (editor.disabled || editor._destroyed) { this._hide(); return; }
         // while the context flyout is open the user is interacting with the
-        // menu (some plugin actions move the selection); don't rebuild or hide.
-        if (this._flyoutEl) {
+        // menu (some plugin actions move the selection); don't rebuild or hide. The same
+        // holds for a control of the bubble that takes the focus and the selection with it.
+        if (this._flyoutEl || this._holdsSlider()) {
             return;
         }
         const state = this._computeState(editor);
@@ -237,10 +242,6 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         bubble.style.display = "none";
         bubble.style.position = "fixed";
         bubble.style.zIndex = "2150";
-        // a popover is drawn in the top layer, above a modal dialog the editor may sit in
-        if (typeof bubble.showPopover === "function") {
-            bubble.setAttribute("popover", "manual");
-        }
 
         // clicking anywhere in the bubble must not steal the editor selection
         bubble.addEventListener("mousedown", (e) => {
@@ -253,24 +254,6 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         this._bubbleEl = bubble;
     },
 
-    /**
-     * Moves a floating element next to the editor it serves and brings it to the top layer.
-     * A modal dialog makes everything outside it inert, so a bubble left on the body would
-     * neither show above the dialog nor take a click; the top layer alone draws it, but only
-     * the move into the open dialog makes it usable. The bubble is shared by every editor on
-     * the page, so the host is resolved on each show rather than once.
-     * @param {HTMLElement} el - The bubble or its flyout.
-     * @param {object} editor - The editor the element is shown for.
-     */
-    _mount: function(el, editor) {
-        const host = editor?.getEditorElement().closest("dialog[open]") ?? document.body;
-        if (el.parentNode !== host) {
-            host.appendChild(el);
-        }
-        if (el.getAttribute("popover") && !el.matches(":popover-open")) {
-            try { el.showPopover(); } catch { /* an element outside the document stays an ordinary fixed box */ }
-        }
-    },
 
     /**
      * (Re)builds the bubble content for the current state.
@@ -318,6 +301,9 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
                     bubble.appendChild(this._makeBtn(edit.icon, edit.label, () => this._runAction(editor, edit.action)));
                 }
             }
+            if (state.target?.tagName === "IMG") {
+                bubble.appendChild(this._makeImageSize(editor, state.target));
+            }
             const ctxBtn = this._makeBtn("more",
                 this._i18n("webexpress.webui:editor.actions", "Actions"),
                 () => this._toggleFlyout(editor, state.target));
@@ -356,6 +342,80 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
             onActivate();
         });
         return b;
+    },
+
+    /**
+     * Tells whether a slider of the bubble is in use.
+     * @returns {boolean} True while it has the focus.
+     */
+    _holdsSlider: function() {
+        const active = document.activeElement;
+        return !!active && active.type === "range" && !!this._bubbleEl?.contains(active);
+    },
+
+    /**
+     * Builds the size slider of a selected picture. The picture follows while the slider is
+     * dragged, and letting go records one undoable change.
+     * @param {object} editor - The editor instance.
+     * @param {HTMLImageElement} image - The selected picture.
+     * @returns {HTMLElement} The control.
+     */
+    _makeImageSize: function(editor, image) {
+        // the id survives the redraw a change causes, the element need not
+        const id = editor.nodeId(image);
+        const stored = image.style.width;
+        const height = image.style.height;
+        const size = new webexpress.webui.EditorImageSize();
+        size.width = stored;
+        const initial = size.input.value;
+        let keyboard = false;
+
+        size.input.addEventListener("keydown", () => keyboard = true);
+        size.input.addEventListener("pointerdown", () => keyboard = false);
+        size.input.addEventListener("input", () => {
+            // back at the start means untouched, which may be a size the slider cannot express
+            if (size.input.value === initial) {
+                size.width = stored;
+            }
+            image.style.width = size.width;
+            image.style.height = size.input.value === initial ? height : "";
+        });
+        size.input.addEventListener("change", () => {
+            webexpress.webui.EditorImage.update(editor, id, { width: size.width, height: "" });
+            editor.defer(() => this._reselectImage(editor, id, size.input, keyboard), 0);
+        });
+
+        const control = document.createElement("span");
+        control.className = "wx-editor-bubble-size";
+        control.appendChild(size.input);
+        control.appendChild(size.output);
+        return control;
+    },
+
+    /**
+     * Selects a resized picture again and redraws the bubble beneath it.
+     * @param {object} editor - The editor instance.
+     * @param {string} id - The id of the picture's node.
+     * @param {HTMLInputElement} input - The slider that was used.
+     * @param {boolean} keyboard - Whether it was moved by keyboard, which keeps the focus.
+     */
+    _reselectImage: function(editor, id, input, keyboard) {
+        const root = editor.getEditorElement();
+        const image = Array.from(root.querySelectorAll("img")).find(x => editor.nodeId(x) === id);
+
+        input.blur();
+        if (!image) {
+            return;
+        }
+
+        root.focus({ preventScroll: true });
+        webexpress.webui.EditorImage.select(editor, image);
+        this._currentEditor = editor;
+        this._onSelectionChange(editor);
+
+        if (keyboard) {
+            this._bubbleEl.querySelector("input[type=range]")?.focus({ preventScroll: true });
+        }
     },
 
     /**
@@ -443,9 +503,6 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         menu.className = "wx-editor-bubble-menu shadow";
         menu.style.position = "fixed";
         menu.style.zIndex = "2160";
-        if (typeof menu.showPopover === "function") {
-            menu.setAttribute("popover", "manual");
-        }
 
         menu.addEventListener("mousedown", (e) => {
             if (!e.target.closest("input, textarea, select, label")) {
@@ -455,7 +512,7 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
 
         items.forEach((item) => this._renderFlyoutItem(menu, item, editor));
 
-        this._mount(menu, editor);
+        webexpress.webui.EditorPopup.mount(menu, editor);
         this._flyoutEl = menu;
         this._positionFlyout();
     },
@@ -554,8 +611,8 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
     },
 
     /**
-     * Runs a context action and keeps the editor state (value, history) in sync.
-     * Several plugin actions mutate the dom without syncing, so we sync here.
+     * Runs a context action. The transaction it dispatches announces the change itself; an
+     * action that only opens a dialog changes nothing and must not announce anything.
      * @param {object} editor - The editor instance.
      * @param {Function} action - The action callback.
      */
@@ -569,12 +626,6 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
             }
         }
         this._closeFlyout();
-        if (editor && typeof editor._syncValue === "function") {
-            editor._syncValue();
-        }
-        if (editor && typeof editor._updateUndoRedoStates === "function") {
-            editor._updateUndoRedoStates();
-        }
         this._reposition();
     },
 
@@ -585,21 +636,7 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         if (!this._flyoutEl || !this._bubbleEl) {
             return;
         }
-        const bRect = this._bubbleEl.getBoundingClientRect();
-        const fRect = this._flyoutEl.getBoundingClientRect();
-        const margin = 8;
-
-        let left = bRect.left;
-        left = Math.max(margin, Math.min(window.innerWidth - fRect.width - margin, left));
-
-        let top = bRect.bottom + 4;
-        if (top + fRect.height > window.innerHeight - margin) {
-            const alt = bRect.top - fRect.height - 4;
-            top = alt > margin ? alt : Math.max(margin, window.innerHeight - fRect.height - margin);
-        }
-
-        this._flyoutEl.style.left = left + "px";
-        this._flyoutEl.style.top = top + "px";
+        webexpress.webui.EditorPopup.place(this._flyoutEl, this._bubbleEl.getBoundingClientRect());
     },
 
     /**
@@ -634,16 +671,13 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
     },
 
     /**
-     * Hides the bubble and its flyout.
+     * Hides the bubble and its flyout. The editor is let go as well, because the selection it
+     * still holds would bring a dismissed bubble back on the next scroll or resize.
      */
     _hide: function() {
         this._closeFlyout();
-        if (this._bubbleEl) {
-            this._bubbleEl.style.display = "none";
-            if (this._bubbleEl.getAttribute("popover") && this._bubbleEl.matches(":popover-open")) {
-                this._bubbleEl.hidePopover();
-            }
-        }
+        this._currentEditor = null;
+        webexpress.webui.EditorPopup.hide(this._bubbleEl);
     },
 
     /**
@@ -651,7 +685,9 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
      * applies anymore.
      */
     _reposition: function() {
-        if (!this._bubbleEl || !this._currentEditor) {
+        // the bubble must not move while the picture grows, or the slider slides away
+        // under the pointer
+        if (!this._bubbleEl || !this._currentEditor || this._holdsSlider()) {
             return;
         }
         const state = this._computeState(this._currentEditor);
@@ -672,7 +708,7 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         if (!this._bubbleEl || !rect) {
             return;
         }
-        this._mount(this._bubbleEl, this._currentEditor);
+        webexpress.webui.EditorPopup.mount(this._bubbleEl, this._currentEditor);
         this._bubbleEl.style.display = "flex";
         const bRect = this._bubbleEl.getBoundingClientRect();
         const margin = 8;

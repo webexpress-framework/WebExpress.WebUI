@@ -40,14 +40,14 @@ test("the property dialog offers the frames as a list and persists the choice on
     const def = r.wx.EditorAddOns.get("box");
 
     plugin._currentEditor = r.editor;
-    plugin._activeAddonNode = null;
+    plugin._activeAddonId = null;
     plugin._openPropertyDialog(def, null);
 
-    const select = plugin._propModal.querySelector("select[data-prop-name=\"layout\"]");
-    assert.ok(select, "the frame is offered as a select");
+    const select = plugin._propModal.querySelector("[data-prop-name=\"layout\"]");
+    assert.ok(select, "the frame is offered as a selection");
     // the option list comes from the dom stub and the layout list from the vm realm, so both
     // are copied into one realm before they are compared
-    assert.deepEqual(Array.from(select.querySelectorAll("option"), (o) => o.value), Array.from(r.wx.BoxCtrl.LAYOUTS));
+    assert.deepEqual(Array.from(select.choices, (o) => o.value), Array.from(r.wx.BoxCtrl.LAYOUTS));
     assert.equal(select.value, "solid", "the default frame is preselected");
 
     select.value = "dashed";
@@ -72,5 +72,5 @@ test("reopening the dialog on an existing box shows the frame it has", () => {
     const frame = r.root.querySelector(".wx-addon-frame[data-addon-id=\"box\"]");
     plugin._openSettingsForNode(r.editor, frame);
 
-    assert.equal(plugin._propModal.querySelector("select[data-prop-name=\"layout\"]").value, "raised", "the dialog starts from the persisted frame, not from the default");
+    assert.equal(plugin._propModal.querySelector("[data-prop-name=\"layout\"]").value, "raised", "the dialog starts from the persisted frame, not from the default");
 });

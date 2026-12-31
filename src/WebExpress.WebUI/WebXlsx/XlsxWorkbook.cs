@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -360,6 +361,23 @@ namespace WebExpress.WebUI.WebXlsx
             using var stream = new MemoryStream(package, writable: false);
 
             return XlsxReader.Read(stream);
+        }
+
+        /// <summary>
+        /// Reads an Excel workbook to be shown to a reader. Excel stores the short date of the
+        /// region without a pattern of its own, so it is written the way this reader is used to.
+        /// </summary>
+        /// <param name="package">The bytes of the .xlsx file.</param>
+        /// <param name="culture">The culture of the reader, or null for dates in ISO 8601.</param>
+        /// <returns>The spreadsheet.</returns>
+        /// <exception cref="InvalidDataException">The file is no .xlsx workbook, is encrypted, is malformed or exceeds a limit.</exception>
+        public static SpreadsheetWorkbook ReadSpreadsheet(byte[] package, CultureInfo culture)
+        {
+            ArgumentNullException.ThrowIfNull(package);
+
+            using var stream = new MemoryStream(package, writable: false);
+
+            return XlsxReader.Read(stream, MaxReadSize, MaxReadCells, XlsxNumberFormat.RegionalDate(culture));
         }
 
         /// <summary>

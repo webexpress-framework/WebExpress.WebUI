@@ -885,6 +885,12 @@ webexpress.webui.InputTileCtrl = class extends webexpress.webui.Ctrl {
      * Rebuilds and replaces all child nodes.
      */
     render() {
+        // choosing a tile replaces the card that was chosen, and the focus with it
+        const focused = this._tileList.contains(document.activeElement)
+            ? document.activeElement.closest(".wx-tile-card") : null;
+        const position = focused ? Array.from(focused.parentElement.children).indexOf(focused) : -1;
+        const focusedId = focused?.dataset.tileId;
+
         while (this._tileList.firstChild) {
             this._tileList.removeChild(this._tileList.firstChild);
         }
@@ -905,6 +911,11 @@ webexpress.webui.InputTileCtrl = class extends webexpress.webui.Ctrl {
             visible++;
         });
         this._tileList.appendChild(container);
+
+        if (focused) {
+            const cards = Array.from(container.children);
+            (cards.find((card) => card.dataset.tileId === focusedId) ?? cards[position])?.focus({ preventScroll: true });
+        }
 
         if (this._emptyElement) {
             this._emptyElement.style.display = (visible === 0 && this._emptyText) ? "" : "none";

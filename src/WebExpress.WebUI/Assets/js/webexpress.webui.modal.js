@@ -24,6 +24,8 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
     _cancelButton = document.createElement("button");
     _fullscreenButton = document.createElement("button");
     _fullscreenMode = "true"; // "true" (css) or "native" or ""
+    _opener = null; // what had the focus when the dialog opened
+    _entry = null;
 
     /**
      * Creates a new instance of the class.
@@ -130,11 +132,14 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
         } else {
             this._element.setAttribute("aria-labelledby", this._titleHeading.id);
         }
+        this._entry = new webexpress.webui.FocusEntry(this._element, () => this._focusFallback(), true);
         this._element.addEventListener("cancel", (event) => {
             event.preventDefault();
             this.hide();
         });
         this._element.addEventListener("close", () => {
+            this._entry.end();
+            this._focusInvoker();
             // the icon an opener lent the dialog belongs to that opening only; it stays until
             // the dialog has faded out, since taking it away at once swaps the title bar's
             // icon while the dialog is still visible. An opening that comes first keeps its own
@@ -310,10 +315,59 @@ webexpress.webui.ModalCtrl = class extends webexpress.webui.Ctrl {
         if (this._element.open) {
             return;
         }
+        this._opener = document.activeElement;
         this._element.showModal();
+        const given = document.activeElement;
 
         // trigger event for showing the modal
         this._dispatch(webexpress.webui.Event.MODAL_SHOW_EVENT, {});
+
+        // a dialog that chose the start itself, by attribute or while it was shown, keeps it
+        const active = document.activeElement;
+        const chosen = active && this._element.contains(active) && (active !== given || active.hasAttribute("autofocus"));
+        this._entry.begin(!chosen);
+    }
+
+    /**
+     * Names where the reader starts in a dialog that asks for nothing: at the button that
+     * leaves it without consequences, and at the dialog itself when it has none.
+     * @returns {HTMLElement|null} The element, or null while the button is locked.
+     */
+    _focusFallback() {
+        const buttons = [this._cancelButton, ...this._element.querySelectorAll("[data-wx-dismiss='modal']")];
+        const button = buttons.find((candidate) => this._element.contains(candidate)
+            && webexpress.webui.FocusEntry._isVisible(candidate));
+        if (button) {
+            // a form locks its buttons while it loads
+            return button.disabled ? null : button;
+        }
+        if (!this._element.hasAttribute("tabindex")) {
+            this._element.setAttribute("tabindex", "-1");
+        }
+        return this._element;
+    }
+
+    /**
+     * Returns the focus to the menu a dialog was opened from. The browser returns it to the
+     * entry itself, which is hidden by then, and the focus ends up on the page.
+     */
+    _focusInvoker() {
+        const opener = this._opener;
+        this._opener = null;
+
+        // the event may come before the browser has taken the focus out of the closed dialog
+        const active = document.activeElement;
+        if (!active || active === document.body || this._element.contains(active)) {
+            webexpress.webui.NativeMenu.invokerOf(opener)?.focus({ preventScroll: true });
+        }
+    }
+
+    /**
+     * Stops looking after the focus of a dialog that is removed while it is open.
+     */
+    destroy() {
+        this._entry.end();
+        super.destroy();
     }
 
     /**

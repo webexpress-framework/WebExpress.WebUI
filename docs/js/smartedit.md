@@ -38,6 +38,8 @@ The control operates autonomously and manages the entire editing workflow:
     - `webexpress.webui.Event.SAVE_INLINE_EDIT_EVENT`: Fired when a value is successfully saved.
     - `webexpress.webui.Event.END_INLINE_EDIT_EVENT`: Fired when editing finishes (regardless of save or cancel).
 
+- **Ending an Edit**: An edit ends by its own buttons only, *Save* or *Cancel*. A click anywhere else - beside the control, in the add-on dialog of a WYSIWYG editor, on another control - leaves it open with what was entered, so several edits can be open side by side. A host that draws itself anew asks `SmartEditCtrl.isEditing(element)` before it replaces an element, and leaves an open edit where it is; the table, the form editor and the file view do.
+
 ### Programmatic Control
 
 The component supports full control via JavaScript after initialization.

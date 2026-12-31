@@ -2,8 +2,19 @@
  * Imports HTML at the input boundary. Only schema data reaches the editor model.
  */
 webexpress.webui.EditorHtml = class {
-    /** Escapes configuration in renderer templates before the browser can parse it. */
+    /**
+     * Renders an add-on. An add-on that builds elements (build) gets its configuration as it
+     * is; one that writes markup (renderer) gets it escaped, before the browser can parse it.
+     * @param {object} def - The add-on definition.
+     * @param {object} data - The configuration.
+     * @returns {DocumentFragment} The cleaned content.
+     */
     static widget(def, data) {
+        if (typeof def.build === "function") {
+            const built = document.createDocumentFragment();
+            built.appendChild(def.build(data));
+            return this.clean(built);
+        }
         const safe = {};
         for (const [key, value] of Object.entries(data)) safe[key] = String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         const template = document.createElement("template");
@@ -12,6 +23,20 @@ webexpress.webui.EditorHtml = class {
         const result = document.createDocumentFragment();
         while (fragment.firstChild) result.appendChild(fragment.firstChild);
         return result;
+    }
+    /**
+     * Returns the initial content of a container add-on as markup the editor reads.
+     * @param {object} def - The add-on definition.
+     * @param {object} data - The configuration.
+     * @returns {string} The markup.
+     */
+    static initial(def, data) {
+        if (typeof def.build === "function") {
+            const built = document.createElement("div");
+            built.appendChild(def.build(data || {}));
+            return built.innerHTML;
+        }
+        return typeof def.renderer === "function" ? def.renderer(data) : def.content || "";
     }
     /**
      * Removes executable markup from parsed, still inert HTML. Markup that is shown as it stands
@@ -84,7 +109,7 @@ webexpress.webui.EditorHtml = class {
                 return [Model.node("addon", def.isContainer && body ? Array.from(body.childNodes).flatMap(n => read(n, {}, depth + 1)) : [], { name, data, inline: def.type === "inline", container: !!def.isContainer })];
             }
             const kind = node.matches(".wx-editor-instruction") ? "instruction" : node.matches(".wx-mention") ? "mention" : node.matches(".wx-editor-date,.wx-webui-date,.wx-date") ? "date" : null;
-            if (kind) return [Model.node("atom", [], { kind, text: node.textContent, value: node.getAttribute("data-value") || node.getAttribute("data-id") || "", format: node.getAttribute("data-format") || "" })];
+            if (kind) return [Model.node("atom", [], { kind, text: node.textContent.trim(), href: node.getAttribute("href"), value: node.getAttribute("data-value") || node.getAttribute("data-id") || "", format: node.getAttribute("data-format") || "" })];
             const inherited = { ...marks };
             if (node.matches(".wx-editor-comment")) {
                 let id = node.getAttribute("data-comment-id");
@@ -116,7 +141,10 @@ webexpress.webui.EditorHtml = class {
             const attrs = { align: style.textAlign, dir: node.getAttribute("dir"), indent: Math.round((parseFloat(style.marginLeft) || 0) / 40), background: options.clipboard ? "" : style.backgroundColor };
             if (["td", "th"].includes(tag)) Object.assign(attrs, { colspan: Number(node.getAttribute("colspan")), rowspan: Number(node.getAttribute("rowspan")), scope: node.getAttribute("scope") });
             if (tag === "ol") attrs.start = Number(node.getAttribute("start"));
-            if (tag === "table") attrs.widths = Array.from(node.querySelectorAll("col")).map(col => parseFloat(col.style.width) || 100);
+            if (tag === "table") {
+                attrs.widths = Array.from(node.querySelectorAll("col")).map(col => parseFloat(col.style.width) || 100);
+                for (const key of ["sortable", "filterable"]) attrs[key] = node.getAttribute("data-" + key) === "true";
+            }
             if (["colgroup", "col"].includes(tag)) return [];
             if (Model.TEXT_BLOCKS.has(tag)) return [Model.node(tag, children.length === 1 && children[0].type === "br" ? [] : children, attrs)];
             if (Model.CONTAINERS.has(tag) && tag !== "doc" && tag !== "addon") return [Model.node(tag, children, attrs)];
@@ -145,7 +173,7 @@ webexpress.webui.EditorHtml = class {
             const def = webexpress.webui.EditorAddOns?.get(node.attrs.name);
             if (!def?.isContainer) continue;
             node.attrs.container = true;
-            if (!node.children.length) node.children = this.read(typeof def.renderer === "function" ? def.renderer(node.attrs.data) : def.content || "").nodes;
+            if (!node.children.length) node.children = this.read(this.initial(def, node.attrs.data)).nodes;
             changed = true;
         }
         return changed ? Model.validate(state) : state;
@@ -229,7 +257,10 @@ webexpress.webui.EditorView = class {
             this.map.set(element, { start, end, id: node.id, node });
             if (node.attrs.link) element = this._link(element, node.attrs.link);
         } else if (node.type === "atom") {
-            element = document.createElement("span");
+            // while editing, a mention is content to select rather than an address to follow
+            const linked = exporting && node.attrs.href;
+            element = document.createElement(linked ? "a" : "span");
+            if (linked) webexpress.webui.Url.link(element, node.attrs.href);
             element.className = node.attrs.kind === "mention" ? "wx-mention" : "wx-editor-" + node.attrs.kind;
             element.setAttribute("data-value", node.attrs.value);
             element.setAttribute("data-format", node.attrs.format);
@@ -253,8 +284,15 @@ webexpress.webui.EditorView = class {
                     element.setAttribute("data-wx-editor-owned", "true");
                     element.setAttribute("role", "textbox");
                     element.setAttribute("aria-multiline", "true");
-                    element.setAttribute("aria-label", webexpress.webui.I18N.translate("webexpress.webui:editor.region.label"));
-                    element.setAttribute("data-region-label", webexpress.webui.I18N.translate("webexpress.webui:editor.region.label") + " " + (++this._regionNumber));
+                    const region = webexpress.webui.I18N.translate("webexpress.webui:editor.region.label");
+                    const numbered = region + " " + (++this._regionNumber);
+                    // the region is what takes the focus, so it carries the name of the field;
+                    // its place in the layout matters only beside others, where it is what tells
+                    // the regions of an unnamed editor apart
+                    const field = this.editor?.fieldName || "";
+                    const place = this._multipleRegions ? numbered : "";
+                    element.setAttribute("aria-label", [field, place].filter(Boolean).join(", ") || region);
+                    element.setAttribute("data-region-label", numbered);
                     if (this._multipleRegions) element.appendChild(this._dragHandle("wx-editor-region-handle", "editor.region.move"));
                 }
             }
@@ -265,6 +303,7 @@ webexpress.webui.EditorView = class {
             for (const key of ["colspan", "rowspan", "scope", "start"]) if (attrs[key]) element.setAttribute(key, attrs[key]);
             if (node.type === "table") {
                 element.className = "table table-striped table-bordered wx-native-table";
+                for (const key of ["sortable", "filterable"]) if (attrs[key]) element.setAttribute("data-" + key, "true");
                 if (!exporting) {
                     element.setAttribute("contenteditable", this.editor?.disabled ? "false" : "true");
                     element.setAttribute("data-wx-editor-owned", "true");
@@ -278,7 +317,8 @@ webexpress.webui.EditorView = class {
             let pos = start;
             for (const child of node.children) { element.appendChild(this._node(child, pos, exporting)); pos += Model.size(child); }
             if (Model.TEXT_BLOCKS.has(node.type)) {
-                if (!node.children.length || node.children.at(-1).type === "br") {
+                // a trailing line feed opens no line of its own, so the caret behind it needs a filler too
+                if (!node.children.length || node.children.at(-1).type === "br" || !exporting && node.type === "pre" && node.children.at(-1).text?.endsWith("\n")) {
                     const filler = document.createElement("br");
                     if (!exporting) filler.setAttribute("data-wx-placeholder", "true");
                     element.appendChild(filler);
@@ -345,7 +385,8 @@ webexpress.webui.EditorView = class {
             body.appendChild(webexpress.webui.EditorHtml.widget(def, node.attrs.data));
         }
         if (!exporting) {
-            frame.appendChild(this._frameHeader(def?.label || node.attrs.name, node.attrs.inline));
+            // an add-on with a title of its own, such as a tab, is told apart by it
+            frame.appendChild(this._frameHeader(def?.caption?.(node.attrs.data) || def?.label || node.attrs.name, node.attrs.inline));
         }
         if (!exporting && node.attrs.inline) frame.setAttribute("draggable", "true");
         frame.appendChild(body);

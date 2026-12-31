@@ -16,7 +16,7 @@
     justify-content: center;
     font-size: 0.8rem;
     font-weight: 700;
-    color: #fff;
+    color: var(--wx-secondary-contrast);
     background: var(--wx-secondary, #6c757d);
     border: 2px solid var(--wx-body-bg, #fff);
     overflow: hidden;

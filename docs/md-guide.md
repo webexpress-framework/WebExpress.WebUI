@@ -265,6 +265,8 @@ public sealed class TicketPdfPlugin : IPdfPlugin
 
 - Both methods are optional. By default a block shows its content and an inline element is left out - which is also what happens to a plugin nobody has registered, so a document stays readable on a server without the add-on.
 - A plugin answers with elements of the PDF model, not with drawing instructions, so page breaks, table cells and bookmarks work for its result as for any other block. The result may name plugins again; they are resolved in turn.
+- A block add-on of an editor document is a plugin too: `EditorContent.ConvertToPdf` hands it to the `IPdfPlugin` registered under the name of the add-on, with its settings as parameters and the content of a container. Without one the content is shown.
+- `PdfBlockElementPageBreak` begins a new page, `PdfBlockElementOrientation` sets its content on landscape or portrait pages and returns to the orientation of the document after it. Within a table cell, a column, a list or a box, which share their page, the orientation does nothing.
 - A plugin is asked once per element and document; its constructor may ask for `IHttpServerContext` and `IComponentHub`.
 - Outside of a server - in a test or a tool - register an instance yourself: `PdfPluginRegistry.Register("ticket", new TicketPdfPlugin())`. The first registration of a name wins; names are compared without regard to case.
 
@@ -302,24 +304,24 @@ var document = new HtmlParser().Parse(html).ConvertToDocument();
 
 What is mapped:
 
-| HTML | Markdown |
-|------|----------|
-| `h1` ... `h6` | `#` ... `######` |
-| `p` | paragraph - one holding nothing but `<br>` is dropped |
-| `hr` | `---` |
-| `blockquote` | `>` |
-| `ul` / `ol` / `li` | list, a list nested in an item is indented |
-| `table`, `tr`, `th`, `td` | table - a table without a header row is given its first row as one |
-| `pre` / `code` | fenced block, language taken from a `language-x` class |
-| `strong`, `b` | `**bold**` |
-| `em`, `i` | `*italic*` |
-| `u` | `_underline_` |
-| `s`, `del` | `~~strikethrough~~` |
-| `mark` | `==marked==` |
-| `code` | `` `code` `` |
-| `a`, `img` | `[text](url)`, `![alt](url)` |
-| `br` | hard line break |
-| anything else | transparent: the wrapper is dropped, the content is kept |
+|HTML                      |Markdown
+|--------------------------|-------------------------------------------------------
+|`h1` ... `h6`             |`#` ... `######`
+|`p`                       |paragraph - one holding nothing but `<br>` is dropped
+|`hr`                      |`---`
+|`blockquote`              |`>`
+|`ul` / `ol` / `li`        |list, a list nested in an item is indented
+|`table`, `tr`, `th`, `td` |table - a table without a header row is given its first row as one
+|`pre` / `code`            |fenced block, language taken from a `language-x` class
+|`strong`, `b`             |`**bold**`
+|`em`, `i`                 |`*italic*`
+|`u`                       |`_underline_`
+|`s`, `del`                |`~~strikethrough~~`
+|`mark`                    |`==marked==`
+|`code`                    |`` `code` ``
+|`a`, `img`                |`[text](url)`, `![alt](url)`
+|`br`                      |hard line break
+|anything else             |transparent: the wrapper is dropped, the content is kept |
 
 Markup Markdown has no notation for - a coloured span, an inline style - loses the wrapper and keeps its text. That is deliberate: the point of converting to Markdown is a portable document, and carrying the markup along as raw HTML would only defer the question.
 

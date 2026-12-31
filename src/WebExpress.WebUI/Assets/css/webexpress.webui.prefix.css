@@ -13,7 +13,7 @@
 .wx-prefix-field:focus-within {
     outline: none;
     box-shadow: 0 0 0 0.15rem var(--wx-primary-bg-subtle, rgba(13, 110, 253, .25));
-    border-color: var(--wx-primary, #0d6efd);
+    border-color: var(--wx-focus-ring-color);
 }
 
 .wx-prefix-button {
@@ -35,7 +35,7 @@
 }
 
 .wx-prefix-button:focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: -2px;
 }
 

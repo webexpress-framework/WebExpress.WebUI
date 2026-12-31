@@ -58,7 +58,7 @@
 
 .wx-list-sort-btn:focus-visible {
     outline: 0;
-    box-shadow: 0 0 0 var(--wx-focus-ring-width, 0.25rem) var(--wx-focus-ring-color, rgba(var(--wx-primary-rgb), 0.25));
+    box-shadow: 0 0 0 var(--wx-focus-ring-width) var(--wx-focus-ring-color);
     border-radius: var(--wx-border-radius-sm);
 }
 
@@ -134,7 +134,7 @@
 .wx-list-drag-handle:focus-visible {
     outline: 0;
     /* use WebExpress focus ring */
-    box-shadow: 0 0 0 var(--wx-focus-ring-width, 0.25rem) var(--wx-focus-ring-color, rgba(var(--wx-primary-rgb), 0.25));
+    box-shadow: 0 0 0 var(--wx-focus-ring-width) var(--wx-focus-ring-color);
     background-color: rgba(var(--wx-primary-rgb), 0.08);
 }
 
@@ -210,7 +210,7 @@
 
     .wx-list-delete:focus-visible {
         outline: 0;
-        box-shadow: 0 0 0 var(--wx-focus-ring-width, 0.25rem) rgba(var(--wx-danger-rgb), 0.35);
+        box-shadow: 0 0 0 var(--wx-focus-ring-width) var(--wx-focus-ring-color);
     }
 
 /* reserve trailing space when rows without controls should align with rows that have controls */

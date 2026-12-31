@@ -26,6 +26,7 @@ For rich text, the editor does not store a document. It stores its whole **worki
 |`.wx-addon-frame` (card, header, drag handle, settings button)               |`div.wx-content-addon` holding only what the add-on renders
 |`.wx-addon-inline-frame` (draggable, tooltip naming the type)                |`span.wx-content-inline` holding only the inline markup
 |Framed table with `.wx-col-resizer` handles and `.wx-native-table`           |`table.wx-content-table`, column widths kept
+|A table with `data-sortable` or `data-filterable`                            |the same, handed to `ContentTableCtrl`
 |`.wx-editor-instruction` (a note to whoever edits)                           |dropped, unless instruction texts are requested
 |`.wx-editor-placeholder`, `[data-wx-caret]`, `.wx-drop-marker`               |dropped
 |`contenteditable`, `draggable`, `spellcheck`, `data-wx-focus-new`            |dropped
@@ -36,6 +37,15 @@ For rich text, the editor does not store a document. It stores its whole **worki
 An empty paragraph *between* two paragraphs of text was typed by the author and survives — only the guards the editor itself inserts are removed.
 
 Persisted add-on configuration (`data-*` on the frame) is carried onto the reading element, and the rendered result is handed back to `webexpress.webui.Controller.createInstances`, so an add-on that persists as the markup of a control (a chart, a date, a game board) comes to life in the reading view too.
+
+## Tables the reader may order and search
+
+The author switches either on in the toolbar of the table (see [Editor](editor.md)). `ContentTableCtrl` adds what the reader needs and changes the page only: the stored document stays as it is, and the rows return to the written order.
+
+- **Sorting.** A click on a heading orders the rows ascending, then descending, then as written. The button in the heading does the same by keyboard, and `aria-sort` tells the order to a screen reader. A link in a heading is still followed.
+- **By value.** A column is ordered by number or by date when more than half of its filled cells hold one; the remaining texts follow as texts, and empty cells stay at the end in either direction. Numbers may carry a currency or a percent sign and are read the way the language of the page writes them, unless an unambiguous cell of the column says otherwise. Dates are read as `2024-03-05`, `05.03.2024`, `3/5/2024` and with the month written out, each with or without a time. Whether `3/5/2024` is in March or in May is decided by the unambiguous cells of the column, else by the language of the page with its region (`en-US` or `en-GB`).
+- **Filtering.** The search field keeps the rows that contain every word, in any column and without regard to case, and tells how many are left. `Escape` ends the search.
+- **Tables that keep their order.** A table with merged cells or with a heading between its rows gets no sort buttons, because its rows depend on their place. It can still be searched: rows joined by a cell are shown together, and a heading stays with the rows below it.
 
 ## Notes
 

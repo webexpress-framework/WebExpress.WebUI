@@ -784,7 +784,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
      */
     _cellsMatchSearch(row) {
         return (row.cells || []).some((cell) => {
-            const text = cell?.text ?? (typeof cell?.content === "string" ? cell.content : "");
+            const text = cell?.text ?? (typeof cell?.content === "string" ? cell.content : cell?.content?.text ?? "");
             return String(text).toLowerCase().includes(this._searchTerm);
         });
     }
@@ -1351,7 +1351,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
     /**
      * Builds the content of a cell into it, anew only when the cell, its column or what
      * it shows changed, so a control a cell template placed there survives a sort, an
-     * expand or a selection.
+     * expand or a selection. A cell that is being edited in place is left alone until the
+     * edit has ended.
      * @param {HTMLElement} el - The cell element.
      * @param {Object} row - The row.
      * @param {Object} col - The column.
@@ -1361,7 +1362,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
      */
     _placeCell(el, row, col, cell, treeCell, firstVisible) {
         const signature = JSON.stringify([
-            cell ? [cell.content, cell.html, cell.type, cell.uri, cell.icon, cell.image, cell.target] : null,
+            cell ? [cell.content, cell.html, cell.type, cell.uri, cell.icon, cell.image, cell.target, cell.primaryAction] : null,
             firstVisible ? [row.uri, row.icon, row.image, row.target] : null,
             treeCell ? [row.expanded, !!row.children?.length, webexpress.webui.treeGuides(row)] : null
         ]);
@@ -1371,10 +1372,18 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         if (el._wxCell === cell && el._wxColumn === col && el._wxRow === source && el._wxSignature === signature) {
             return;
         }
-        el._wxCell = cell;
-        el._wxColumn = col;
-        el._wxRow = source;
-        el._wxSignature = signature;
+        const take = () => {
+            el._wxCell = cell;
+            el._wxColumn = col;
+            el._wxRow = source;
+            el._wxSignature = signature;
+        };
+        if (webexpress.webui.SmartEditCtrl?.isEditing(el)) {
+            this._holdCell(el, take, () => this._placeCell(el, row, col, cell, treeCell, firstVisible));
+            return;
+        }
+        el._wxHeld = null;
+        take();
 
         el.replaceChildren();
         if (cell) {
@@ -1384,8 +1393,12 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             // would take it as a text node and the tags would show up verbatim
             if (cell.html === true && !(content instanceof Node)) {
                 const parser = document.createElement("template");
-                parser.innerHTML = String(content ?? "");
+                parser.innerHTML = webexpress.webui.Html.sanitize(String(content ?? ""));
                 content = parser.content;
+            }
+
+            if (cell.primaryAction) {
+                content = this._wrapWithAction(cell.primaryAction, content);
             }
 
             // the row decorates its first visible cell; every other cell may carry a link or an
@@ -1406,6 +1419,58 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         if (treeCell) {
             this._injectTreeToggle(el, row);
         }
+    }
+
+    /**
+     * Keeps what arrived for a cell while it is being edited. A cancelled edit shows it, a
+     * saved one keeps the value just entered, which is newer.
+     * @param {HTMLElement} el - The cell element.
+     * @param {Function} take - Takes the content for the one shown.
+     * @param {Function} place - Builds the content into the cell.
+     */
+    _holdCell(el, take, place) {
+        const waiting = !!el._wxHeld;
+        el._wxHeld = { take, place };
+        if (waiting) {
+            return;
+        }
+
+        const Event = webexpress.webui.Event;
+        let saved = false;
+        const onSaved = () => { saved = true; };
+        el.addEventListener(Event.SAVED_EVENT, onSaved);
+        el.addEventListener(Event.END_INLINE_EDIT_EVENT, () => {
+            // the edit announces its end before it is through and its save afterwards
+            Promise.resolve().then(() => {
+                const held = el._wxHeld;
+                el.removeEventListener(Event.SAVED_EVENT, onSaved);
+                el._wxHeld = null;
+                if (held) {
+                    saved ? held.take() : held.place();
+                }
+            });
+        }, { once: true });
+    }
+
+    /**
+     * Wraps cell content in a button that runs an action, so a value opens its dialog by
+     * mouse and by keyboard.
+     * @param {Object} action - The action map (key→value), like the one of a row.
+     * @param {string|Node} content - The content of the cell.
+     * @returns {HTMLElement} The button.
+     */
+    _wrapWithAction(action, content) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "wx-table-action btn btn-link";
+        for (const [name, value] of Object.entries(this._actionProps("primary", action))) {
+            button.setAttribute(name, value);
+        }
+        if (action.action === "modal") {
+            button.setAttribute("aria-haspopup", "dialog");
+        }
+        button.append(content instanceof Node ? content : String(content ?? ""));
+        return button;
     }
 
     /**
@@ -1760,7 +1825,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
 
         if (index !== undefined) {
             const cell = row.cells?.[index];
-            return cell?.value ?? cell?.text ?? (typeof cell?.content === "string" ? cell.content : "");
+            return cell?.value ?? cell?.text ?? (typeof cell?.content === "string" ? cell.content : cell?.content?.text ?? "");
         }
 
         return field === "id" ? row.id : undefined;
@@ -2348,6 +2413,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
         const visibleCols = this._columns.filter(c => c.visible);
         const lastVisibleId = visibleCols.length > 0 ? visibleCols[visibleCols.length - 1].id : null;
         const minDefault = `${webexpress.webui.TableCtrl.MIN_COL_WIDTH}px`;
+        // a server names the minimum in pixels, a script may use any CSS length
+        const minOf = (c) => !c.minWidth ? null : isNaN(Number(c.minWidth)) ? String(c.minWidth) : `${Number(c.minWidth)}px`;
 
         for (const c of this._columns) {
             if (!c.visible) {
@@ -2355,7 +2422,7 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
             }
 
             if (c.id === lastVisibleId) {
-                const min = c.minWidth || minDefault;
+                const min = minOf(c) || minDefault;
                 parts.push(`minmax(${min}, 1fr)`);
                 continue;
             }
@@ -2374,8 +2441,8 @@ webexpress.webui.TableCtrl = class extends webexpress.webui.StateCtrl {
                 }
             }
 
-            if (c.minWidth) {
-                val = `minmax(${c.minWidth}, ${val})`;
+            if (minOf(c)) {
+                val = `minmax(${minOf(c)}, ${val})`;
             } else if (val === "1fr" || val === "auto") {
                 val = `minmax(${minDefault}, ${val})`;
             }

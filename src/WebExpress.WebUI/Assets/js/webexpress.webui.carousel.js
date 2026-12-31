@@ -39,10 +39,13 @@ webexpress.webui.CarouselCtrl = class extends webexpress.webui.Ctrl {
         this._select(0);
         this._interval = Number(element.getAttribute("data-wx-interval") ?? 5000);
         this._motion = matchMedia("(prefers-reduced-motion: reduce)");
+        // an author who chose a pace gets it even where the reader prefers reduced motion;
+        // hovering and focusing still pause the slides
+        const always = element.getAttribute("data-wx-motion") === "always";
         this._resume = () => {
             this._pause();
             if (this._disposed || this._slides.length < 2 || this._interval <= 0 || !Number.isFinite(this._interval) ||
-                document.hidden || this._motion.matches || element.matches(":hover, :focus-within")) { return; }
+                document.hidden || !always && this._motion.matches || element.matches(":hover, :focus-within")) { return; }
             this._timer = setInterval(() => this.goTo(this._index + 1), this._interval);
         };
         element.addEventListener("pointerenter", this._pause);
@@ -56,12 +59,13 @@ webexpress.webui.CarouselCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Selects a scroll target without computing offsets or translating slide elements.
+     * Scrolls the track to a slide without translating slide elements.
      */
     goTo(index) {
         if (!this._slides.length || !Number.isInteger(index)) { return; }
         index = (index % this._slides.length + this._slides.length) % this._slides.length;
-        this._slides[index].scrollIntoView({ block: "nearest", inline: "start", container: "nearest" });
+        // the track alone: scrollIntoView would pull the page back to a carousel the reader scrolled past
+        this._track.scrollBy({ left: this._slides[index].getBoundingClientRect().left - this._track.getBoundingClientRect().left });
         this._select(index);
     }
 

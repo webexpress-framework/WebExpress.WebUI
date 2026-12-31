@@ -109,14 +109,16 @@ The component's value is managed internally and synchronized with a hidden input
 
 The component is initialized on a host element and configured using `data-` attributes.
 
-| Attribute              | Description                                                            | Example
-|------------------------|------------------------------------------------------------------------|----------------------------------
-| `name`                 | The name for the hidden input field used for form submission.          | `name="categories"`
-| `data-value`           | A semicolon-separated list of IDs for the initial selection.           | `data-value="id2;id3"`
-| `data-multiselection`  | Set to `"true"` to enable multi-select mode.                           | `data-multiselection="true"`
-|`data-sticky-selection` | Set to `"true"` to prevent deselection of items in single-select mode. | `data-sticky-selection="true"`
-| `placeholder`          | The text displayed when no items are selected.                         | `placeholder="Select an item..."`
-| `data-depends-on`      | The `name` of another field of the same form whose value narrows the offered options. | `data-depends-on="country"`
+|Attribute               |Description                                                                             |Example
+|------------------------|----------------------------------------------------------------------------------------|----------------------------------
+|`name`                  |The name for the hidden input field used for form submission.                           |`name="categories"`
+|`data-value`            |A semicolon-separated list of IDs for the initial selection.                            |`data-value="id2;id3"`
+|`data-multiselection`   |Set to `"true"` to enable multi-select mode.                                            |`data-multiselection="true"`
+|`data-sticky-selection` |Set to `"true"` to prevent deselection of items in single-select mode.                  |`data-sticky-selection="true"`
+|`placeholder`           |The text displayed when no items are selected.                                          |`placeholder="Select an item..."`
+|`data-depends-on`       |The `name` of another field of the same form whose value narrows the offered options.   |`data-depends-on="country"`
+|`data-maxitems`         |How many options the menu lists at once, 25 by default. The search finds the others.    |`data-maxitems="50"`
+|`disabled`              |Set as attribute, class or `aria-disabled` to show the value without letting it change. |`disabled`
 
 ### Options and Structural Elements
 
@@ -138,11 +140,33 @@ Options and other list items are defined as child elements of the host container
 
 - **Single and Multi-Select**: Can be configured for both modes. In single-select mode, choosing a new item replaces the current one.
 - **Filtering**: A built-in search box allows users to filter the list of options in real-time.
+- **Long Lists**: The menu lists the first `data-maxitems` options and says that there are more; the search looks through all of them. The variant of WebExpress.WebApp asks its service instead: every search sends the term as `q`, and stored values the answer leaves out are asked for once as `ids=a;b`.
 - **Rich Content**: Options can include icons, images, and custom HTML structures.
 - **Custom Rendering**: A `data-render` attribute allows for a completely custom JavaScript-driven rendering for each option in the dropdown.
 - **Form Integration**: The component automatically manages a hidden `<input>` field, storing the selected values as a semicolon-separated string.
 - **Dynamic Updates**: Both the available `options` and the selected `value` can be get and set programmatically.
 - **Dependent Options**: With `data-depends-on` the control follows another field of the same form and offers only the options whose `data-requires` names the value chosen there.
+
+### A Choice Built by a Script
+
+`InputSelectionCtrl.create(options)` answers an element that is read and written like a `<select>` but opens the searchable menu. A script that draws its own form uses it wherever it would create a native select.
+
+```javascript
+const choice = webexpress.webui.InputSelectionCtrl.create({
+    label: "Interval",
+    choices: [{ value: "day", text: "Day" }, { value: "week", text: "Week" }],
+    value: "week"
+});
+choice.addEventListener("change", () => load(choice.value));
+```
+
+- `choices` takes texts or `{ value, text, icon, image, group, disabled }`; it can be set again later. Entries naming a `group` stand under its heading.
+- An entry with an empty `value` is the state without a choice: its text is the placeholder, and removing the chosen entry leads back to it. Without such an entry the first one is chosen.
+- `stickySelection` says outright whether the chosen entry stays (`true`) or can be removed (`false`). Nothing is then chosen until a value or the user does, and the `placeholder` is shown.
+- `search` is called with the term of the filter when the entries are found elsewhere, usually by the server. It assigns what it finds to `choices`; the menu shows that as it is. An answer has to name the chosen entry as well, otherwise it is no longer chosen.
+- `multiple` lets the user choose several entries. `values` is then the list of them in the order they were chosen, `value` joins it with semicolons, and nothing is chosen by itself.
+- `value`, `disabled` and `focus()` behave as on a select. `change` bubbles and is raised for a choice of the user only, not when a script sets the value.
+- Further options: `id` (of the button, for a label), `name` (submits with a form), `className`, `placeholder`, `disabled`.
 
 ### Dependent Options
 
@@ -208,13 +232,13 @@ An option object may carry `color`, a css class for the chip of the selected ite
 
 The `value` setter accepts the following formats:
 
-| Format                  | Example                                                              | Description
-|-------------------------|----------------------------------------------------------------------|--------------------------------------------------------------
-| Array of IDs            | `['id1', 'id2']`                                                     | Selects items whose IDs match.
-| Array of objects        | `[{ id: 'id1', name: 'Item 1' }]`                                   | Extracts IDs; stores display metadata for rendering selected items. Does not add entries to the dropdown options.
-| Semicolon-separated     | `'id1;id2'`                                                          | Splits by `;` and selects matching items.
-| Single ID string        | `'id1'`                                                              | Selects a single item.
-| `null` / `undefined`    | `null`                                                               | Clears the selection.
+|Format               |Example                           |Description
+|---------------------|----------------------------------|-------------------------------------------------------------
+|Array of IDs         |`['id1', 'id2']`                  |Selects items whose IDs match.
+|Array of objects     |`[{ id: 'id1', name: 'Item 1' }]` |Extracts IDs; stores display metadata for rendering selected items. Does not add entries to the dropdown options.
+|Semicolon-separated  |`'id1;id2'`                       |Splits by `;` and selects matching items.
+|Single ID string     |`'id1'`                           |Selects a single item.
+|`null` / `undefined` |`null`                            |Clears the selection.
 
 ## Events
 

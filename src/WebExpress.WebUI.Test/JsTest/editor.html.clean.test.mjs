@@ -27,3 +27,22 @@ test("clean removes raw text containers, loading attributes and framework instru
     assert.equal(link.hasAttribute("data-wx-bind"), false);
     assert.equal(link.getAttribute("data-wx-caret"), "1", "the editor's own marker stays");
 });
+
+test("an add-on that builds elements gets its values unescaped and passes the same policy", () => {
+    const { wx, document } = loadEditor();
+    const def = {
+        build: (data) => {
+            const span = document.createElement("span");
+            span.setAttribute("data-key", data.key);
+            span.setAttribute("onclick", "x()");
+            span.textContent = data.key;
+            return span;
+        }
+    };
+    const span = wx.EditorHtml.widget(def, { key: "A & <b>" }).firstChild;
+
+    assert.equal(span.getAttribute("data-key"), "A & <b>");
+    assert.equal(span.textContent, "A & <b>");
+    assert.equal(span.hasAttribute("onclick"), false);
+    assert.equal(wx.EditorHtml.initial({ content: "<p>x</p>" }), "<p>x</p>");
+});

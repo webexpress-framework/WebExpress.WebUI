@@ -196,9 +196,11 @@
     background: var(--wx-secondary-bg);
 }
 
+/* the row is filled with the primary color, so text, focus and badge take the color that reads on it */
 .wx-sidebar .wx-sidebar-link.active {
+    --wx-focus-ring-color: var(--wx-primary-contrast);
     background-color: var(--wx-primary);
-    color: white;
+    color: var(--wx-primary-contrast);
 }
 
 .wx-sidebar .wx-sidebar-link > .wx-link {
@@ -209,7 +211,7 @@
 }
 
 .wx-sidebar .wx-sidebar-link.active > .wx-link {
-    color: white;
+    color: var(--wx-primary-contrast);
 }
 
 .wx-sidebar .wx-sidebar-link > .btn {
@@ -241,13 +243,13 @@
 
 .wx-sidebar .wx-sidebar-link:hover > .wx-sidebar-options,
 .wx-sidebar .wx-sidebar-link > .wx-sidebar-options:focus-within,
-.wx-sidebar .wx-sidebar-link > .wx-sidebar-options:has(.dropdown-menu.show) {
+.wx-sidebar .wx-sidebar-link > .wx-sidebar-options:has(.dropdown-menu:popover-open) {
     opacity: 1;
 }
 
 /* the row clips its label with overflow:hidden; lift the clip while the menu is
    open so the dropdown can extend past the row bounds */
-.wx-sidebar .wx-sidebar-link:has(.wx-sidebar-options .dropdown-menu.show) {
+.wx-sidebar .wx-sidebar-link:has(.wx-sidebar-options .dropdown-menu:popover-open) {
     overflow: visible;
 }
 
@@ -302,7 +304,6 @@
     flex-direction: column;
     align-items: center;
     position: relative;
-    cursor: pointer;
     padding: 1em;
 }
 
@@ -358,8 +359,8 @@
 }
 
 .wx-sidebar .wx-sidebar-link.active .wx-sidebar-badge {
-    background-color: rgba(255, 255, 255, 0.25);
-    color: #fff;
+    background-color: var(--wx-primary-contrast);
+    color: var(--wx-primary);
 }
 
 /* hierarchical group holding a link row and its collapsible children */

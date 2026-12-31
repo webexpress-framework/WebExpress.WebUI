@@ -1545,6 +1545,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
             () => this._removeColumn(col.id),
             {
                 confirmLabel: this._i18n("webexpress.webui:kanban.column.delete.confirm", "Delete"),
+                icon: "trash",
                 // the trigger that opened the menu is gone with the column, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
                 fallbackFocus: () => this._firstMenuButton()
@@ -1952,6 +1953,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
             () => this._removeSwimlane(lane.id),
             {
                 confirmLabel: this._i18n("webexpress.webui:kanban.swimlane.delete.confirm", "Delete"),
+                icon: "trash",
                 // the trigger that opened the menu is gone with the lane, so a
                 // cancelled or finished dialog hands the focus to the board's first menu
                 fallbackFocus: () => this._firstMenuButton()
@@ -2159,7 +2161,7 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
                 assignee.alt = card.assigneeName || "";
             } else {
                 assignee = document.createElement("span");
-                assignee.style.background = card.assigneeColor || "#6c757d";
+                Object.assign(assignee.style, webexpress.webui.ContrastColor.style(card.assigneeColor));
                 assignee.textContent = card.assigneeInitials || (card.assigneeName || "?").slice(0, 2).toUpperCase();
             }
             assignee.className = "card-assignee";
@@ -2169,8 +2171,20 @@ webexpress.webui.KanbanCtrl = class extends webexpress.webui.Ctrl {
 
         cardEl.appendChild(header);
 
-        // build card content
-        if (card.html) {
+        // build card content: a key and a text are shown as they are written, only an
+        // application that needs markup of its own sends html
+        if (card.key || card.text) {
+            const content = document.createElement("div");
+            content.className = "card-text";
+            for (const [tag, value] of [["strong", card.key], ["div", card.text]]) {
+                if (value) {
+                    const part = document.createElement(tag);
+                    part.textContent = value;
+                    content.appendChild(part);
+                }
+            }
+            cardEl.appendChild(content);
+        } else if (card.html) {
             const content = document.createElement("div");
             content.className = "card-text";
             // the html arrives as data an application wrote from user input

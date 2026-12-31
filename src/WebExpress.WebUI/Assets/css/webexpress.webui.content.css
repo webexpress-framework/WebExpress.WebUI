@@ -81,6 +81,66 @@
     margin-bottom: 0.75rem;
 }
 
+/* a table the reader may order: the whole heading answers the click, the button in it is what
+   the keyboard reaches and what says how the column is ordered */
+.wx-content-table-sortable {
+    position: relative;
+    padding-inline-end: 2rem !important;
+    cursor: pointer;
+}
+
+.wx-content-table-sort {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--wx-border-radius);
+    background: transparent;
+    color: inherit;
+    transform: translateY(-50%);
+}
+
+.wx-content-table-sort:focus-visible {
+    outline: 2px solid var(--wx-focus-ring-color);
+}
+
+.wx-content-table-sortable[aria-sort="none"]:not(:hover, :focus-within) .wx-content-table-sort {
+    opacity: 0.65;
+}
+
+/* the search field of a table the reader may narrow */
+.wx-content-table-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.wx-content-table-filter > .form-control {
+    flex: 0 1 18rem;
+    width: auto;
+}
+
+.wx-content-table-status {
+    color: var(--wx-secondary-color);
+    font-size: 0.875rem;
+}
+
+/* on paper there is nothing to press; the rows keep the order and the choice of the screen */
+@media print {
+    .wx-content-table-filter,
+    .wx-content-table-sort {
+        display: none;
+    }
+}
+
 /* a block add-on: what it renders, without the frame that let it be moved and
    configured */
 .wx-content-addon {

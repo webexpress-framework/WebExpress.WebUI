@@ -419,3 +419,15 @@ test("wx-webui-table lets a cell narrow the template options of its column", () 
     assert.equal(seen[1].editable, false, "a cell may narrow them for itself");
     assert.equal(seen[1].size, "s", "and keeps the rest of its column's options");
 });
+
+test("a cell with an action shows its content as a button that carries the action", () => {
+    const rt = loadTable();
+    const ctrl = new rt.wx.TableCtrl(host(rt, () => { }));
+    const button = ctrl._wrapWithAction({ action: "modal", target: "#modal-form", uri: "/edit" }, "<b>Name</b>");
+
+    assert.equal(button.tagName, "BUTTON");
+    assert.equal(button.textContent, "<b>Name</b>", "the content stays text");
+    assert.equal(button.getAttribute("data-wx-primary-action"), "modal");
+    assert.equal(button.getAttribute("data-wx-primary-uri"), "/edit");
+    assert.equal(button.getAttribute("aria-haspopup"), "dialog");
+});

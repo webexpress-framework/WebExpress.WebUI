@@ -69,9 +69,15 @@ test("markdown and html render an empty value as an empty cell", () => {
     assert.equal(render("html", null), "");
 });
 
-test("html renders the trusted value verbatim", () => {
+test("html renders the value the sanitizer leaves", () => {
     const node = render("html", "<b>Grace</b> &ndash; <i>developer</i>");
 
     assert.equal(node.className, "wx-table-html");
     assert.equal(node.innerHTML, "<b>Grace</b> &ndash; <i>developer</i>");
+
+    // this document parses no markup, so the filter itself is tested in html.sanitize.test.mjs
+    const rt = loadWebUi({ browser: true, extraFiles: ["webexpress.webui.editor.model.js", "templates/default.js"] });
+    rt.wx.Html.sanitize = (html) => "clean:" + html;
+    const cell = rt.wx.TableTemplates.get("html").fn("<i>x</i>", null, {}, {}, "col", {});
+    assert.equal(cell.innerHTML, "clean:<i>x</i>", "the value passes the sanitizer");
 });

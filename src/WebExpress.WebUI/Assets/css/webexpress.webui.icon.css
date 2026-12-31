@@ -43,7 +43,8 @@
  * inline-block layout the framework's button variants are built on.
  */
 .btn:has(> .wx-icon-light),
-.btn:has(> .wx-icon-img) {
+.btn:has(> .wx-icon-img),
+.btn:has(> img.wx-icon) {
     display: inline-flex;
     align-items: center;
     justify-content: center;

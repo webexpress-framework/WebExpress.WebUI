@@ -111,50 +111,22 @@ namespace WebExpress.WebUI.Test.WebMarkdown
         [InlineData("a ~ ")]
         public void LongDocumentParsesInLinearTime(string unit)
         {
-            // arrange: the growth between two sizes is compared instead of an absolute time, which
-            // depends on the load of the machine running the tests
-            const int factor = 4;
-            var small = string.Concat(Enumerable.Repeat(unit, 300_000 / unit.Length));
-            var large = string.Concat(Enumerable.Repeat(unit, factor * 300_000 / unit.Length));
-
-            // warm up, so that the JIT does not distort the first measurement
-            _ = MarkdownParser.Parse(small);
+            // arrange
+            var small = string.Concat(Enumerable.Repeat(unit, 50_000 / unit.Length));
+            var large = string.Concat(Enumerable.Repeat(unit, 400_000 / unit.Length));
+            MarkdownDocument document = null;
 
             // act
-            var smallTime = Measure(small);
-            var largeTime = Measure(large, out var document);
-
-            // validation: linear growth is about 4, quadratic growth about 16
-            Assert.NotEmpty(document.Elements);
-            Assert.True
+            var growth = ThreadWork.Growth
             (
-                largeTime.TotalMilliseconds < Math.Max(smallTime.TotalMilliseconds, 20) * factor * 2.5,
-                $"{small.Length} characters took {smallTime}, {large.Length} characters took {largeTime}"
+                () => MarkdownParser.Parse(small),
+                () => document = MarkdownParser.Parse(large),
+                3
             );
-        }
 
-        /// <summary>
-        /// Measures the time needed to parse a document.
-        /// </summary>
-        /// <param name="markdown">The document.</param>
-        /// <returns>The time needed to parse.</returns>
-        private static TimeSpan Measure(string markdown)
-        {
-            return Measure(markdown, out _);
-        }
-
-        /// <summary>
-        /// Measures the time needed to parse a document.
-        /// </summary>
-        /// <param name="markdown">The document.</param>
-        /// <param name="document">The parsed document.</param>
-        /// <returns>The time needed to parse.</returns>
-        private static TimeSpan Measure(string markdown, out MarkdownDocument document)
-        {
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            document = MarkdownParser.Parse(markdown);
-
-            return watch.Elapsed;
+            // validation: linear growth is about 8, quadratic growth about 64
+            Assert.NotEmpty(document.Elements);
+            Assert.True(growth < 24, $"eight times the input took {growth:F1} times the work ({small.Length} and {large.Length} characters)");
         }
 
         /// <summary>

@@ -17,8 +17,8 @@ namespace WebExpress.WebUI.Test.WebControl
         /// addressing the dialog can address its control.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<dialog class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header"">Change password</div><div class=""wx-modal-content""><div class=""wx-webui-password-change""></div></div><div class=""wx-modal-footer""></div></dialog>")]
-        [InlineData("id", @"<dialog id=""id"" class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header"">Change password</div><div class=""wx-modal-content""><div id=""id_change"" class=""wx-webui-password-change""></div></div><div class=""wx-modal-footer""></div></dialog>")]
+        [InlineData(null, @"<dialog class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>Change password</div><div class=""wx-modal-content""><div class=""wx-webui-password-change""></div></div><div class=""wx-modal-footer""></div></dialog>")]
+        [InlineData("id", @"<dialog id=""id"" class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>Change password</div><div class=""wx-modal-content""><div id=""id_change"" class=""wx-webui-password-change""></div></div><div class=""wx-modal-footer""></div></dialog>")]
         public void Id(string id, string expected)
         {
             // arrange
@@ -31,16 +31,16 @@ namespace WebExpress.WebUI.Test.WebControl
             var html = control.Render(context, visualTree);
 
             // validation
-            AssertExtensions.EqualWithPlaceholders(expected, html);
+            AssertExtensions.EqualWithPlaceholders(expected, html.Trim());
         }
 
         /// <summary>
         /// Tests the header, which defaults to the title of the change and takes an i18n key.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<dialog class=""wx-webui-modal-password-change"" *><div class=""wx-modal-header"">Change password</div>*</dialog>")]
-        [InlineData("abc", @"<dialog class=""wx-webui-modal-password-change"" *><div class=""wx-modal-header"">abc</div>*</dialog>")]
-        [InlineData("webexpress.webui:plugin.name", @"<dialog class=""wx-webui-modal-password-change"" *><div class=""wx-modal-header"">WebExpress.WebUI</div>*</dialog>")]
+        [InlineData(null, @"<dialog class=""wx-webui-modal-password-change"" *><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>Change password</div>*</dialog>")]
+        [InlineData("abc", @"<dialog class=""wx-webui-modal-password-change"" *><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>abc</div>*</dialog>")]
+        [InlineData("webexpress.webui:plugin.name", @"<dialog class=""wx-webui-modal-password-change"" *><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>WebExpress.WebUI</div>*</dialog>")]
         public void Header(string header, string expected)
         {
             // arrange
@@ -58,7 +58,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var html = control.Render(context, visualTree);
 
             // validation
-            AssertExtensions.EqualWithPlaceholders(expected, html);
+            AssertExtensions.EqualWithPlaceholders(expected, html.Trim());
         }
 
         /// <summary>
@@ -87,7 +87,7 @@ namespace WebExpress.WebUI.Test.WebControl
             // validation
             AssertExtensions.EqualWithPlaceholders(
                 @"<dialog *><div class=""wx-modal-content""><div class=""wx-webui-password-change"" data-uri=""/api/password"" data-username=""alice"" data-description=""abc"" data-require-current=""false"" data-minimum-length=""10"" data-redirect=""/home""></div></div>*</dialog>",
-                html);
+                html.Trim());
         }
 
         /// <summary>
@@ -114,7 +114,7 @@ namespace WebExpress.WebUI.Test.WebControl
             var html = control.Render(context, visualTree);
 
             // validation
-            AssertExtensions.EqualWithPlaceholders(expected, html);
+            AssertExtensions.EqualWithPlaceholders(expected, html.Trim());
         }
 
         /// <summary>
@@ -134,8 +134,8 @@ namespace WebExpress.WebUI.Test.WebControl
 
             // validation
             AssertExtensions.EqualWithPlaceholders(
-                @"<dialog id=""o1"" class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header"">Change password</div><div class=""wx-modal-content""><div id=""o1_change"" class=""wx-webui-password-change""></div><div>Use a passphrase.</div></div><div class=""wx-modal-footer""></div></dialog>",
-                html);
+                @"<dialog id=""o1"" class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>Change password</div><div class=""wx-modal-content""><div id=""o1_change"" class=""wx-webui-password-change""></div><div>Use a passphrase.</div></div><div class=""wx-modal-footer""></div></dialog>",
+                html.Trim());
         }
     }
 }

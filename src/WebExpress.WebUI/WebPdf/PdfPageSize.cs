@@ -62,6 +62,15 @@ namespace WebExpress.WebUI.WebPdf
         }
 
         /// <summary>
+        /// Returns the same format standing upright.
+        /// </summary>
+        /// <returns>The format with the longer edge vertical.</returns>
+        public PdfPageSize Portrait()
+        {
+            return Height >= Width ? this : new PdfPageSize(Height, Width);
+        }
+
+        /// <summary>
         /// Converts millimeters into points, the unit page sizes and margins are given in.
         /// </summary>
         /// <param name="millimeters">The length in millimeters.</param>

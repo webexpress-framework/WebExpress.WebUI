@@ -106,6 +106,7 @@
 
 /* close button for chips */
 .wx-quickbar .btn-close {
+    color: inherit;
     margin-left: 0.5rem;
     width: 0.5em;
     height: 0.5em;
@@ -328,7 +329,7 @@
 .wx-quickbar-arrange-row:hover .wx-quickbar-arrange-favorite,
 .wx-quickbar-arrange-favorite:focus-visible { opacity: 0.65; }
 .wx-quickbar-arrange-favorite:hover { opacity: 1; }
-.wx-quickbar-arrange-favorite.active { opacity: 1; color: var(--bs-warning); }
+.wx-quickbar-arrange-favorite.active { opacity: 1; color: var(--wx-warning); }
 .wx-quickbar-arrange-favorite i { margin-right: 0; }
 /* the menu of an arrange item lists its options under their sections, the actions below */
 .wx-quickbar-arrange-menu { min-width: 16rem; }

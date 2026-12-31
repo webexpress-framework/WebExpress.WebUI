@@ -206,7 +206,7 @@ webexpress.webui.InputDateCtrl = class extends webexpress.webui.MenuCtrl {
         const todayBtn = document.createElement("button");
         todayBtn.type = "button";
         todayBtn.className = "btn btn-light wx-date-today-btn";
-        todayBtn.textContent = this._i18n("webexpress.webui:calendar.today", "Today");
+        webexpress.webui.Icon.label(todayBtn, "calendar-day", this._i18n("webexpress.webui:calendar.today", "Today"));
         todayBtn.addEventListener("click", (e) => {
             e.stopPropagation();
             const now = new Date();

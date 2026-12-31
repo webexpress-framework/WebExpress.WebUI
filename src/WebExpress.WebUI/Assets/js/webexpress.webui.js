@@ -16,6 +16,7 @@ webexpress.webui.Controller = new class {
         this.instanceMap = new Map();
         this.classRegistry = new Map();
         this._wxRegisteredElements = new WeakSet(); // prevent duplicate bindings
+        this._inoperable = new WeakMap(); // the disabled state the tab stop of an action follows
         this.observer = new MutationObserver(this.handleMutations.bind(this));
 
         // while the parser builds the page, an element is reported as soon as its start tag
@@ -138,11 +139,24 @@ webexpress.webui.Controller = new class {
                     if (control && control !== element && element.contains(control)) {
                         return;
                     }
+                    // an anchor or a card knows no disabled state of its own, and a screen reader
+                    // presses it without regard to the style that keeps the pointer away
+                    if (this._isInoperable(element)) {
+                        e.preventDefault();
+                        return;
+                    }
                     actionDef.execute(element, "primary", this, e);
+                    // a link to "#" carries the action and leads nowhere itself: followed, it
+                    // resolves against the <base> of the page and leaves the page behind the
+                    // dialog that just opened
+                    if (element.getAttribute("href") === "#") {
+                        e.preventDefault();
+                    }
                 });
                 if (typeof actionDef.init === "function") {
                     actionDef.init(element, "primary", this);
                 }
+                this._makeOperable(element);
                 bound = true;
             }
         }
@@ -217,6 +231,66 @@ webexpress.webui.Controller = new class {
 
         if (bound) {
             this._wxRegisteredElements.add(element);
+        }
+    }
+
+    /**
+     * Opens an action to the keyboard. The browser gives a tab stop and an activation key to
+     * buttons and to links with an address; an anchor that only carries an action and a card
+     * have neither, so the action would answer the pointer alone. An element with controls of
+     * its own is operated through them.
+     * @param {HTMLElement} element - The element carrying the primary action.
+     */
+    _makeOperable(element) {
+        const bare = element.tagName === "A" && !element.hasAttribute("href");
+        if ((!bare && !element.classList.contains("wx-tile-card")) || element.hasAttribute("tabindex")
+            || element.querySelector("a[href], button, input, select, textarea, [tabindex]")) {
+            return;
+        }
+
+        const role = element.getAttribute("role");
+        if (!role || role === "group") {
+            element.setAttribute("role", element.closest("[role='menu']") ? "menuitem" : "button");
+        }
+        this._syncTabStop(element);
+        this._operableObserver ??= new MutationObserver((records) => {
+            records.forEach((record) => this._syncTabStop(record.target));
+        });
+        this._operableObserver.observe(element, { attributes: true, attributeFilter: ["class", "aria-disabled"] });
+        element.addEventListener("keydown", (event) => {
+            if (event.target !== element || event.defaultPrevented || (event.key !== "Enter" && event.key !== " ")
+                || event.ctrlKey || event.altKey || event.metaKey) {
+                return;
+            }
+            // the space bar would scroll the page
+            event.preventDefault();
+            // the state is the one of this moment, not the one the element was registered in
+            if (!event.repeat && !this._isInoperable(element)) {
+                element.click();
+            }
+        });
+    }
+
+    /**
+     * Tells whether an element is marked as disabled.
+     * @param {HTMLElement} element - The element carrying the action.
+     * @returns {boolean} True when it must not act.
+     */
+    _isInoperable(element) {
+        return element.classList.contains("disabled") || element.getAttribute("aria-disabled") === "true";
+    }
+
+    /**
+     * Takes a disabled element out of the tab order and brings it back once it is enabled. A
+     * tab stop somebody else has set meanwhile (a group with one stop) stays as long as the
+     * state does.
+     * @param {HTMLElement} element - An element _makeOperable opened to the keyboard.
+     */
+    _syncTabStop(element) {
+        const inoperable = this._isInoperable(element);
+        if (this._inoperable.get(element) !== inoperable) {
+            this._inoperable.set(element, inoperable);
+            element.setAttribute("tabindex", inoperable ? "-1" : "0");
         }
     }
 
@@ -1326,6 +1400,24 @@ webexpress.webui.I18N = new class {
     }
 
     /**
+     * Returns the language with the region the page names, for dates and numbers: the texts
+     * are the same in the US and in Great Britain, 3/4/2024 is not. A language set against the
+     * page, and a tag Intl does not know, leave the language alone.
+     * @returns {string} The language tag, for example "en-GB".
+     */
+    get locale() {
+        const page = typeof document !== "undefined" ? document.documentElement?.getAttribute("lang") : null;
+        if (page && page.split("-")[0].toLowerCase() === this.language) {
+            try {
+                return Intl.getCanonicalLocales(page)[0];
+            } catch {
+                // the tag is no language Intl could format with
+            }
+        }
+        return this.language;
+    }
+
+    /**
      * Registers translation values for a specific language and module.
      * Ensures existing translations are preserved and extended.
      * @param {string} lang - Language code (e.g. "en")
@@ -1357,9 +1449,10 @@ webexpress.webui.I18N = new class {
      * Falls back to English if the key is not found in the current language.
      * Returns the key itself if no translation is available.
      * @param {string} key - The translation key to look up.
+     * @param {string} [language] - The language to read instead of the current one.
      * @returns {string}
      */
-    translate(key) {
+    translate(key, language = this.language) {
         const separator = key.indexOf(":");
         if (separator < 0) {
             return key;
@@ -1368,7 +1461,7 @@ webexpress.webui.I18N = new class {
         const module = key.substring(0, separator);
         const localKey = key.substring(separator + 1);
 
-        return this.translations[this.language]?.[module]?.[localKey]
+        return this.translations[language]?.[module]?.[localKey]
             || this.translations.en?.[module]?.[localKey]
             || key;
     }
@@ -2005,6 +2098,23 @@ webexpress.webui.Icon = new class {
     }
 
     /**
+     * Labels a button with an icon and a text, replacing what it showed. A button whose text
+     * changes while it lives is labelled through here again, as writing its textContent would
+     * drop the icon.
+     * @param {HTMLElement} button - The button.
+     * @param {string} icon - The icon spec, as create takes it.
+     * @param {string} text - The visible text.
+     */
+    label(button, icon, text) {
+        const drawing = this.create(icon, "me-2");
+        drawing.setAttribute("aria-hidden", "true");
+
+        button.textContent = "";
+        button.appendChild(drawing);
+        button.appendChild(document.createTextNode(text));
+    }
+
+    /**
      * Determines whether a spec denotes an image source rather than a CSS class.
      * @param {string} value - The trimmed spec.
      * @returns {boolean} True when the spec is an image source.
@@ -2096,7 +2206,12 @@ webexpress.webui.EditorAddOns = new class {
      * @param {string} [definition.bodyClass] - Presentation classes shared by the editable body and reading view.
      * @param {string} [definition.content] - Static HTML content (used if no renderer is provided).
      * @param {string} [definition.description] - Optional description text shown in the picker.
-     * @param {Array<object>} [definition.properties] - Array of property definitions for the settings dialog. A property with `type: "select"` lists its values as `options` of `{ value, label }`.
+     * @param {Array<object>} [definition.properties] - Array of property definitions for the settings dialog. A property with `type: "select"` lists its values as `options` of `{ value, label }`, one with `create(id)` brings its own field.
+     * @param {Function} [definition.upgrade] - Function(data) returning the properties a document of an earlier version stands for today; the settings dialog opens with them.
+     * @param {Function} [definition.caption] - Function(data) returning the title of the frame, for an add-on whose configuration tells several of them apart. Falls back to the label.
+     * @param {object} [definition.child] - The part a container consists of, added from its frame: the `name` of its add-on, the `label` of the command and `data(count)`, the configuration of the next part.
+     * @param {string} [definition.parent] - The add-on this one is a part of; the library does not offer it on its own.
+     * @param {Function} [definition.build] - Function(data) returning the DOM node that shows the properties; preferred to renderer, because nothing has to be escaped.
      * @param {Function} [definition.renderer] - Function(data) returning HTML string based on properties.
      * @returns {this} The registry instance for chaining.
      */
@@ -3658,6 +3773,11 @@ webexpress.webui.ContrastColor = class {
         if (direct || typeof document === "undefined" || !document.body || typeof getComputedStyle !== "function") {
             return direct;
         }
+        // a list asks for the same few colors again and again; only a variable can change its value
+        this._resolved ??= new Map();
+        if (this._resolved.has(raw)) {
+            return this._resolved.get(raw);
+        }
         const probe = document.createElement("span");
         probe.style.color = raw;
         // a value the browser refuses leaves the property empty
@@ -3667,7 +3787,11 @@ webexpress.webui.ContrastColor = class {
         document.body.appendChild(probe);
         const computed = getComputedStyle(probe).color;
         probe.remove();
-        return this.parse(computed);
+        const rgb = this.parse(computed);
+        if (!/var\(|currentcolor/i.test(raw)) {
+            this._resolved.set(raw, rgb);
+        }
+        return rgb;
     }
 
     /**
@@ -3683,6 +3807,16 @@ webexpress.webui.ContrastColor = class {
         const l = this.luminance(rgb);
         // (l + 0.05) / 0.05 is the ratio against black, 1.05 / (l + 0.05) the one against white
         return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? "#000" : "#fff";
+    }
+
+    /**
+     * Describes the fill of an element together with the text color that reads on it.
+     * @param {string|null} fill The fill color, or nothing to leave both to the stylesheet.
+     * @returns {object} The style declarations.
+     */
+    static style(fill) {
+        const color = fill ? this.on(fill) : null;
+        return !fill ? {} : color ? { background: fill, color } : { background: fill };
     }
 
     /**
@@ -3836,6 +3970,188 @@ webexpress.webui.NativeMenu = class {
     static hide(menu) {
         if (menu.matches(":popover-open")) { menu.hidePopover(); }
     }
+
+    /**
+     * Gives a menu the server rendered the arrow keys of a menu a control built. The browser
+     * opens such a menu without a script, so nothing else would bind it.
+     * @param {HTMLElement} menu - The menu about to open.
+     */
+    static adopt(menu) {
+        if (this._sources.has(menu) || !menu.id || !menu.classList?.contains("dropdown-menu")) { return; }
+        const invoker = this._buttonOf(menu);
+        if (invoker) { this.bind(invoker, menu); }
+    }
+
+    /**
+     * Finds the button whose markup names a menu as its popover.
+     * @param {HTMLElement} menu - The menu.
+     * @returns {HTMLElement|null} The button.
+     */
+    static _buttonOf(menu) {
+        const id = window.CSS?.escape ? CSS.escape(menu.id) : menu.id;
+        return id ? document.querySelector(`[popovertarget="${id}"]`) : null;
+    }
+
+    /**
+     * Finds the visible control that leads back to an entry of a closed menu, so the focus has
+     * a place to return to after what the entry opened is gone.
+     * @param {HTMLElement|null} element - The entry.
+     * @returns {HTMLElement|null} The invoker, or null when the element stands in no closed menu.
+     */
+    static invokerOf(element) {
+        let invoker = null;
+        let menu = element?.closest?.("[popover]");
+        while (menu && !menu.matches(":popover-open")) {
+            invoker = this._sources.get(menu) ?? this._buttonOf(menu);
+            menu = invoker?.closest("[popover]");
+        }
+        return invoker;
+    }
+};
+
+/**
+ * Puts the focus where a reader starts in a region whose content arrives piece by piece: a
+ * dialog that loads its form, a step of a wizard. The browser focuses what is there at the
+ * moment of opening - a window button, or nothing at all - and drops the focus to the page when
+ * the focused element is replaced or locked, which leaves a keyboard user outside the region.
+ *
+ * The reader starts at the first field, and without one at the control the owner names. Fields
+ * that arrive later still take the focus until the reader acts; after that the focus stays
+ * where the reader put it.
+ */
+webexpress.webui.FocusEntry = class {
+    /**
+     * The controls a reader fills in, native ones and the ones the framework builds.
+     */
+    static FIELD_SELECTOR = [
+        "input:not([type='hidden']):not([disabled])",
+        "select:not([disabled])",
+        "textarea:not([disabled])",
+        "[contenteditable='true']",
+        ".wx-selection-trigger:not([disabled])",
+        "[role='combobox']",
+        "[role='option'][tabindex='0']",
+        "[role='radio'][tabindex='0']"
+    ].join(", ");
+
+    /**
+     * Creates the entry of a region.
+     * @param {HTMLElement} region - The region the reader enters.
+     * @param {function(): HTMLElement|null} fallback - Names the start of a region without a
+     *     field; null while there is none yet, which leaves the focus where it is.
+     * @param {boolean} [hold=false] - Whether the region keeps the focus until end() is called,
+     *     as a dialog does; otherwise the entry is over with the first act of the reader.
+     */
+    constructor(region, fallback, hold = false) {
+        this._region = region;
+        this._fallback = fallback;
+        this._hold = hold;
+        this._onAct = (event) => this._act(event);
+        this._onFocus = (event) => this._remember(event.target);
+        this._observer = null;
+    }
+
+    /**
+     * Lets the reader in.
+     * @param {boolean} [place=true] - False when something in the region has already been given
+     *     the focus on purpose.
+     */
+    begin(place = true) {
+        this.end();
+        this._placed = null;
+        this._last = place ? null : document.activeElement;
+        this._released = false;
+        this._observer = new MutationObserver(() => this._follow());
+        this._observer.observe(this._region, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "inert"] });
+        document.addEventListener("keydown", this._onAct, true);
+        document.addEventListener("pointerdown", this._onAct, true);
+        this._region.addEventListener("focusin", this._onFocus);
+        if (place) { this._place(); }
+    }
+
+    /**
+     * Stops caring for the focus.
+     */
+    end() {
+        this._observer?.disconnect();
+        this._observer = null;
+        document.removeEventListener("keydown", this._onAct, true);
+        document.removeEventListener("pointerdown", this._onAct, true);
+        this._region.removeEventListener("focusin", this._onFocus);
+    }
+
+    /**
+     * Notes that the reader has taken over.
+     * @param {Event} event - The key or the press.
+     */
+    _act(event) {
+        if (!this._hold) {
+            this.end();
+            return;
+        }
+        this._placed = null;
+        // a press beside every control takes the focus away on purpose
+        this._released = event.type === "pointerdown";
+    }
+
+    /**
+     * Remembers what has the focus, to return to it after it was locked for a moment.
+     * @param {HTMLElement} element - The focused element.
+     */
+    _remember(element) {
+        this._last = element;
+        this._released = false;
+        if (element !== this._placed) { this._placed = null; }
+    }
+
+    /**
+     * Looks after the focus when the content of the region has changed.
+     */
+    _follow() {
+        const active = document.activeElement;
+        const lost = !active || active === document.body;
+        if (this._placed) {
+            // the reader has not acted yet, so the start is judged anew with all that arrives
+            if (lost || active === this._placed) { this._place(); }
+            return;
+        }
+        if (this._released || !lost) { return; }
+
+        if (this._last?.isConnected && this._region.contains(this._last)) {
+            // busy, not gone: a form locks its buttons while it saves
+            if (this._last.disabled) { return; }
+            if (webexpress.webui.FocusEntry._isVisible(this._last)) {
+                this._last.focus({ preventScroll: true });
+                return;
+            }
+        }
+        this._place();
+    }
+
+    /**
+     * Puts the focus on the start of the region as it is now.
+     */
+    _place() {
+        const field = Array.from(this._region.querySelectorAll(webexpress.webui.FocusEntry.FIELD_SELECTOR))
+            .find((element) => webexpress.webui.FocusEntry._isVisible(element)
+                && !element.closest(".modal-footer, [inert], fieldset[disabled]"));
+        const target = field ?? this._fallback?.() ?? null;
+        if (!target) { return; }
+
+        this._placed = target;
+        if (target !== document.activeElement) { target.focus({ preventScroll: this._hold }); }
+        // a control that refused the focus is tried again with the next change
+        if (this._region.contains(document.activeElement)) { this._placed = document.activeElement; }
+    }
+
+    /**
+     * Checks whether an element can be seen, and with it whether it can take the focus.
+     * @param {HTMLElement} element - The element.
+     * @returns {boolean} True when it is rendered and not hidden.
+     */
+    static _isVisible(element) {
+        return typeof element.checkVisibility !== "function" || element.checkVisibility({ visibilityProperty: true });
+    }
 };
 
 /**
@@ -3870,6 +4186,7 @@ webexpress.webui.Event = class {
     static CHANGE_VISIBILITY_EVENT = "webexpress.webui.change.visibility";
     // Event triggered when an element is clicked.
     static CLICK_EVENT = "webexpress.webui.click";
+    static CONFIRM_EVENT = "webexpress.webui.confirm";
     // Event triggered when an element is double-clicked.
     static DOUBLE_CLICK_EVENT = "webexpress.webui.dbclick";
     // Event triggered when a filter changes, typically in search or filter controls.

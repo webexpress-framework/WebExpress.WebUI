@@ -643,7 +643,8 @@ webexpress.webui.SidebarCtrl = class extends webexpress.webui.MenuCtrl {
         const caret = document.createElement("button");
         caret.type = "button";
         caret.className = "wx-sidebar-caret btn";
-        caret.setAttribute("aria-label", this._i18n ? this._i18n("webexpress.webui:sidebar.toggle", "Toggle") : "Toggle");
+        // named after its group; whether that is open is said by the expanded state
+        caret.setAttribute("aria-label", item.label || this._i18n("webexpress.webui:sidebar.toggle", "Toggle"));
         caret.innerHTML = `<i class="${this._iconClass("chevron-right")}"></i>`;
         // the caret says whether the group it opens is open, and which one that is
         caret.setAttribute("aria-expanded", expanded ? "true" : "false");

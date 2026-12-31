@@ -32,6 +32,11 @@ webexpress.webui.NativeActions = class {
     }
 };
 
+// the event does not bubble; the capture phase passes the document all the same
+document.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "open") { webexpress.webui.NativeMenu.adopt(event.target); }
+}, true);
+
 /**
  * Handles the framework's declarative dismiss and offcanvas actions through native dialogs.
  */

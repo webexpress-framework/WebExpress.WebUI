@@ -79,11 +79,16 @@ namespace WebExpress.WebUI.WebEditor
         /// <see cref="PdfRendererHtml.ConvertHtmlToPdf"/>; Markdown by
         /// <see cref="PdfRendererMarkdown.ConvertMarkdownToPdf"/>.
         /// </summary>
+        /// <remarks>
+        /// A block add-on an <see cref="IPdfPlugin"/> is registered for under its name is handed to
+        /// that plugin with its settings and its content; any other one shows its content, as in
+        /// every format without a browser.
+        /// </remarks>
         /// <param name="html">The value as the editor stores it.</param>
         /// <returns>The PDF document, ready to be configured and saved; empty for no input.</returns>
         public static PdfDocument ConvertToPdf(string html)
         {
-            return ReadDocument(html).ConvertToPdf();
+            return ReadDocument(html, x => PdfPluginRegistry.Get(x) is not null).ConvertToPdf();
         }
 
         /// <summary>
@@ -100,6 +105,18 @@ namespace WebExpress.WebUI.WebEditor
         /// <returns>The document nodes.</returns>
         public static IReadOnlyList<IHtmlNode> ReadDocument(string html)
         {
+            return ReadDocument(html, null);
+        }
+
+        /// <summary>
+        /// Reads a stored editor value and keeps the add-ons somebody else renders.
+        /// </summary>
+        /// <param name="html">The value as the editor stores it.</param>
+        /// <param name="isPlugin">Tells by its name whether a block add-on is rendered by somebody
+        /// else, or null when none is.</param>
+        /// <returns>The nodes of the document.</returns>
+        private static IReadOnlyList<IHtmlNode> ReadDocument(string html, System.Func<string, bool> isPlugin)
+        {
             if (string.IsNullOrEmpty(html))
             {
                 return [];
@@ -107,7 +124,7 @@ namespace WebExpress.WebUI.WebEditor
 
             if (EditorState.IsState(html))
             {
-                html = EditorState.ToHtml(html);
+                html = EditorState.ToHtml(html, isPlugin);
             }
 
             var reading = new Reading();

@@ -182,6 +182,7 @@ test("wx-webui-sidebar opens a group without a target of its own from its whole 
     node.querySelector(".wx-sidebar-link > a.wx-link").click();
     assert.ok(node.classList.contains("wx-expanded"), "a click on the label opens the group");
     assert.equal(node.querySelector(".wx-sidebar-caret").getAttribute("aria-expanded"), "true", "the caret reports the open group");
+    assert.equal(node.querySelector(".wx-sidebar-caret").getAttribute("aria-label"), node.querySelector(".wx-label").textContent, "and names it");
 });
 
 test("wx-webui-sidebar leaves a group with a target of its own to navigate on a row click", () => {

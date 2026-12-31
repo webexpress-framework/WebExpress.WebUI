@@ -13,7 +13,7 @@ The editor is initialized directly in the HTML. The initial content is taken fro
 |Attribute               |Description                                                                                          | Example
 |------------------------|-----------------------------------------------------------------------------------------------------|-----------------
 |`name`                  |Defines the name for a hidden input field that submits the editor's content with a form submission.  | `name="content"`
-|`data-image-upload-uri` |Upload endpoint for image pages of other modules (`editor.imageUploadUri`). WebUI does not upload.   | `data-image-upload-uri="/api/upload"`
+|`data-image-upload-uri` |Upload endpoint for pasted and dropped images and for image pages of other modules.                  | `data-image-upload-uri="/api/upload"`
 |`data-image-library-uri`|Image list for those pages (`editor.imageLibraryUri`). WebUI does not read it.                       | `data-image-library-uri="/api/images"`
 |`data-link-library-uri` |Link target list for link pages of other modules (`editor.linkLibraryUri`). WebUI does not read it.  | `data-link-library-uri="/api/links"`
 |`data-mention-uri`      |REST endpoint for the `@`-mention search. The presence of this attribute enables the mention picker. | `data-mention-uri="/api/users/search"`
@@ -66,7 +66,7 @@ The editor recognises direct triggers that map to specific actions or pickers:
 
 Trigger handling starts at the beginning of a text token and is disabled inside code. Link, AddOn and date dialogs replace their trigger only when insertion is confirmed. Cancelling either the AddOn selection or its property dialog leaves the original text and caret intact. Mention and emoji pickers also retain their query until an item is selected, so Escape preserves the typed text.
 
-Emoji entry uses `:` followed by an emoji name, such as `:wink`. Arrow keys choose an item and Enter inserts it. Complete emoticons such as `:)`, `:-)`, `;)`, `:(`, `:D`, `:P` and `<3` convert directly to Unicode emoji. The status shortcuts `(/)`, `(x)` and `(!)` become ✅, ❌ and ℹ️ respectively. Undo restores the original characters.
+Emoji entry uses `:` followed by an emoji name, such as `:wink`. Names are found in the language of the page and in English. Arrow keys choose an item and Enter inserts it. Complete emoticons such as `:)`, `:-)`, `;)`, `:(`, `:D`, `:P` and `<3` convert directly to Unicode emoji. The status shortcuts `(/)`, `(x)` and `(!)` become ✅, ❌ and ℹ️ respectively. Undo restores the original characters.
 
 ## Markdown Shortcuts
 
@@ -79,6 +79,7 @@ The editor auto-formats common markdown patterns inline. Block patterns fire on 
 |`# `         |Heading 1
 |`## `        |Heading 2
 |`### `       |Heading 3
+|`#### ` to `###### ` |Heading 4 to 6
 |`> `         |Block quote
 |` ``` `      |Code block
 |`- ` or `* ` |Bullet list
@@ -102,7 +103,7 @@ The toolbar is always anchored below the selection. It repositions itself on scr
 
 ## Format Painter
 
-The toolbar provides a format painter that transfers the inline formatting of one selection to another. Clicking the paint-roller button arms the painter with the formatting at the current selection; the next selection made in the editor content receives that formatting, replacing its previous inline formatting. A source selection without any inline formatting makes the painter act like *Clear Format*. Pressing `Escape`, or clicking the button again, disarms the painter without applying anything.
+The toolbar provides a format painter that transfers the inline formatting of one selection to another. Clicking the paint-roller button arms the painter with the formatting at the current selection; the next selection made in the editor content receives that formatting, replacing its previous inline formatting. Links and comments are not transferred, and a plain click that selects nothing leaves the painter armed. A source selection without any inline formatting makes the painter act like *Clear Format*. Pressing `Escape`, or clicking the button again, disarms the painter without applying anything.
 
 ## Instruction Text
 
@@ -113,6 +114,12 @@ The editor provides a tool to insert instruction texts (Anweisungstexte) for aut
 The note add-on inserts an editable block for information that belongs in the published document. Open the add-on library from the toolbar or type `{`, then choose **Note**. The block uses a yellow background and supports paragraphs, lists, links and inline formatting through the existing editor tools. Its frame provides the standard movement and removal actions.
 
 The document model stores notes as `note-box` container add-ons. Insertion, editing and removal use the editor history, and loading the stored JSON restores the note content. `ControlContent` displays notes by default with the same background and formatting while removing the editing frame. The `Instruction` setting does not affect notes.
+
+## Tabs
+
+The tabs add-on (`tabs`) holds several sections of which the reader sees one at a time. In the editor the sections stand below each other, each in a frame showing its title, so all of them can be written and read at once. The plus button in the frame of the tabs adds a section, the properties of a section change its title, and the drag handle changes the order. A section (`tab`) is a container like any other: it takes tables, pictures, add-ons and further tabs.
+
+The reading view hands the sections to a [tab control](tab.md). What stands between two sections joins the one before it, and what stands ahead of the first one stays above the tabs. A link to a heading inside a hidden section opens that section, also when the page is opened with it. On paper, and wherever a document is read without a browser (`EditorState.ToPlainText`, `ToHtml`, the conversion to Markdown and PDF), every section appears under its title.
 
 ## Inline Comments
 
@@ -167,7 +174,7 @@ The endpoint must respond with a JSON array of mention candidates:
 
 |Field         |Type   |Description
 |--------------|-------|---------------------------------------------------------
-|`id`          |string |**Required.** Stored as `data-id` on the inserted mention.
+|`id`          |string |**Required.** Stored as `data-value` on the inserted mention.
 |`label`       |string |Display text. Falls back to `name`, then `id`.
 |`image`       |string |Optional avatar URL.
 |`uri`         |string |Optional link target.
@@ -176,10 +183,10 @@ The endpoint must respond with a JSON array of mention candidates:
 When the user picks an entry, the editor inserts:
 
 ```html
-<a class="wx-mention" data-id="u123" href="/profile/u123" contenteditable="false">@Anna Müller</a>
+<a class="wx-mention" href="/profile/u123" data-value="u123">@Anna Müller</a>
 ```
 
-Mention nodes are `contenteditable="false"` and act as atomic units: a single `Backspace` removes the whole mention.
+An entry without a `uri`, or with one the document does not accept, is saved as a `<span>` instead. While editing, a mention is never a link, so a click selects it. It acts as an atomic unit: a single `Backspace` removes the whole mention.
 
 ## Programmatic Control
 
@@ -256,6 +263,11 @@ The editor supports the following keyboard shortcuts:
 |`Ctrl+B` / `⌘+B`             |Bold
 |`Ctrl+I` / `⌘+I`             |Italic
 |`Ctrl+U` / `⌘+U`             |Underline
+|`Ctrl+K` / `⌘+K`             |Insert or edit a link
+|`Ctrl+Shift+X` / `⌘+Shift+X` |Strikethrough
+|`Ctrl+Shift+7` / `⌘+Shift+7` |Numbered list
+|`Ctrl+Shift+8` / `⌘+Shift+8` |Bulleted list
+|`Ctrl+Shift+9` / `⌘+Shift+9` |Quote
 |`Ctrl+Z` / `⌘+Z`             |Undo
 |`Ctrl+Y` / `⌘+Y`             |Redo
 |`Ctrl+Shift+Z` / `⌘+Shift+Z` |Redo
@@ -266,12 +278,31 @@ The editor supports the following keyboard shortcuts:
 |`//`                          |Insert date control
 |`Tab` (in list)               |Indent list item
 |`Shift+Tab` (in list)         |Outdent list item
+|`Tab` (in code)               |Insert a tab character
+|Arrow keys (at the edge)      |Leave a table, AddOn, quote or code block that begins or ends the document
+|`Delete` (several cells)      |Empty the selected table cells
+|`Escape`                      |Close the open picker, or disarm the format painter
 
 ### Deletion Behavior
 
 Backspace/Delete remove typed whitespace first and only remove adjacent non-editable blocks when the caret is truly at the block boundary (word-processor-like behavior).
 
+At the start or end of a block, Backspace and Delete join it with its neighbour, also between list items and paragraphs. Table cells, AddOns and regions keep their boundaries. A deletion that spans several cells empties them and keeps the table's grid. Backspace at the start of a quote takes the paragraph out of the quote, and at the start of a heading that opens the document it turns the heading into a paragraph.
+
+### Quotes, code blocks and lists
+
+The Quote format puts all selected paragraphs into one quote and takes them out again when it is applied a second time; choosing Paragraph does the same. Enter on an empty line leaves the quote.
+
+Enter in a code block starts a new line. A second Enter on an empty last line leaves the block. Outdenting a list item turns the items behind it into its children, so the reading order never changes.
+
+A paragraph can always be added next to a table, AddOn, quote, code block or rule at the edge of a region: with the arrow keys, or by clicking the empty space below or above it.
+
+### Addresses in the text
+
+A web address becomes a link when a space completes it, without the punctuation that ends the sentence. Pasting a single address over selected text links the text instead of replacing it.
+
 ### Formatting and selection
+
 
 Inline commands operate on the selected text, including partial selections inside
 nested formatting. Clearing formatting keeps links, list structure, table cells
@@ -299,6 +330,12 @@ The cleanup applies to clipboard HTML and external HTML drops. Loading a saved d
 
 Pasted paragraphs continue the text around the caret: the first joins the text before it and the last takes the text behind it, so no empty paragraph is left over. A single paragraph becomes text in the block it lands in, and a heading pasted at the start of a block keeps its kind. Inside a list, every further paragraph becomes an item of its own, so a later list command affects only the paragraph it is applied to. Content copied as whole paragraphs, selected up to the start of the next one, stays whole and is placed before, behind or between the parts of the target paragraph. List items keep their list, nested lists included, once the selection reaches beyond the text of a single item. The copy starts at the level of the shallowest selected item, and items selected deeper at its start move up to that level instead of leaving an empty bullet. Placed into another list, the items join it as items of their own and bring their sub-lists along. Deleting across list items joins the first and the last item and removes the emptied ones.
 
+### Pasting and dropping images
+
+An image file pasted or dropped into the editor is uploaded to `data-image-upload-uri` as the multipart field `file`. The endpoint answers with the stored file, either as an object with a `uri` or as the first entry of `items`, and the image is inserted at that address. Writing can go on during the upload; the image appears where the caret stood. Progress and failures are shown below the surface. A form saved before the upload has finished does not contain the image yet.
+
+Content from office applications is inserted as text even though it comes with a picture of itself, and an image copied from the same site keeps its address. Without an upload endpoint, an image copied from another site is linked by its address, and a mere file is refused with a message.
+
 ### Moving a selection
 
 Dragging selected text within the editor moves it, holding Ctrl (Option on macOS) copies it. The drop follows the rules of pasting, the source closes up as on deletion, and the move is one undoable transaction. A paragraph or list item whose whole text was moved is removed instead of staying behind as an empty line. A drop into the dragged selection changes nothing. A drop into another editor copies the content.
@@ -319,7 +356,11 @@ cells, and cell background colors apply to the entire rectangle. Structural edit
 and colors update the form value and undo history. Selection highlighting is never
 stored in the value or history.
 
+Copying or cutting a rectangle puts exactly its cells on the clipboard, as a table and as tab separated text for spreadsheets. A table pasted into a cell, also from a spreadsheet, fills the cells from there on and adds the rows and columns it needs. A single copied cell joins the text at the caret.
+
 Toolbar availability follows the selected cells within each table. Cell actions are disabled when the selection is outside that table. Merge requires a complete rectangle within one row group. Split requires one cell spanning multiple rows or columns. The table deletion action remains available for its own frame. The background color picker uses `InputColorCtrl`, shows the common selected color and can remove backgrounds from mixed selections.
+
+The two switches at the end of the toolbar decide what the *reader* may do with the table. **Sortable** lets the headings order the rows, **filterable** adds a search field above the table. Both are off by default and stored with the table as `sortable` and `filterable`; a table without them is stored as before. They need no selected cell. See [Content](content.md) for what the reader gets.
 
 ### Editing links
 
@@ -342,7 +383,10 @@ formatting. Removing the link from an image keeps the image.
 ### Editing images
 
 Click an image to select it and display the floating popover used for contextual
-editing. Its edit button opens the image dialog; the actions menu offers
+editing. Between the edit button and the actions menu a slider sizes the picture, from its
+original size up to the full text width in steps of 5%; letting go records one change. Its
+edit button opens the image dialog - on the page a module marks as `preferred` (first in the
+dialog, and the one edited pictures open on), else on the address page. The actions menu offers
 left, center, right and inline alignment, 25%, 50%, 100% and original size, and
 removal. Double-clicking an image also opens the dialog.
 
@@ -460,7 +504,9 @@ webexpress.webui.EditorPlugins.register("my-plugin", 80, {
     init: (editor) => { /* called once per editor */ },
     createToolbar: (editor) => { /* return an HTMLElement or null */ },
     getContextMenuItems: (editor, target) => [ /* menu items */ ],
-    onContentChange: (editor) => { /* called when value is set externally */ }
+    onContentChange: (editor) => { /* called after every render */ },
+    onTransfer: (editor, transfer) => { /* return true if the plugin took over a paste or drop */ },
+    onCopy: (editor, transfer, cut) => { /* return true if the plugin wrote the clipboard */ }
 });
 ```
 
@@ -488,7 +534,19 @@ webexpress.webui.EditorAddOns.register("alert-box", {
 });
 ```
 
-AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion. A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; every other `type` becomes an input of that type.
+A widget that shows data builds elements instead of markup: `build: (data) => Node` takes the place of `renderer`. Its texts are set as `textContent`, so nothing has to be encoded, and it receives the values of the document unchanged.
+
+AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion. A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; one that names something of the application declares `type: "search"` (see [Add-on properties](#add-on-properties)); every other `type` becomes an input of that type.
+
+An add-on whose properties changed gives the documents that hold the former ones a way on with `upgrade: (data) => data`. The property dialog opens with what it returns, and the document takes it over when the author saves; until then it keeps what it holds, so the renderer still has to know the former properties.
+
+Three further members concern containers that consist of parts, as the tabs do:
+
+|Member    |Description
+|----------|-------------
+|`caption` |`(data) => string`, the title of the frame. It tells several frames of the same add-on apart; without it the frame shows the `label`.
+|`child`   |What the container consists of: the `name` of an add-on, the `label` of the command and `data(count)`, the configuration of the next part. The frame shows a button that appends one and puts the caret into it.
+|`parent`  |The add-on this one is a part of. It is left out of the library, because it is added from the frame of its parent.
 
 Semantic containers include Info, Warning, Error and Success. Their bodies support ordinary text editing, paragraphs, formatting and nested content. The `bodyClass` definition supplies presentation classes shared by the editor and reading view, keeping the alert appearance separate from authored text. The former Card Container is no longer offered in the catalog.
 
@@ -564,3 +622,53 @@ Instruction editing starts with a click on the instruction. The bubble provides 
 Color attributes use `webexpress.webui.InputColorCtrl` for text colors, highlights, cell backgrounds and AddOn properties. The shared control provides a compact toolbar presentation, the same native dropdown pattern as the other toolbar controls and a custom color picker. A separate indicator beneath each light icon reflects the color at the active caret or selection endpoint. The removal action clears only the corresponding text color or highlight mark, retaining other formatting. The indicators also update after loading, undo and redo. Selection changes synchronize the picker silently and never create an edit.
 
 The editor includes comment removal in its existing document editing permission. It does not require or evaluate `data-delete-comments`. The separate `DeleteComments` permission and its data attribute apply only to the reading surface provided by `ControlContent`. Disabled editors continue to reject editing and comment removal.
+
+## Add-on properties
+
+Besides the native input types, a property of an add-on may be a `select` (with `options` of
+`{ value, label }`), a `color`, a `search`, or a `switch`: a yes-or-no value stored as `on` and
+`off`, by default `"true"` and `"false"`. The property dialog shows the icon of its add-on.
+
+A property that names something of the application - a page, a project - is a `search`: the
+author looks for it and picks it instead of typing its key.
+
+```javascript
+{
+    name: "key", label: "Page", type: "search", placeholder: "Search a page",
+    search: async (term, { values, data }) => {
+        const answer = await fetch(`/api/pages?q=${encodeURIComponent(term)}&project=${data.project}`);
+        return (await answer.json()).map((page) => ({ value: page.key, text: page.title, image: page.icon }));
+    }
+}
+```
+
+|Member        |Description
+|--------------|-------------
+|`search`      |`(term, context)`, returns the entries as `{ value, text, icon, image, group }` or a promise of them. It is asked with an empty term when the dialog opens and each time the menu does, and while the author types. `context.values` lists what is chosen, `context.data` holds the values of all fields of the dialog, so that an entry can depend on another field.
+|`placeholder` |The text shown while nothing is chosen; it can say what that means, such as *All projects*.
+|`multiple`    |`true` to choose several entries, in the order they are chosen.
+|`separator`   |What separates several values in the document, a semicolon by default.
+
+The document stores the `value` alone. What it names already is shown with the `text` of the
+entry of that value; where the answer has none, because it was deleted or the author may not see
+it, the value is shown as it is and stays, so saving the dialog never loses it.
+
+A property none of these fields suits brings its own with `create`. The function receives the id the
+label points at and returns an element whose `value` the dialog sets when it opens and reads when it
+is saved. `type` stays the field an older version of the editor falls back to.
+
+```javascript
+{
+    name: "filter", label: "Filter", type: "text", default: "",
+    create: (id) => {
+        const field = document.createElement("textarea");
+        field.id = id;
+        field.className = "form-control";
+        return field;
+    }
+}
+```
+
+A field that is a control registers its instance for the returned element
+(`webexpress.webui.Controller.instanceMap`), so that it is destroyed together with the dialog's
+content.

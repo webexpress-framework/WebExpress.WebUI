@@ -34,6 +34,86 @@
         renderer: () => '<nav class="wx-document-toc wx-webui-document-toc"></nav>'
     });
 
+    // "auto" leaves the pace to the control and respects reduced motion, a chosen time does not
+    const speeds = ["auto", "0", "10", "5", "3", "2"];
+    ui.EditorAddOns.register("carousel", {
+        label: t("carousel"), description: t("carousel.description"), icon: "images",
+        type: "block", category: t("category"), isContainer: true,
+        // the author lays the pictures into the frame and sees them there side by side; only
+        // the reading view turns the block into slides
+        bodyClass: "wx-document-carousel-body", contentClass: "wx-document-carousel wx-webui-document-carousel",
+        properties: [
+            { name: "interval", label: t("carousel.interval"), type: "select", default: "auto",
+                options: speeds.map(value => ({ value, label: t("carousel.interval." + value) })) },
+            // the frame and the reading block carry these as data-align and data-width, the
+            // stylesheet does the rest; its width rules follow the steps of the slider
+            { name: "align", label: t("align"), type: "select", default: "left",
+                options: ["left", "center", "right", "wrap-left", "wrap-right"].map(value => ({ value, label: t("align." + value) })) },
+            { name: "width", label: t("width"), type: "range", default: "100", min: 20, max: 100, step: 5, unit: " %" }
+        ],
+        content: "<p></p>"
+    });
+
+    /** Turns the pictures inside a carousel block into an endlessly repeating sequence of slides. */
+    ui.DocumentCarouselCtrl = class extends ui.Ctrl {
+        /**
+         * Replaces the content of the block with its pictures as slides.
+         * @param {HTMLElement} element - The add-on block of the reading view.
+         */
+        constructor(element) {
+            super(element);
+            const slides = Array.from(element.querySelectorAll("img")).filter(image => image.getAttribute("src"))
+                .map(image => [image.getAttribute("src"), image.getAttribute("alt") || ""]);
+            element.textContent = "";
+            if (!slides.length) {
+                const note = document.createElement("span");
+                note.className = "wx-document-carousel-empty";
+                note.textContent = t("carousel.empty");
+                element.appendChild(note);
+                return;
+            }
+            const create = (tag, className, attributes = {}) => {
+                const node = document.createElement(tag);
+                node.className = className;
+                for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+                return node;
+            };
+            const carousel = create("div", "carousel");
+            // a block read back from HTML carries an empty value where none was chosen
+            const pace = element.getAttribute("data-interval") || "auto";
+            carousel.setAttribute("data-wx-interval", String(Number(pace === "auto" ? 10 : pace) * 1000));
+            if (pace !== "auto") carousel.setAttribute("data-wx-motion", "always");
+            const track = create("div", "carousel-inner");
+            slides.forEach(([src, alt]) => {
+                const slide = create("div", "carousel-item");
+                slide.appendChild(create("img", "", { src, alt }));
+                track.appendChild(slide);
+            });
+            carousel.appendChild(track);
+            if (slides.length > 1) {
+                for (const [direction, label] of [["prev", "previous"], ["next", "next"]]) {
+                    const button = create("button", "carousel-control-" + direction, { type: "button", "data-wx-slide": direction,
+                        "aria-label": ui.I18N.translate("webexpress.webui:carousel." + label) });
+                    button.appendChild(create("span", "carousel-control-" + direction + "-icon", { "aria-hidden": "true" }));
+                    carousel.appendChild(button);
+                }
+                const indicators = create("div", "carousel-indicators");
+                slides.forEach((picture, index) => indicators.appendChild(create("button", "",
+                    { type: "button", "data-wx-slide-to": String(index), "aria-label": String(index + 1) })));
+                carousel.appendChild(indicators);
+            }
+            element.appendChild(carousel);
+            this._carousel = new ui.CarouselCtrl(carousel);
+        }
+        /** Stops the timer of the slides when the block is removed. */
+        destroy() {
+            this._carousel?.destroy();
+            this._carousel = null;
+            super.destroy();
+        }
+    };
+    ui.Controller.registerClass("wx-webui-document-carousel", ui.DocumentCarouselCtrl);
+
     /** Builds a contents list scoped to its document without altering editor model content. */
     ui.DocumentTocCtrl = class extends ui.Ctrl {
         /**

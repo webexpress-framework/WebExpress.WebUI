@@ -98,11 +98,11 @@ namespace WebExpress.WebUI.WebControl
 
             if (Right)
             {
-                c.Add("border-right");
+                c.Add("border-end");
             }
             else
             {
-                c.Add("border-right-0");
+                c.Add("border-end-0");
             }
 
             if (Bottom)
@@ -116,11 +116,11 @@ namespace WebExpress.WebUI.WebControl
 
             if (Left)
             {
-                c.Add("border-left");
+                c.Add("border-start");
             }
             else
             {
-                c.Add("border-left-0");
+                c.Add("border-start-0");
             }
 
             return string.Join(" ", c);

@@ -105,6 +105,20 @@ test("block insertion splits a paragraph and preserves text on both sides", () =
     assert.equal(next.doc.children[0].children[0].children[0].children[0].text, "al"); assert.equal(next.doc.children[0].children[0].children[2].children[0].text, "pha");
 });
 
+test("a block add-on brings an empty paragraph only where no text block follows", () => {
+    const insert = (content, at) => {
+        const { M, state } = fixture(content);
+        const next = M.reduce(state, { type: "insertNodes", nodes: [M.node("addon", [], { name: "carousel" })], selection: { anchor: at, focus: at } });
+        const blocks = next.doc.children[0].children[0].children;
+        return { blocks: Array.from(blocks, n => n.type === "p" ? n.children.map(c => c.text).join("") : n.type), focus: next.selection.focus };
+    };
+    // on a blank line and at the end of a paragraph, with text behind
+    assert.deepEqual(insert(["", "next"], 0), { blocks: ["addon", "next"], focus: 1 });
+    assert.deepEqual(insert(["one", "next"], 3), { blocks: ["one", "addon", "next"], focus: 5 });
+    // at the end of the document the author still needs a line to write in
+    assert.deepEqual(insert(["one"], 3), { blocks: ["one", "addon", ""], focus: 5 });
+});
+
 test("lists preserve node identities, nesting and indexed caret positions", () => {
     const { M, state } = fixture(["one", "two", "three"]);
     let next = M.reduce(state, { type: "list", command: "insertunorderedlist", selection: { anchor: 0, focus: 13 } });

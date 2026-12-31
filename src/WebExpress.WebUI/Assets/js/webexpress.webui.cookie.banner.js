@@ -289,8 +289,9 @@ webexpress.webui.CookieBannerCtrl = class extends webexpress.webui.Ctrl {
      * @returns {HTMLButtonElement} The action button.
      */
     _button(parent, key, action) {
-        const button = this._node("button", this._text(key), parent);
+        const button = this._node("button", "", parent);
         button.type = "button";
+        webexpress.webui.Icon.label(button, key === "reject" ? "xmark" : key === "accept" ? "check" : "gear", this._text(key));
         button.className = key === "reject" ? "btn btn-primary" : "btn btn-secondary";
         button.addEventListener("click", action);
         this._listeners.push([button, "click", action]);

@@ -5,7 +5,7 @@ webexpress.webui.DialogPanels.register("editor-addon", {
     id: "editor-addon-page",
     parentId: null,
     title: webexpress.webui.I18N.translate("webexpress.webui:editor.addon.title"),
-    iconClass: "puzzle",
+    iconClass: "plus",
 
     /**
      * Renders the unified page ui for add-on selection.
@@ -23,7 +23,8 @@ webexpress.webui.DialogPanels.register("editor-addon", {
             };
         }
         const state = modal._addonState;
-        state.addons = webexpress.webui.EditorAddOns.getAll() || [];
+        // a part of another add-on is added from the frame of that one
+        state.addons = (webexpress.webui.EditorAddOns.getAll() || []).filter((addon) => !addon.parent);
 
         const root = document.createElement("div");
         root.className = "wx-addon-library";
@@ -65,7 +66,8 @@ webexpress.webui.DialogPanels.register("editor-addon", {
         state.setSubmitEnabled = setSubmitEnabled;
 
         // build category list ("All" + sorted unique categories)
-        const categories = Array.from(new Set(state.addons.map((a) => a.category || "General"))).sort();
+        const general = webexpress.webui.I18N.translate("webexpress.webui:editor.slash.cat.general");
+        const categories = Array.from(new Set(state.addons.map((a) => a.category || general))).sort((a, b) => a.localeCompare(b));
         const allItem = this._createCatItem(webexpress.webui.I18N.translate("webexpress.webui:editor.addon.all.categories"), "all");
         allItem.classList.add("active");
         cats.appendChild(allItem);
@@ -122,7 +124,7 @@ webexpress.webui.DialogPanels.register("editor-addon", {
             const term = (searchInput.value || "").toLowerCase();
             const cat = state.currentCat;
             state.tiles.forEach(({ el, addon }) => {
-                const addonCat = addon.category || "General";
+                const addonCat = addon.category || general;
                 const isCatMatch = cat === "all" || addonCat === cat;
                 const text = ((addon.label || "") + " " + (addon.description || "")).toLowerCase();
                 const isTextMatch = !term || text.indexOf(term) !== -1;
@@ -220,6 +222,9 @@ webexpress.webui.DialogPanels.register("editor-addon", {
                 submitBtn.addEventListener("click", state.submitHandler);
             }
         }
+
+        // the library is picked from by typing; without this the dialog focuses its first button
+        state.searchInput?.focus({ preventScroll: true });
     },
 
     /**
@@ -276,8 +281,7 @@ webexpress.webui.DialogPanels.register("editor-addon", {
         if (editor && editor._addonPlugin) {
             const plugin = editor._addonPlugin;
 
-            // no explicit backup range handling here, editor restores selection by focus lifecycle
-            plugin._activeAddonNode = null;
+            plugin._activeAddonId = null;
 
             if (addon.properties && addon.properties.length > 0) {
                 plugin._openPropertyDialog(addon);

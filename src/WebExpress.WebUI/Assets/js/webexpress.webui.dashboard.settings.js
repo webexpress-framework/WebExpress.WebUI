@@ -31,6 +31,7 @@ webexpress.webui.DashboardWidgetSettings = class extends webexpress.webui.ModalC
      */
     open(widget, definition, onSave) {
         this._titleHeading.textContent = this._i18n("webexpress.webui:dashboard.settings.title", "Settings");
+        this.openerIcon = webexpress.webui.Icon.create("gear");
 
         const form = document.createElement("form");
         form.className = "wx-dashboard-settings-form";
@@ -61,7 +62,7 @@ webexpress.webui.DashboardWidgetSettings = class extends webexpress.webui.ModalC
         this._bodyDiv.innerHTML = "";
         this._bodyDiv.appendChild(form);
 
-        this._okButton.textContent = this._i18n("webexpress.webui:save", "Save");
+        webexpress.webui.Icon.label(this._okButton, "floppy-disk", this._i18n("webexpress.webui:save", "Save"));
         this._okButton.onclick = () => {
             widget.title = nameInput.value.trim() || null;
             widget.label = widget.title;
@@ -183,7 +184,7 @@ webexpress.webui.DashboardWidgetSettings = class extends webexpress.webui.ModalC
      * @param {HTMLElement} form - The form to append to.
      * @param {object} field - The schema field descriptor.
      * @param {*} value - The initial value.
-     * @returns {HTMLElement} The created input or select.
+     * @returns {HTMLElement} The created input or searchable selection.
      */
     _buildSchemaField(form, field, value) {
         const type = field.type || "text";
@@ -218,21 +219,13 @@ webexpress.webui.DashboardWidgetSettings = class extends webexpress.webui.ModalC
             const labelEl = document.createElement("label");
             labelEl.className = "form-label";
             labelEl.textContent = label;
+            labelEl.htmlFor = "wx-setting-" + field.key + "-" + Math.random().toString(36).slice(2, 7);
 
-            const select = document.createElement("select");
-            select.className = "form-select";
-
-            const options = Array.isArray(field.options) ? field.options : [];
-            for (let i = 0; i < options.length; i++) {
-                const option = options[i];
-                const optionEl = document.createElement("option");
-                optionEl.value = (option && option.value != null) ? option.value : option;
-                optionEl.textContent = (option && option.label != null) ? option.label : optionEl.value;
-                if (String(optionEl.value) === String(value)) {
-                    optionEl.selected = true;
-                }
-                select.appendChild(optionEl);
-            }
+            const select = webexpress.webui.InputSelectionCtrl.create({
+                id: labelEl.htmlFor,
+                choices: Array.isArray(field.options) ? field.options : [],
+                value: value
+            });
 
             wrapper.appendChild(labelEl);
             wrapper.appendChild(select);

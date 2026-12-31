@@ -15,6 +15,9 @@
     --wx-border-radius-lg: 0.5rem;
     --wx-border-radius-xl: 1rem;
     --wx-box-shadow: 0 0.5rem 1rem #0002;
+    /* the frame is all that marks a field, so it needs the 3:1 of a graphic against every
+       surface a form stands on, light and dark; the hairlines between areas do not */
+    --wx-form-border-color: #7f868d;
     --wx-form-valid-border-color: var(--wx-success);
     --wx-form-invalid-border-color: var(--wx-danger);
 }
@@ -191,7 +194,7 @@ legend {
     }
 
 :focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 2px;
 }
 
@@ -265,12 +268,12 @@ legend {
     font: inherit;
     color: var(--wx-body-color);
     background-color: var(--wx-body-bg);
-    border: 1px solid var(--wx-border-color);
+    border: 1px solid var(--wx-form-border-color);
     border-radius: var(--wx-border-radius);
 }
 
     .form-control:focus, .form-select:focus {
-        border-color: var(--wx-primary);
+        border-color: var(--wx-focus-ring-color);
         outline: 0;
         box-shadow: 0 0 0 0.2rem rgba(var(--wx-primary-rgb), 0.2);
     }
@@ -293,6 +296,13 @@ legend {
 .form-control-lg, .form-select-lg {
     font-size: 1.25rem;
     padding: 0.5rem 1rem;
+}
+
+/* a colour field shows its swatch, not a line of text */
+.form-control-color {
+    width: 3rem;
+    height: calc(1.5em + 0.75rem + 2px);
+    padding: 0.375rem;
 }
 
 .form-control-plaintext {
@@ -451,6 +461,12 @@ legend {
     .dropdown-item.disabled {
         pointer-events: none;
     }
+
+.dropdown-item-text {
+    display: block;
+    padding: 0.25rem 1rem;
+    color: var(--wx-body-color);
+}
 /* a divider is a list item as often as an <hr>, and an item with a marker box would open
    a line's height around the rule */
 .dropdown-divider {
@@ -567,6 +583,10 @@ legend {
     background: var(--wx-tertiary-bg);
 }
 
+.table-striped-columns > :not(caption) > tr > :nth-child(even) {
+    background: var(--wx-tertiary-bg);
+}
+
 .table-hover tbody tr:hover {
     background: var(--wx-secondary-bg);
 }
@@ -599,9 +619,29 @@ legend {
         color: var(--wx-primary-contrast);
     }
 
+.list-group-item-action {
+    width: 100%;
+    color: var(--wx-body-color);
+    text-align: inherit;
+    text-decoration: none;
+}
+
+    .list-group-item-action:not(.active):hover, .list-group-item-action:not(.active):focus {
+        background: var(--wx-secondary-bg);
+    }
+
 .list-group-flush > .list-group-item {
     border-inline: 0;
 }
+
+.list-group-horizontal {
+    flex-direction: row;
+}
+
+    .list-group-horizontal > .list-group-item + .list-group-item {
+        border-top: 1px solid var(--wx-border-color);
+        border-inline-start: 0;
+    }
 
 .nav, .navbar-nav {
     display: flex;
@@ -665,6 +705,11 @@ legend {
     border-radius: var(--wx-border-radius);
 }
 
+.nav-justified > .nav-link, .nav-justified .nav-item {
+    flex: 1 1 0;
+    text-align: center;
+}
+
 .tab-pane:not(.active) {
     display: none;
 }
@@ -695,6 +740,16 @@ legend {
     border: 1px solid var(--wx-border-color);
     text-decoration: none;
     background: var(--wx-body-bg);
+}
+
+.pagination-sm .page-link {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+}
+
+.pagination-lg .page-link {
+    padding: 0.75rem 1.5rem;
+    font-size: 1.25rem;
 }
 
 .page-item.active .page-link {
@@ -844,6 +899,19 @@ legend {
     padding: 1rem;
 }
 
+/* flush: the accordion runs edge to edge in its container and draws only the lines between */
+.accordion-flush > .accordion-item {
+    border-inline: 0;
+}
+
+    .accordion-flush > .accordion-item:first-child {
+        border-top: 0;
+    }
+
+    .accordion-flush > .accordion-item:last-child {
+        border-bottom: 0;
+    }
+
 .container, .container-fluid {
     width: 100%;
     margin-inline: auto;
@@ -851,17 +919,51 @@ legend {
 }
 
 .row {
+    --wx-gutter-x: 1.5rem;
+    --wx-gutter-y: 0rem;
     display: flex;
     flex-wrap: wrap;
-    margin-inline: -0.75rem;
+    row-gap: var(--wx-gutter-y);
+    margin-inline: calc(var(--wx-gutter-x) / -2);
 }
 
     .row > * {
         flex-shrink: 0;
         width: 100%;
         max-width: 100%;
-        padding-inline: 0.75rem;
+        padding-inline: calc(var(--wx-gutter-x) / 2);
     }
+
+/* the gutters of a row, between its columns and between its lines */
+.g-0 {
+    --wx-gutter-x: 0rem;
+    --wx-gutter-y: 0rem;
+}
+
+.g-1 {
+    --wx-gutter-x: 0.25rem;
+    --wx-gutter-y: 0.25rem;
+}
+
+.g-2 {
+    --wx-gutter-x: 0.5rem;
+    --wx-gutter-y: 0.5rem;
+}
+
+.g-3 {
+    --wx-gutter-x: 1rem;
+    --wx-gutter-y: 1rem;
+}
+
+.g-4 {
+    --wx-gutter-x: 1.5rem;
+    --wx-gutter-y: 1.5rem;
+}
+
+.g-5 {
+    --wx-gutter-x: 3rem;
+    --wx-gutter-y: 3rem;
+}
 
 .col {
     flex: 1 0 0%;
@@ -898,6 +1000,51 @@ legend {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.text-break {
+    overflow-wrap: anywhere !important;
+}
+
+.user-select-none {
+    user-select: none !important;
+}
+
+/* the link covers the nearest positioned ancestor, so a whole card answers the click */
+.stretched-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+.display-1, .display-2, .display-3, .display-4, .display-5, .display-6 {
+    font-weight: 300;
+    line-height: 1.2;
+}
+
+.display-1 {
+    font-size: min(5rem, calc(1.625rem + 4.5vw));
+}
+
+.display-2 {
+    font-size: min(4.5rem, calc(1.575rem + 3.9vw));
+}
+
+.display-3 {
+    font-size: min(4rem, calc(1.525rem + 3.3vw));
+}
+
+.display-4 {
+    font-size: min(3.5rem, calc(1.475rem + 2.7vw));
+}
+
+.display-5 {
+    font-size: min(3rem, calc(1.425rem + 2.1vw));
+}
+
+.display-6 {
+    font-size: min(2.5rem, calc(1.375rem + 1.5vw));
 }
 
 .text-muted, .text-body-secondary {
@@ -940,6 +1087,18 @@ legend {
     border-radius: 0 !important;
 }
 
+.rounded-1 {
+    border-radius: 0.25rem !important;
+}
+
+.rounded-2 {
+    border-radius: 0.375rem !important;
+}
+
+.rounded-3 {
+    border-radius: 0.5rem !important;
+}
+
 .rounded-circle {
     border-radius: 50% !important;
 }
@@ -970,6 +1129,22 @@ legend {
 
 .border-0 {
     border: 0 !important;
+}
+
+.border-top {
+    border-top: 1px solid var(--wx-border-color) !important;
+}
+
+.border-end {
+    border-right: 1px solid var(--wx-border-color) !important;
+}
+
+.border-bottom {
+    border-bottom: 1px solid var(--wx-border-color) !important;
+}
+
+.border-start {
+    border-left: 1px solid var(--wx-border-color) !important;
 }
 
 .img-fluid {
@@ -1019,7 +1194,7 @@ legend {
    4.5:1 on most brand colors. the same color is published as --wx-on-surface, so a control
    that paints its own text takes it over instead of the body color */
 .text-primary {
-    color: var(--wx-primary) !important;
+    color: var(--wx-link-color) !important;
 }
 
 .bg-primary {
@@ -1048,7 +1223,7 @@ legend {
 }
 
 .text-secondary {
-    color: var(--wx-secondary) !important;
+    color: var(--wx-secondary-color) !important;
 }
 
 .bg-secondary {
@@ -1258,6 +1433,10 @@ legend {
     background-color: var(--wx-white) !important;
     color: var(--wx-dark);
     --wx-on-surface: var(--wx-dark);
+}
+
+.border-transparent {
+    border-color: transparent !important;
 }
 
 .border-white {
@@ -1786,6 +1965,49 @@ legend {
     position: sticky !important;
 }
 
+/* no weight of their own: a header that brings its layout, as the one of WebApp does, keeps it */
+:where(.fixed-top) {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1030;
+}
+
+:where(.fixed-bottom) {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1030;
+}
+
+:where(.sticky-top) {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+}
+
+.align-baseline {
+    vertical-align: baseline !important;
+}
+
+.align-top {
+    vertical-align: top !important;
+}
+
+.align-middle {
+    vertical-align: middle !important;
+}
+
+.align-bottom {
+    vertical-align: bottom !important;
+}
+
+.align-text-top {
+    vertical-align: text-top !important;
+}
+
+.align-text-bottom {
+    vertical-align: text-bottom !important;
+}
+
 .overflow-auto {
     overflow: auto !important;
 }
@@ -2273,6 +2495,14 @@ legend {
         width: 100%;
     }
 
+    .p-md-5 {
+        padding: 3rem !important;
+    }
+
+    .flex-md-nowrap {
+        flex-wrap: nowrap !important;
+    }
+
     .d-md-none {
         display: none !important;
     }
@@ -2714,6 +2944,10 @@ legend {
     border-top: 0 !important;
 }
 
+.border-bottom-0 {
+    border-bottom: 0 !important;
+}
+
 .border-start-0 {
     border-left: 0 !important;
 }
@@ -2723,7 +2957,7 @@ legend {
 }
 
 .form-range:focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 2px;
 }
 
@@ -2819,9 +3053,15 @@ legend {
     --wx-gray-900: #212529;
 
     /* links and code */
-    --wx-link-color: #0d6efd;
-    --wx-link-color-rgb: 13, 110, 253;
-    --wx-link-hover-color: #0a58ca;
+    /* a shade darker than the primary color, which falls below 4.5:1 on every grey surface */
+    --wx-link-color: #0a58ca;
+    --wx-link-color-rgb: 10, 88, 202;
+    --wx-link-hover-color: #084298;
+
+    /* where the focus is has to be seen on every surface and in every theme; the primary color is a
+       fill, pale in many themes, while the link color is kept readable */
+    --wx-focus-ring-color: var(--wx-link-color);
+    --wx-focus-ring-width: 2px;
     --wx-code-color: #d63384;
 
     /* central highlight/accent — consumed by the *-highlight utilities below */
@@ -2887,12 +3127,13 @@ legend {
     --wx-link-color: #6ea8fe;
     --wx-link-color-rgb: 110, 168, 254;
     --wx-link-hover-color: #8bb9fe;
+    --wx-focus-ring-color: var(--wx-link-color);
     --wx-code-color: #e685b5;
 
     /* deepen dropdown elevation so it reads against dark surfaces */
     --wx-dropdown-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
 
-    /* open/close motion shared by every .show-toggled dropdown menu */
+    /* open/close motion shared by every dropdown menu */
     --wx-dropdown-motion-duration: 0.18s;
     --wx-dropdown-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -3617,7 +3858,10 @@ img.wx-icon-large {
 
 /* the label of a hollow button sits on the body background, where the surface colors of
    info and warning fall short of 4.5:1 in either theme and every brand color does on the
-   dark body; the emphasis variant of the hue is the readable one. the frame keeps the hue */
+   dark body; the emphasis variant of the hue is the readable one. the frame keeps the hue.
+   primary and secondary hold on white alone and give way on a grey surface */
+.btn-outline-primary { --wx-btn-color: var(--wx-link-color); }
+.btn-outline-secondary { --wx-btn-color: var(--wx-secondary-text-emphasis); }
 .btn-outline-info { --wx-btn-color: var(--wx-info-text-emphasis); }
 .btn-outline-warning { --wx-btn-color: var(--wx-warning-text-emphasis); }
 @scope ([data-wx-theme="dark"]) to ([data-wx-theme="light"]) {

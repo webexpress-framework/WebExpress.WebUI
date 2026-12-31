@@ -128,6 +128,7 @@ webexpress.webui.TileCtrl = class extends webexpress.webui.Ctrl {
             id: tileData.id || null,
             label: tileData.label || tileData.text || "",
             html: tileData.html || null,
+            text: tileData.text || null,
             class: tileData.class || null,
             icon: tileData.icon || null,
             image: tileData.image || null,
@@ -461,6 +462,8 @@ webexpress.webui.TileCtrl = class extends webexpress.webui.Ctrl {
         if (tile.html) {
             // the html arrives as data an application wrote from user input
             body.innerHTML = webexpress.webui.Html.sanitize(tile.html);
+        } else if (tile.text) {
+            body.textContent = tile.text;
         }
         card.appendChild(body);
 
@@ -468,7 +471,7 @@ webexpress.webui.TileCtrl = class extends webexpress.webui.Ctrl {
         if (tile.footer) {
             const footer = document.createElement("div");
             footer.className = "wx-tile-card-footer";
-            footer.innerHTML = tile.footer;
+            footer.innerHTML = webexpress.webui.Html.sanitize(tile.footer);
             card.appendChild(footer);
         }
 

@@ -26,6 +26,7 @@ namespace WebExpress.WebUI.WebControl
         public ControlModalFormConfirmDelete(string id, params IControlFormItem[] content)
             : base(id, content)
         {
+            Icon = _ => new IconTrash();
             SubmitButtonIcon = _ => new IconTrash();
             SubmitButtonColor = _ => new PropertyColorButton(TypeColorButton.Danger);
         }

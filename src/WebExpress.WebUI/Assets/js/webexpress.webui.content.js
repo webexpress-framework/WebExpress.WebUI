@@ -199,13 +199,17 @@ webexpress.webui.ContentFormat = class {
     /**
      * Marks the tables of the document as reading tables. The column widths on
      * the colgroup and the inline table layout are kept: they are what the
-     * author sized, not editing state.
+     * author sized, not editing state. A table the author made sortable or
+     * filterable is handed to its control.
      * @param {HTMLElement} root - The conversion root.
      */
     static _adoptTables(root) {
         root.querySelectorAll("table").forEach((table) => {
             table.classList.remove("wx-native-table");
             table.classList.add("wx-content-table");
+            if (["data-sortable", "data-filterable"].some((name) => table.getAttribute(name) === "true")) {
+                table.classList.add("wx-webui-content-table");
+            }
         });
 
         // the editor positions a header cell only so the absolutely placed

@@ -239,7 +239,7 @@ test("an add-on cannot be dragged into its own nested table", () => {
     assert.equal(r.editor.value, before);
 });
 
-test("add-on frames expose deletion alone in the menu and properties in their toolbar", () => {
+test("add-on frames expose deletion alone in the menu and properties in their header", () => {
     const r = loadEditor({ files: ["editor/addons.js"], addons: { box: { label: "Box", isContainer: true, properties: [{ name: "title" }] } },
         html: '<div class="wx-addon-frame" data-addon-id="box"><div class="wx-addon-body-container"><p>inside</p></div></div>' });
     const button = r.root.querySelector(".wx-editor-frame-options");
@@ -249,7 +249,7 @@ test("add-on frames expose deletion alone in the menu and properties in their to
     menu.dispatchEvent({ type: "beforetoggle", target: menu, newState: "open" });
     assert.equal(menu.querySelectorAll("button").length, 1);
     assert.doesNotMatch(menu.textContent, /editor.addon.properties/);
-    assert.ok(r.root.querySelector('.wx-editor-addon-toolbar').querySelector('[data-addon-command="properties"]'));
+    assert.ok(r.root.querySelector('.wx-addon-header').querySelector('[data-addon-command="properties"]'));
     const before = r.editor.value;
     menu.hidePopover = () => {};
     menu.querySelector("button").dispatchEvent({ type: "click" });

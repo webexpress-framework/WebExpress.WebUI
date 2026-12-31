@@ -405,3 +405,25 @@ test("a click on a button or a link inside an action element is theirs, not the 
     link.dispatchEvent({ type: "click", target: inner });
     assert.deepEqual(runs, ["row", "link"], "an action element that is itself a link keeps its clicks");
 });
+
+test("a link to \"#\" runs its action and keeps the page", () => {
+    const { wx, document } = loadWebUi();
+    const runs = [];
+    wx.Actions.register("probe-link", { execute(element) { runs.push(element.id); } });
+
+    const click = (id, href) => {
+        const link = document.createElement("a");
+        link.id = id;
+        link.setAttribute("href", href);
+        link.setAttribute("data-wx-primary-action", "probe-link");
+        document.body.appendChild(link);
+        wx.Controller._registerWxEvents(link);
+        let prevented = false;
+        link.dispatchEvent({ type: "click", target: link, preventDefault() { prevented = true; } });
+        return prevented;
+    };
+
+    assert.equal(click("nowhere", "#"), true, "followed, the link would resolve against the <base> and leave the page");
+    assert.equal(click("somewhere", "/kleenestar"), false, "a link with an address of its own is still followed");
+    assert.deepEqual(runs, ["nowhere", "somewhere"]);
+});

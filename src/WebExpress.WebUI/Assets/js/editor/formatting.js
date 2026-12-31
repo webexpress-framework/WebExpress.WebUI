@@ -34,12 +34,18 @@ webexpress.webui.EditorPlugins.register("formatting", 0, {
         if (editorEl) {
             editorEl.addEventListener("keyup", update);
             editorEl.addEventListener("mouseup", update);
-            editorEl.addEventListener("focus", update);
-            editorEl.addEventListener("input", update);
+            editorEl.addEventListener("focusin", update);
         }
+        // armed by mistake, the painter must be left without formatting anything
+        editor.listen(editorEl, "keydown", event => {
+            if (event.key !== "Escape" || !editor._paintMarks) return;
+            event.preventDefault();
+            editor.execCommand("formatpainter");
+            update();
+        });
         return () => {
             document.removeEventListener("selectionchange", selectionChanged);
-            ["keyup", "mouseup", "focus", "input"].forEach(type => editorEl?.removeEventListener(type, update));
+            ["keyup", "mouseup", "focusin"].forEach(type => editorEl?.removeEventListener(type, update));
             this._colorControls?.forEach(control => control.destroy());
         };
     },
@@ -216,8 +222,8 @@ webexpress.webui.EditorPlugins.register("formatting", 0, {
     /**
      * Detects the current block-level format (paragraph, heading,
      * quote, code) of the caret position. Used to keep the format
-     * dropdown label in sync - the closest match in
-     * <c>_formatOptions</c> is taken.
+     * dropdown label in sync. A plain paragraph inside a quote reads as
+     * the quote, which is what distinguishes it from any other.
      * @param {object} editor - The editor instance.
      * @returns {string|null} The lowercase tag name (<c>p</c>,
      *          <c>h1</c>, <c>blockquote</c>, …) or <c>null</c>.
@@ -243,7 +249,7 @@ webexpress.webui.EditorPlugins.register("formatting", 0, {
         while (node && node !== editorEl) {
             const tag = node.tagName && node.tagName.toLowerCase();
             if (tag && known.has(tag)) {
-                return tag;
+                return tag === "p" && editorEl.contains(node.closest("blockquote")) ? "blockquote" : tag;
             }
             node = node.parentElement;
         }
@@ -327,8 +333,6 @@ webexpress.webui.EditorPlugins.register("formatting", 0, {
             btn.type = "button";
             btn.addEventListener("click", () => {
                 editor.execCommand("formatBlock", opt.cmd);
-                buttonText.textContent = opt.lbl;
-                editor.getEditorElement().focus({ preventScroll: true });
                 this._updateButtonStates(editor);
             });
             li.appendChild(btn);
@@ -369,7 +373,6 @@ webexpress.webui.EditorPlugins.register("formatting", 0, {
         btn.setAttribute("aria-label", btn.title);
         btn.innerHTML = `<i class="${webexpress.webui.IconSet.resolve("text-height")}"></i>`;
 
-
         const menu = document.createElement("ul");
         menu.className = "dropdown-menu";
 
@@ -377,6 +380,7 @@ webexpress.webui.EditorPlugins.register("formatting", 0, {
             { cmd: "strikethrough", icon: "strikethrough", lbl: webexpress.webui.I18N.translate("webexpress.webui:editor.strike") },
             { cmd: "superscript", icon: "superscript", lbl: webexpress.webui.I18N.translate("webexpress.webui:editor.super") },
             { cmd: "subscript", icon: "subscript", lbl: webexpress.webui.I18N.translate("webexpress.webui:editor.sub") },
+            { cmd: "code", icon: "code", lbl: webexpress.webui.I18N.translate("webexpress.webui:editor.code") },
             { separator: true },
             { cmd: "removeFormat", icon: "eraser", lbl: webexpress.webui.I18N.translate("webexpress.webui:editor.clearformat") }
         ];

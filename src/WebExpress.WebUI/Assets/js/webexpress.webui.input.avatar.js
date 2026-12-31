@@ -155,7 +155,7 @@ webexpress.webui.InputAvatarCtrl = class extends webexpress.webui.Ctrl {
         this._btnSelect = document.createElement("button");
         this._btnSelect.type = "button";
         this._btnSelect.className = "btn btn-secondary";
-        this._btnSelect.textContent = this._i18n("webexpress.webui:avatar.upload.image.label", "Select image");
+        webexpress.webui.Icon.label(this._btnSelect, "image", this._i18n("webexpress.webui:avatar.upload.image.label", "Select image"));
         this._buttons.appendChild(this._btnSelect);
 
         // create hidden input for data-url payload

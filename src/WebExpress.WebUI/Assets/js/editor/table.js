@@ -18,8 +18,15 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         ["mergeCells", "merge.cells", "table-merge-cells"],
         ["splitCell", "split.cell", "split-cell"],
         ["deleteRow", "delete.row", "del-row"],
-        ["deleteColumn", "delete.col", "del-column"]
+        ["deleteColumn", "delete.col", "del-column"],
+        ["sortable", "sortable", "table-sort"],
+        ["filterable", "filterable", "table-filter"]
     ],
+
+    /**
+     * The commands that switch a property of the whole table and therefore need no cell.
+     */
+    _properties: ["sortable", "filterable"],
 
     /**
      * Keeps navigation and selection listeners tied to the owning editor's lifetime.
@@ -50,6 +57,56 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         this._upgradeRawTables(editor);
         this._updateTableToolbars(editor);
     },
+
+    /**
+     * Copies a rectangle of cells as a table of its own. The text range behind it runs through
+     * cells outside of it as well.
+     * @param {object} editor - Editor instance.
+     * @param {DataTransfer} transfer - The clipboard payload.
+     * @param {boolean} cut - Whether the cells are emptied afterwards.
+     * @returns {boolean} True if a rectangle was copied.
+     */
+    onCopy: function(editor, transfer, cut) {
+        const Model = webexpress.webui.EditorModel, ids = this._selectionIds.get(editor) || [];
+        const table = ids.length > 1 && Model.find(editor._state.doc, ids[0])?.ancestors.findLast(n => n.type === "table");
+        if (!table) return false;
+        const slice = Model.tableSlice(table, ids);
+        // tab separated with quoted specials is what spreadsheets read
+        const text = cell => {
+            const value = (cell?.children ?? []).map(block => editor.plainText(block)).join("\n");
+            return /[\t\n"]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+        };
+        editor.writeNodes(transfer, [slice.table], slice.lines.map(line => line.map(text).join("\t")).join("\n"));
+        if (cut) this._modifyTable(editor, "clearCells");
+        return true;
+    },
+
+    /**
+     * Spreads a pasted table over the cells from the caret on instead of nesting it in one cell.
+     * @param {object} editor - Editor instance.
+     * @param {DataTransfer} transfer - The clipboard or drop payload.
+     * @returns {boolean} True if the payload was a table and went into the cells.
+     */
+    onTransfer: function(editor, transfer) {
+        const Model = webexpress.webui.EditorModel, { anchor, focus } = editor.selection;
+        const holder = Model.block(editor._state.doc, Math.min(anchor, focus))?.ancestors.findLast(n => ["td", "th", "addon"].includes(n.type));
+        if (!holder || holder.type === "addon" || !/<table/i.test(transfer.getData("text/html") || "")) return false;
+        const nodes = editor._transferNodes(transfer).filter(node => Model.leaves(node).some(leaf => leaf.type !== "text" || leaf.text.trim()));
+        if (nodes.length !== 1 || nodes[0].type !== "table") return false;
+        const { rows, width, positions } = Model.tableGrid(nodes[0]);
+        if (rows.length > this.MAX_FILL_ROWS || width > this.MAX_FILL_COLUMNS) return false;
+        const cells = this._selectionIds.get(editor) || [];
+        // a single cell is just content, which joins the text at the caret
+        if (positions.size === 1 && cells.length < 2) return editor.dispatch({ type: "insertNodes", nodes: [...positions.values()][0].cell.children, source: "paste" });
+        editor.dispatch({ type: "table", command: "fillCells", ids: [cells.length > 1 && cells.includes(holder.id) ? cells[0] : holder.id], source: nodes[0] });
+        return true;
+    },
+
+    /**
+     * Larger tables stay one table; growing the target line by line would block the page.
+     */
+    MAX_FILL_ROWS: 500,
+    MAX_FILL_COLUMNS: 100,
 
     /**
      * Tracks rectangular cell selections independently of browser text-selection quirks.
@@ -103,10 +160,16 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
             this._updateTableToolbars(editor);
         };
         const key = e => {
+            const cells = this._selections.get(editor) || [];
+            if (cells.length < 2 || e.defaultPrevented) return;
             if (e.key === "Escape") {
-                const cell = this._getSelectedCells(editor)[0];
                 this._clearCellSelection(editor);
-                this._focusCell(cell);
+                this._focusCell(cells[0]);
+            } else if (["Delete", "Backspace"].includes(e.key) && editor.ownsInput(e)) {
+                // the text range behind a rectangle runs through cells outside of it, so deleting
+                // it would empty more than what is highlighted
+                e.preventDefault();
+                this._modifyTable(editor, "clearCells");
             }
         };
         const outside = e => {
@@ -306,7 +369,8 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
             button.innerHTML = '<i class="' + webexpress.webui.IconSet.resolve(icon) + '"></i>';
             button.addEventListener("click", () => {
                 if (button.disabled || editor.disabled) return;
-                this._modifyTable(editor, command);
+                if (this._properties.includes(command)) this._toggleProperty(editor, table, command);
+                else this._modifyTable(editor, command);
             });
             toolbar.appendChild(button);
         });
@@ -340,7 +404,8 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
             if (!toolbar) continue;
             toolbar.querySelectorAll("[data-table-command]").forEach(button => {
                 const command = button.dataset.tableCommand;
-                let enabled = cells.length > 0;
+                const property = this._properties.includes(command);
+                let enabled = property || cells.length > 0;
                 if (command === "mergeCells") enabled = this._canMergeCells(cells);
                 if (command === "splitCell") enabled = cells.length === 1 && (cells[0].colSpan > 1 || cells[0].rowSpan > 1);
                 button.dataset.wxSelectionDisabled = String(!enabled);
@@ -348,6 +413,11 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
                 if (command === "toggleLeftHeader") {
                     const first = Array.from(table.rows).find(row => row.parentElement.tagName !== "THEAD")?.cells[0];
                     const active = first?.tagName === "TH";
+                    button.setAttribute("aria-pressed", String(active));
+                    button.classList.toggle("active", active);
+                }
+                if (property) {
+                    const active = table.getAttribute("data-" + command) === "true";
                     button.setAttribute("aria-pressed", String(active));
                     button.classList.toggle("active", active);
                 }
@@ -507,8 +577,15 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         if (!editor || editor.disabled) return;
         const id = editor.nodeId(table);
         const pointX = e => e.touches?.[0]?.clientX ?? e.clientX;
-        const startX = pointX(evt), startWidth = Math.max(30, Math.round(th.getBoundingClientRect().width));
-        const widths = Array.from(colgroup.children).map(col => parseFloat(col.style.width) || startWidth);
+        const measured = new Map();
+        const positions = this._tableGrid(table).positions;
+        // a column without a stored width keeps the one it is shown with, not that of its neighbour
+        for (const cell of Array.from(th.parentElement.cells)) {
+            const p = positions.get(cell), share = cell.getBoundingClientRect().width / (p.right - p.left + 1);
+            for (let c = p.left; c <= p.right; c++) measured.set(c, Math.max(30, Math.round(share)));
+        }
+        const startX = pointX(evt), startWidth = measured.get(index);
+        const widths = Array.from(colgroup.children).map((col, c) => parseFloat(col.style.width) || measured.get(c) || startWidth);
         const rtl = getComputedStyle(table).direction === "rtl";
         let width = widths[index];
         const move = e => { e.preventDefault(); width = Math.max(30, startWidth + (pointX(e) - startX) * (rtl ? -1 : 1)); colgroup.children[index].style.width = width + "px"; };
@@ -551,8 +628,12 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         menu.className = "dropdown-menu p-3";
         const grid = document.createElement("div");
         grid.className = "wx-editor-insertable-grid";
+        grid.tabIndex = 0;
+        grid.setAttribute("role", "application");
+        grid.setAttribute("aria-label", button.title);
         const sizeDisplay = document.createElement("div");
         sizeDisplay.className = "wx-editor-table-size-display";
+        sizeDisplay.setAttribute("aria-live", "polite");
         sizeDisplay.textContent = "1 × 1";
 
         const INITIAL_ROWS = 5;
@@ -582,6 +663,12 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
 
         const updateSizeDisplay = (rows, cols) => {
             sizeDisplay.textContent = `${rows} × ${cols}`;
+        };
+
+        const commit = () => {
+            webexpress.webui.NativeMenu.hide(menu);
+            this._insertTable(editor, selectedRows, selectedCols);
+            resetGrid();
         };
 
         const buildGrid = (rows, cols) => {
@@ -619,12 +706,7 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
                     });
 
                     cell.addEventListener("click", (e) => {
-                        // insert table with chosen dimensions
-                        this._insertTable(editor, selectedRows, selectedCols);
-                        if (menu.classList.contains("show")) {
-                            menu.classList.remove("show");
-                        }
-                        resetGrid();
+                        commit();
                         e.preventDefault();
                         e.stopPropagation();
                     });
@@ -648,51 +730,48 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         menu.appendChild(sizeDisplay);
         container.appendChild(button);
         container.appendChild(menu);
-        document.addEventListener("click", (event) => {
-            if (!container.contains(event.target)) {
-                resetGrid();
+        grid.addEventListener("keydown", (event) => {
+            const step = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }[event.key];
+            if (step) {
+                event.preventDefault();
+                selectedRows = Math.max(1, Math.min(ABS_MAX, selectedRows + step[0]));
+                selectedCols = Math.max(1, Math.min(ABS_MAX, selectedCols + step[1]));
+                maxRows = Math.max(maxRows, selectedRows);
+                maxCols = Math.max(maxCols, selectedCols);
+                buildGrid(maxRows, maxCols);
+                updateSizeDisplay(selectedRows, selectedCols);
+            } else if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                commit();
             }
         });
-        button.addEventListener("click", () => {
-            setTimeout(() => {
-                resetGrid();
-            }, 0);
-        });
+        menu.addEventListener("toggle", (event) => { if (event.newState === "open") resetGrid(); });
         webexpress.webui.NativeMenu.bind(button, menu);
         return container;
     },
 
     /**
-     * Inserts an HTML table wrapped in a draggable frame.
-     * Only table cells are editable. Structural components are locked.
+     * Inserts a table with a header row and puts the caret into its first cell.
      * @param {object} editor - Editor instance.
      * @param {number} rows - Number of rows.
      * @param {number} cols - Number of columns.
      */
     _insertTable: function(editor, rows, cols) {
-        // the table itself is contenteditable="true" to allow multi-cell selection
-        let tableHtml = '<table class="table table-striped table-bordered wx-native-table" contenteditable="true">';
-        tableHtml += "<thead><tr>";
-        for (let c = 0; c < cols; c++) {
-            tableHtml += `<th scope="col">Header ${c + 1}</th>`;
-        }
-        tableHtml += "</tr></thead>";
-        tableHtml += "<tbody>";
-        for (let r = 0; r < rows; r++) {
-            tableHtml += "<tr>";
-            for (let c = 0; c < cols; c++) {
-                tableHtml += '<td><br></td>';
-            }
-            tableHtml += "</tr>";
-        }
-        tableHtml += "</tbody></table>";
-
-        editor.insertHtmlAtCursor(tableHtml);
+        const Model = webexpress.webui.EditorModel;
+        const caption = webexpress.webui.I18N.translate("webexpress.webui:editor.table.column");
+        const row = cell => Model.node("tr", Array.from({ length: cols }, (_, c) => cell(c)));
+        const table = Model.node("table", [
+            Model.node("thead", [row(c => Model.node("th", [Model.node("p", [{ type: "text", text: caption + " " + (c + 1), marks: {} }])], { scope: "col" }))]),
+            Model.node("tbody", Array.from({ length: rows }, () => row(() => Model.node("td", [Model.node("p")]))))
+        ]);
+        editor.dispatch({ type: "insertNodes", nodes: [table] });
+        const entry = Model.find(editor._state.doc, table.id);
+        // the first caption is selected, so typing replaces the placeholder
+        if (entry) editor.selection = { anchor: entry.start, focus: entry.start + caption.length + 2 };
     },
 
     /**
      * Sets the background color of the current cell selection.
-     * Uses editor.restoreSavedRange to ensure the selection is available.
      * @param {object} editor - Editor instance.
      * @param {string} color - CSS color string.
      */
@@ -710,6 +789,18 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         if (!cells.length) return;
         editor.dispatch({ type: "table", command: action, ids: cells.map(cell => editor.nodeId(cell)), text: webexpress.webui.I18N.translate("webexpress.webui:editor.table.intermediate.header") });
         this._updateTableToolbars(editor);
+    },
+
+    /**
+     * Switches what the reader may do with the table: order it by a column or search in it.
+     * @param {object} editor - Editor instance.
+     * @param {HTMLTableElement} table - The table.
+     * @param {string} property - The property, `sortable` or `filterable`.
+     */
+    _toggleProperty: function(editor, table, property) {
+        const id = editor.nodeId(table);
+        const attrs = webexpress.webui.EditorModel.find(editor._state.doc, id)?.node.attrs;
+        if (attrs) editor.updateNode(id, { [property]: attrs[property] !== true });
     },
 
     /**
@@ -738,11 +829,5 @@ webexpress.webui.EditorPlugins.register("table", 3000, {
         const selected = cells.map(cell => positions.get(cell));
         return { top: Math.min(...selected.map(p => p.top)), left: Math.min(...selected.map(p => p.left)),
             bottom: Math.max(...selected.map(p => p.bottom)), right: Math.max(...selected.map(p => p.right)) };
-    },
-
-
-
-
-
-
+    }
 });

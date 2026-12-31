@@ -105,7 +105,7 @@ namespace WebExpress.WebUI.WebXlsx
             foreach (var format in cellFormats)
             {
                 var numberFormat = Integer(format, "numFmtId") is { } id
-                    ? formats.TryGetValue(id, out var code) ? code : XlsxNumberFormat.TryGetBuiltInCode(id, out var builtIn) ? builtIn : null
+                    ? formats.TryGetValue(id, out var code) ? code : XlsxNumberFormat.TryGetBuiltInCode(id, out var builtIn) ? builtIn.Replace(XlsxNumberFormat.IsoDate, _dateFormat, StringComparison.Ordinal) : null
                     : null;
 
                 var style = new SpreadsheetStyle

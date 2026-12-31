@@ -239,7 +239,9 @@ export function loadWebUi(options = {}) {
     vm.createContext(sandbox);
 
     // the view layer loads right after the core, as IncludeJavaScript declares it
-    const files = ["webexpress.webui.js", "webexpress.webui.renderer.js", "webexpress.webui.state.js", "webexpress.webui.arrange.js", ...(options.extraFiles || [])];
+    const files = ["webexpress.webui.js", "webexpress.webui.renderer.js", "webexpress.webui.state.js", "webexpress.webui.arrange.js",
+        // every surface that offers a choice builds this control
+        "webexpress.webui.input.selection.js", ...(options.extraFiles || [])];
 
     // like a browser, the document names the running script only while it runs
     document.currentScript = options.deferred ? { defer: true } : null;

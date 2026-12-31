@@ -36,6 +36,12 @@ Host Element Attributes:
 | `data-autoupload` | If `true`, files are uploaded immediately after selection. If `false`, manual triggering is required.
 | `data-label`      | Custom label text displayed inside the dropzone.
 | `data-progress`   | If `true`, a visual progress bar is shown during upload.
+| `data-target-field` | Name of a field of the enclosing form that receives a value of the server's answer (`ControlUpload.TargetField`).
+| `data-target-property` | Which value of the answer the field receives, default `file` (`ControlUpload.TargetProperty`).
+| `data-reload`     | If `true`, the page is read again once every file was taken (`ControlUpload.ReloadOnSuccess`).
+
+A refused file is named below the drop area together with the `message` of the server's answer, or
+a general sentence where there is none. A refusal keeps the page from reloading.
 
 ### Architecture and Functionality
 
@@ -120,3 +126,5 @@ document.addEventListener(webexpress.webui.Event.UPLOAD_SUCCESS_EVENT, (event) =
      data-label="Drag files here or click to upload">
 </div>
 ```
+
+`UPLOAD_SUCCESS_EVENT` carries `{ file, data }`, where `data` is the parsed answer of the server.

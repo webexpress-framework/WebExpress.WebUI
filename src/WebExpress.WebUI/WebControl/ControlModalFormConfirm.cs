@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebUI.WebControl
@@ -70,6 +71,7 @@ namespace WebExpress.WebUI.WebControl
                 OnConfirm(argument.Context);
             };
 
+            Icon = _ => new IconCircleQuestion();
             AddPrimaryButton(SubmitButton);
         }
 

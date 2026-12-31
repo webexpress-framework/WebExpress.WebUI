@@ -636,7 +636,7 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
             // attach specific listener for modal opening
             item.element.addEventListener("click", (e) => {
                 e.preventDefault();
-                this._openModal(item.modalKey, item.modalTitle, item.modalSubmitId);
+                this._openModal(item.modalKey, item.modalTitle, item.modalSubmitId, item.icon || item.image);
             });
 
             // attributes for detection logic
@@ -808,30 +808,20 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
                     label.setAttribute("style", item.colorStyle);
                 }
             }
-            const select = document.createElement("select");
-            select.className = "form-select";
             // the caption beside the box names it; without one the hover text does
             const label = combo.querySelector("label");
             if (label) {
-                select.id = select.id || "wx-toolbar-combo-" + (++webexpress.webui.ToolbarCtrl._nextComboId);
-                label.htmlFor = select.id;
-            } else {
-                select.setAttribute("aria-label", item.title || this._i18n("webexpress.webui:toolbar.combo", "Selection"));
+                label.htmlFor = "wx-toolbar-combo-" + (++webexpress.webui.ToolbarCtrl._nextComboId);
             }
-            if (item.disabled) {
-                select.setAttribute("disabled", true);
-            }
-            if (item.active) {
-                select.classList.add("active");
-            }
-            item.options.forEach((opt) => {
-                const o = document.createElement("option");
-                o.textContent = opt.text;
-                o.setAttribute("value", opt.value);
-                select.appendChild(o);
+            const select = webexpress.webui.InputSelectionCtrl.create({
+                id: label ? label.htmlFor : null,
+                className: item.active ? "wx-selection-sm active" : "wx-selection-sm",
+                label: label ? null : item.title || this._i18n("webexpress.webui:toolbar.combo", "Selection"),
+                choices: item.options,
+                disabled: item.disabled
             });
             select.addEventListener("change", (event) => {
-                this._dispatch(webexpress.webui.Event.CHANGE_VALUE_EVENT, { item: item });
+                this._dispatch(webexpress.webui.Event.CHANGE_VALUE_EVENT, { item: item, value: select.value });
             });
             combo.appendChild(select);
 
@@ -874,7 +864,7 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
      * @param {string} title - Title for the modal.
      * @param {string} submitId - ID for the submit button.
      */
-    _openModal(key, title, submitId) {
+    _openModal(key, title, submitId, icon) {
         if (!key) {
             return;
         }
@@ -898,7 +888,7 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
             el.innerHTML = [
                 '<div class="wx-modal-header">' + (title || "Dialog") + '</div>',
                 '<div class="wx-modal-footer">',
-                `<button id="' + submitBtnId + '" class="btn btn-primary">${this._i18n("webexpress.webui:apply")}</button>`,
+                `<button id="' + submitBtnId + '" class="btn btn-primary"><i class="${webexpress.webui.IconSet.resolve("check")} me-2"></i>${this._i18n("webexpress.webui:apply")}</button>`,
                 '</div>'
             ].join("");
 
@@ -920,6 +910,7 @@ webexpress.webui.ToolbarCtrl = class extends webexpress.webui.Ctrl {
         }
 
         if (modalInstance && typeof modalInstance.show === "function") {
+            modalInstance.openerIcon = webexpress.webui.Icon.create(icon);
             modalInstance.show();
         }
     }

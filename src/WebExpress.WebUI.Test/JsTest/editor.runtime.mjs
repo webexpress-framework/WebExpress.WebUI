@@ -20,7 +20,7 @@ export function loadEditor(options = {}) {
     document.execCommand = () => { throw new Error("Native editing commands are forbidden"); };
     const wx = {
         Controller: { registerClass(name, cls) { classes.set(name, cls); }, getInstanceByElement(element) { return instances.get(element); }, classRegistry: classes, instanceMap: instances },
-        Event: { CHANGE_VALUE_EVENT: "wx-change-value" }, I18N: { translate: key => key }, IconSet: { resolve: key => key },
+        Event: { CHANGE_VALUE_EVENT: "wx-change-value", CHANGE_FILTER_EVENT: "wx-change-filter", DROPDOWN_SHOW_EVENT: "wx-dropdown-show", DROPDOWN_HIDDEN_EVENT: "wx-dropdown-hidden" }, I18N: { translate: key => key }, IconSet: { resolve: key => key },
         EditorPlugins: { register(name, order, plugin) { plugins.set(name, plugin); }, getAll: () => [...plugins.values()] },
         EditorAddOns: { register(id, definition) { addons.set(id, { ...definition, id }); }, get: id => addons.get(id) },
         EditorShortcuts: { getAll: () => [], register() {} },
@@ -32,6 +32,19 @@ export function loadEditor(options = {}) {
         ModalSidebarPanelCtrl: class { constructor() { this.pages = []; } addPage(page) { this.pages.push(page); page.render?.(document.createElement("div"), this); } show() {} hide() {} selectPage() {} destroy() {} },
         ModalCtrl: class { show() {} hide() {} destroy() {} }
     };
+    // a case about wording reads the shipped dictionaries; all others compare the plain keys
+    if (options.language) {
+        const dictionaries = {};
+        wx.I18N = {
+            register(language, module, values) { dictionaries[language] = { ...dictionaries[language], ...values }; },
+            translate: (key, language = options.language) => { const name = key.slice(key.indexOf(":") + 1); return dictionaries[language]?.[name] || dictionaries.en?.[name] || key; }
+        };
+        options.files = ["i18n/en.js", "i18n/de.js", ...(options.files || [])];
+    }
+    // every upload waits for the case to answer it
+    const uploads = [];
+    wx.Transport = { upload(url, body, settings) { return new Promise(answer => uploads.push({ url, body, settings, answer })); } };
+    const FormData = class { constructor() { this.entries = []; } append(name, value) { this.entries.push([name, value]); } };
     const observers = [];
     /**
      * Stands in for the browser's MutationObserver. It never fires on its own: a case that
@@ -53,7 +66,7 @@ export function loadEditor(options = {}) {
          */
         takeRecords() { return []; }
     };
-    const sandbox = vm.createContext({ console, ...globals, Intl, navigator: { language: "en" }, MutationObserver, setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, webexpress: { webui: wx } });
+    const sandbox = vm.createContext({ console, ...globals, Intl, navigator: { language: "en" }, MutationObserver, FormData, AbortController, setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, webexpress: { webui: wx } });
     const load = name => vm.runInContext(fs.readFileSync(webuiAsset(name), "utf8"), sandbox, { filename: name });
     const core = fs.readFileSync(webuiAsset("webexpress.webui.js"), "utf8").replace(/\r\n/g, "\n");
     sandbox.HTMLElement = document.body.constructor;
@@ -68,13 +81,15 @@ export function loadEditor(options = {}) {
     const fieldMenuStart = core.indexOf("webexpress.webui.MenuCtrl = class");
     vm.runInContext(core.slice(fieldMenuStart, core.indexOf("\n};", fieldMenuStart) + 3), sandbox, { filename: "MenuCtrl" });
     // the address and markup helpers every control links and sanitizes through
-    for (const name of ["Url", "Html"]) {
+    for (const name of ["Url", "Html", "Icon"]) {
         const start = core.indexOf("webexpress.webui." + name + " = new class");
         vm.runInContext(core.slice(start, core.indexOf("\n};", start) + 3), sandbox, { filename: name });
     }
     const contrastStart = core.indexOf("webexpress.webui.ContrastColor = class");
     vm.runInContext(core.slice(contrastStart, core.indexOf("\n};", contrastStart) + 3), sandbox, { filename: "ContrastColor" });
-    ["webexpress.webui.input.color.js", "webexpress.webui.ot.js", "webexpress.webui.editor.model.js", "webexpress.webui.editor.view.js", "webexpress.webui.editor.js", ...(options.files || [])].forEach(load);
+    // the part of the field registry a control asks whether its host is rendered disabled
+    wx.Field ||= { _markedDisabled: (element) => element.hasAttribute("disabled") };
+    ["webexpress.webui.input.selection.js", "webexpress.webui.input.color.js", "webexpress.webui.ot.js", "webexpress.webui.editor.model.js", "webexpress.webui.editor.view.js", "webexpress.webui.editor.js", ...(options.files || [])].forEach(load);
     if (options.addons) Object.entries(options.addons).forEach(([id, def]) => wx.EditorAddOns.register(id, def));
     const form = document.createElement("form"), host = document.createElement("div");
     host.setAttribute("name", "document");
@@ -90,7 +105,7 @@ export function loadEditor(options = {}) {
     instances.set(host, editor);
     const root = editor.getEditorElement();
     return {
-        wx, editor, root, host, form, fieldset, label, observers, document, window, selection, plugins, panels, timers, sandbox, load,
+        wx, uploads, editor, root, host, form, fieldset, label, observers, document, window, selection, plugins, panels, timers, sandbox, load,
         select(anchor, focus = anchor) { editor.selection = { anchor, focus }; },
         input(inputType, data, extra = {}) {
             const event = { type: "beforeinput", target: root.querySelector(".wx-editor-region"), inputType, data, cancelable: true, defaultPrevented: false,

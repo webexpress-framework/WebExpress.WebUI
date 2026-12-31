@@ -274,7 +274,8 @@ webexpress.webui.FileListCtrl = class extends webexpress.webui.Ctrl {
             image.addEventListener("error", () => image.replaceWith(glyph()), { once: true });
             image.src = file.image;
             divLeft.appendChild(image);
-        } else if (file.icon) {
+        } else {
+            // a file that was just uploaded names no icon yet and is typed by its extension
             divLeft.appendChild(glyph());
         }
 

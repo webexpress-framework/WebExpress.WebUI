@@ -27,7 +27,7 @@ The initialization of the control is done via `data-` attributes directly on the
 
 The `PaginationCtrl` is designed as a self-contained, reactive component that manages its own lifecycle from initialization to interaction.
 
-- **Dynamic DOM Construction**: During initialization, the component reads the configuration attributes, completely clears the host element, and programmatically rebuilds the pagination buttons using `<li>` and `<a>` elements that correspond to the Bootstrap pagination classes.
+- **Dynamic DOM Construction**: During initialization, the component reads the configuration attributes, completely clears the host element, and programmatically rebuilds the pagination buttons using `<li>` and `<a>` elements that carry the pagination classes of WebExpress.
 - **State-Driven Rendering**: The visual representation is directly coupled with the internal properties `_page` and `_count`. Any change to these properties, whether through user interaction or programmatic access, automatically triggers a call to the `render()` method. This method redraws the control completely based on the new state.
 - **Intelligent Pagination Logic**: The core logic resides in the `_addPageItems` method. It decides how the page numbers are displayed:
     - **Few pages (≤ 10)**: All page numbers are displayed directly.
@@ -35,6 +35,7 @@ The `PaginationCtrl` is designed as a self-contained, reactive component that ma
         - **At the beginning**: The first few pages are displayed, followed by an ellipsis and the last page (e.g., `< 1 2 3 4 5 ... 20 >`).
         - **At the end**: The first page, an ellipsis, and the last few pages are displayed (e.g., `< 1 ... 16 17 18 19 20 >`).
         - **In the middle**: The first page, an ellipsis, a few pages around the current page, another ellipsis, and the last page are displayed (e.g., `< 1 ... 8 9 10 11 12 ... 20 >`).
+- **Focus**: Redrawing replaces the button that was pressed. The focus moves on to its replacement, or to the current page when that button is locked at either end, so paging by keyboard goes on where it was.
 - **Event-Based Communication**: Instead of interacting directly with other parts of the application, the component communicates by dispatching global custom events. This promotes loose coupling and allows other components to react to page changes.
 
 ## Programmatic Control

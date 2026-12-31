@@ -743,7 +743,7 @@ webexpress.webui.SpreadsheetView = class {
                 const tag = document.createElement("span");
                 tag.className = "wx-spreadsheet-user-label";
                 tag.textContent = label;
-                if (color) tag.style.backgroundColor = color;
+                Object.assign(tag.style, webexpress.webui.ContrastColor.style(color));
                 el.appendChild(tag);
             }
             layer.appendChild(el);

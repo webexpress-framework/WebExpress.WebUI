@@ -4,6 +4,7 @@
   /* one custom property carries the status colour through the whole widget, so
      a status change is a single class swap rather than a repaint of every part */
   --wx-sla-color: var(--wx-success, #198754);
+  --wx-sla-ink: var(--wx-success-contrast);
   --wx-sla-track: var(--wx-secondary-bg, #e9ecef);
 
   display: flex;
@@ -21,14 +22,17 @@
 
 .wx-sla-at-risk {
   --wx-sla-color: var(--wx-warning, #ffc107);
+  --wx-sla-ink: var(--wx-warning-contrast);
 }
 
 .wx-sla-violated {
   --wx-sla-color: var(--wx-danger, #dc3545);
+  --wx-sla-ink: var(--wx-danger-contrast);
 }
 
 .wx-sla-paused {
   --wx-sla-color: var(--wx-secondary-color, #6c757d);
+  --wx-sla-ink: var(--wx-body-bg);
 }
 
 @scope ([data-wx-theme="dark"]) to ([data-wx-theme="light"]) {
@@ -61,13 +65,8 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: #fff;
+  color: var(--wx-sla-ink);
   background: var(--wx-sla-color);
-}
-
-/* the yellow of the warning state is too light to carry white text */
-.wx-sla-at-risk .wx-sla-status {
-  color: #212529;
 }
 
 .wx-sla-description {
@@ -111,7 +110,8 @@
 }
 
 .wx-sla-violated .wx-sla-remaining {
-  color: var(--wx-sla-color);
+  /* the state color is tuned for the bar; as text it falls below 4.5:1 */
+  color: var(--wx-danger-text-emphasis, var(--wx-sla-color));
 }
 
 .wx-sla-actions {
