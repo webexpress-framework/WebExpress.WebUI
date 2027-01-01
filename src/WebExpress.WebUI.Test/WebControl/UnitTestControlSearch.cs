@@ -58,6 +58,27 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
+        /// Tests that the search control keeps the distance it is given.
+        /// </summary>
+        [Fact]
+        public void Margin()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlSearch()
+            {
+                Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            AssertExtensions.EqualWithPlaceholders(@"<div class=""wx-webui-search m-2""></div>", html);
+        }
+
+        /// <summary>
         /// Tests the suggestion property of the search control.
         /// </summary>
         [Fact]

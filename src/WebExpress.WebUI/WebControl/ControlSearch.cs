@@ -81,8 +81,6 @@ namespace WebExpress.WebUI.WebControl
         /// <returns>An HTML node representing the rendered control.</returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            var classes = new List<string>(["wx-webui-search"]);
-            classes.AddRange(Classes);
             var placeholder = Placeholder?.Invoke(renderContext);
             var enableFavorited = EnableFavorited?.Invoke(renderContext) ?? false;
             var value = Value?.Invoke(renderContext);
@@ -144,7 +142,7 @@ namespace WebExpress.WebUI.WebControl
             var html = new HtmlElementTextContentDiv([.. children])
             {
                 Id = Id,
-                Class = string.Join(" ", classes.Where(x => !string.IsNullOrWhiteSpace(x))),
+                Class = Css.Concatenate("wx-webui-search", GetClasses(renderContext)),
                 Style = GetStyles(renderContext)
             }
                 .AddUserAttribute("placeholder", I18N.Translate(renderContext, placeholder))
