@@ -283,8 +283,8 @@ webexpress.webui.DialogPanels.register("editor-addon", {
 
             plugin._activeAddonId = null;
 
-            if (addon.properties && addon.properties.length > 0) {
-                plugin._openPropertyDialog(addon);
+            if (addon.properties?.length || typeof addon.edit === "function") {
+                plugin._openContent(addon);
             } else {
                 plugin._insertAddon(addon, {});
             }

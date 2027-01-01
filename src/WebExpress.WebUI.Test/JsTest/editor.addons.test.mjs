@@ -302,3 +302,104 @@ test("an add-on shows former properties as those of today and stores them when s
     const fresh = searching(properties, undefined, { upgrade: () => assert.fail("a new add-on has no former properties") });
     assert.equal(fresh.field("filter").value, "everything");
 });
+
+/** An add-on that tells its content from its options, and what its frame offers. */
+function parted(members, data) {
+    const definition = { label: "Formula", type: "block", renderer: () => "<div></div>", properties: [
+        { name: "latex", default: "", content: true },
+        { name: "align", label: "Alignment", default: "center" },
+        { name: "tag", label: "Number", default: "" }], ...members };
+    const r = loadEditor({ files: ["editor/addons.js"], addons: { formula: definition } });
+    // the editor works with a copy of its own
+    const plugin = r.editor._addonPlugin;
+    const all = () => Array.from(r.wx.EditorModel.entries(r.editor._state.doc)).filter(e => e.node.type === "addon");
+    if (data) r.editor.dispatch({ type: "insertNodes", nodes: [r.wx.EditorModel.node("addon", [], { name: "formula", container: false, inline: definition.type === "inline", data })] });
+    plugin._currentEditor = r.editor;
+    plugin._activeAddonId = null;
+    return {
+        r, plugin, all,
+        saved: () => ({ ...all()[0].node.attrs.data }),
+        commands: () => Array.from(r.root.querySelectorAll("[data-addon-command]"), x => x.dataset.addonCommand),
+        press: name => r.root.querySelector(`[data-addon-command="${name}"]`).dispatchEvent({ type: "click" }),
+        fields: () => Array.from(plugin._propModal.querySelectorAll("[data-prop-name]"), x => x.dataset.propName),
+        field: name => plugin._propModal.querySelector(`[data-prop-name="${name}"]`),
+        title: () => plugin._propModal.querySelector(".wx-modal-header").textContent
+    };
+}
+
+test("the pen edits the content of an add-on, the gear its options, and either keeps the rest", () => {
+    const x = parted({}, { latex: "x", align: "left", tag: "1" });
+    assert.deepEqual(x.commands(), ["edit", "properties"]);
+
+    x.press("edit");
+    assert.deepEqual([x.fields(), x.title()], [["latex"], "Formula"]);
+    assert.equal(x.plugin._propModal.querySelector("label"), null, "a field without a label names itself");
+    x.field("latex").value = "y";
+    x.plugin._handlePropertySave();
+    assert.deepEqual(x.saved(), { latex: "y", align: "left", tag: "1" });
+
+    x.press("properties");
+    assert.deepEqual([x.fields(), x.title()], [["align", "tag"], "webexpress.webui:editor.addon.properties"]);
+    x.field("align").value = "right";
+    x.plugin._handlePropertySave();
+    assert.deepEqual(x.saved(), { latex: "y", align: "right", tag: "1" });
+    x.r.editor.execCommand("undo");
+    assert.equal(x.saved().align, "left");
+
+    x.r.editor.disabled = true;
+    assert.ok(Array.from(x.r.root.querySelectorAll("[data-addon-command]")).every(button => button.disabled));
+});
+
+test("a frame offers only what its add-on has", () => {
+    assert.deepEqual(parted({ type: "inline", properties: [{ name: "latex", content: true }] }, { latex: "x" }).commands(), ["edit"]);
+    assert.deepEqual(parted({ properties: [{ name: "align", label: "Alignment" }] }, { align: "left" }).commands(), ["properties"]);
+    assert.deepEqual(parted({ properties: undefined }, {}).commands(), []);
+});
+
+test("a new add-on is asked for its content and starts with the defaults of its options", () => {
+    const x = parted({});
+    x.plugin._openContent(x.r.wx.EditorAddOns.get("formula"));
+    assert.deepEqual(x.fields(), ["latex"]);
+    x.field("latex").value = "z";
+    x.plugin._handlePropertySave();
+    assert.deepEqual(x.saved(), { latex: "z", align: "center", tag: "" });
+
+    // one that marks no content is asked for everything, as before
+    const plain = parted({ properties: [{ name: "a", label: "A" }, { name: "b", label: "B" }] });
+    plain.plugin._openContent(plain.r.wx.EditorAddOns.get("formula"));
+    assert.deepEqual(plain.fields(), ["a", "b"]);
+});
+
+test("an add-on brings its own editor for its content", () => {
+    const opened = [];
+    const edit = context => { opened.push(context); };
+    const x = parted({ edit }, { latex: "x", align: "left", tag: "1" });
+    assert.deepEqual(x.commands(), ["edit", "properties"]);
+
+    x.press("edit");
+    assert.equal(x.plugin._propModal, null, "the dialog of the properties stays closed");
+    assert.equal(opened[0].editor, x.r.editor);
+    assert.deepEqual({ ...opened[0].data }, { latex: "x", align: "left", tag: "1" });
+    opened[0].save({ latex: "y" });
+    assert.deepEqual(x.saved(), { latex: "y", align: "left", tag: "1" });
+
+    // a new one is inserted when it is saved, not when its editor opens
+    const fresh = parted({ edit });
+    fresh.plugin._openContent(fresh.r.wx.EditorAddOns.get("formula"));
+    assert.equal(fresh.all().length, 0);
+    opened[1].save({ latex: "z" });
+    assert.deepEqual(fresh.saved(), { latex: "z", align: "center", tag: "" });
+
+    // the caret returns when its dialog is closed without a change
+    const back = [];
+    const dialog = {};
+    const closing = parted({ edit: () => ({ _element: dialog }) }, { latex: "x", align: "left", tag: "1" });
+    closing.r.editor.preserveDialogSelection = (...args) => back.push(args);
+    closing.press("edit");
+    assert.equal(back[0][0], dialog);
+
+    // where it cannot be used the dialog with the content takes its place
+    const declined = parted({ edit: () => false }, { latex: "x", align: "left", tag: "1" });
+    declined.press("edit");
+    assert.deepEqual(declined.fields(), ["latex"]);
+});

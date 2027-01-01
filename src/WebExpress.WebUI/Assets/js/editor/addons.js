@@ -10,6 +10,7 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     _activeAddonId: null,
     _insertionSelection: null,
     _propertyColorControls: null,
+    _otherValues: null,
 
     /**
      * Initializes the plugin.
@@ -28,7 +29,8 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     },
 
     /**
-     * Keeps property actions in the header of each add-on's own frame instead of the floating bubble.
+     * Keeps property actions in the header of each add-on's own frame instead of the floating bubble:
+     * the pen changes what the add-on shows, the gear how it is shown.
      * @param {object} editor - The editor owning the newly rendered add-on frames.
      */
     onContentChange: function(editor) {
@@ -39,11 +41,33 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
             if (definition.child) {
                 this._addHeaderButton(editor, header, "add-child", "plus", definition.child.label, () => this._insertChild(editor, frame, definition.child));
             }
-            if (definition.properties?.length) {
+            if (this._hasContent(definition)) {
+                this._addHeaderButton(editor, header, "edit", "pen", webexpress.webui.I18N.translate("webexpress.webui:edit"),
+                    () => this._openContentForNode(editor, frame));
+            }
+            if (this._options(definition).length) {
                 this._addHeaderButton(editor, header, "properties", "gear", webexpress.webui.I18N.translate("webexpress.webui:editor.addon.properties"),
                     () => this._openSettingsForNode(editor, frame));
             }
         });
+    },
+
+    /**
+     * Returns whether an add-on tells what it shows apart from the options of showing it.
+     * @param {object} definition - The add-on definition.
+     * @returns {boolean} True when the content is edited on its own.
+     */
+    _hasContent: function(definition) {
+        return typeof definition.edit === "function" || !!definition.properties?.some(prop => prop.content);
+    },
+
+    /**
+     * Returns the properties behind the gear: all of them, unless the add-on marks some as its content.
+     * @param {object} definition - The add-on definition.
+     * @returns {Array<object>} The property definitions.
+     */
+    _options: function(definition) {
+        return (definition.properties ?? []).filter(prop => !prop.content);
     },
 
     /**
@@ -179,20 +203,107 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     },
 
     /**
-     * Opens the property editor for a specific node (edit mode) or new add-on (insert mode).
+     * Opens the options of an add-on in the document.
      * @param {object} editor -Editor instance.
-     * @param {HTMLElement} node -Existing add-on node (optional).
+     * @param {HTMLElement} node -Existing add-on node.
      */
     _openSettingsForNode: function(editor, node) {
-        const addonId = node.dataset.addonId;
-        const def = webexpress.webui.EditorAddOns.get(addonId);
+        const def = webexpress.webui.EditorAddOns.get(node.dataset.addonId);
         if (def && def.properties) {
-            this._currentEditor = editor;
-            // the id survives a render while the dialog is open, the element does not
-            this._activeAddonId = editor.nodeId(node);
-            this._insertionSelection = null;
-            this._openPropertyDialog(def);
+            this._target(editor, node);
+            this._openPropertyDialog(def, this._options(def));
         }
+    },
+
+    /**
+     * Opens what an add-on in the document shows.
+     * @param {object} editor - The editor instance.
+     * @param {HTMLElement} node - The frame of the add-on.
+     */
+    _openContentForNode: function(editor, node) {
+        const def = webexpress.webui.EditorAddOns.get(node.dataset.addonId);
+        if (def) {
+            this._target(editor, node);
+            this._openContent(def);
+        }
+    },
+
+    /**
+     * Remembers the add-on a dialog works on.
+     * @param {object} editor - The editor instance.
+     * @param {HTMLElement} node - The frame of the add-on.
+     */
+    _target: function(editor, node) {
+        this._currentEditor = editor;
+        // the id survives a render while the dialog is open, the element does not
+        this._activeAddonId = editor.nodeId(node);
+        this._insertionSelection = null;
+    },
+
+    /**
+     * Opens what an add-on shows, to change it or, without an active add-on, to insert a new one:
+     * in the editor the add-on brings, or else in the dialog with the properties marked as content.
+     * The options of a new add-on start with their defaults and are changed behind the gear. An
+     * add-on that marks nothing asks for all of its properties at once.
+     * @param {object} addonDef - The add-on definition.
+     */
+    _openContent: function(addonDef) {
+        if (typeof addonDef.edit === "function" && this._openOwnEditor(addonDef)) return;
+
+        const properties = addonDef.properties ?? [];
+        const content = properties.filter(prop => prop.content);
+        if (properties.length) this._openPropertyDialog(addonDef, content.length ? content : properties);
+    },
+
+    /**
+     * Opens the editor an add-on brings for its content.
+     * @param {object} addonDef - The add-on definition.
+     * @returns {boolean} False when the add-on declined, as one does that cannot be edited here.
+     */
+    _openOwnEditor: function(addonDef) {
+        // another dialog may have been open by the time the add-on's own editor is done
+        const editor = this._currentEditor, id = this._activeAddonId, selection = this._insertionSelection;
+        const values = this._storedValues(addonDef);
+        const dialog = addonDef.edit({
+            editor: editor,
+            data: values,
+            save: data => {
+                this._currentEditor = editor;
+                this._activeAddonId = id;
+                this._insertionSelection = selection;
+                this._store(addonDef, { ...values, ...data });
+            }
+        });
+
+        if (dialog?._element) {
+            this._preserveSelection(dialog._element, selection);
+        }
+        return dialog !== false;
+    },
+
+    /**
+     * Returns the values of the active add-on, or those a new one starts with. The document keeps
+     * what it holds until the author saves.
+     * @param {object} addonDef - The add-on definition.
+     * @returns {object} The values by the name of their property.
+     */
+    _storedValues: function(addonDef) {
+        const active = this._activeAddonId && webexpress.webui.EditorModel.find(this._currentEditor._state.doc, this._activeAddonId);
+        const stored = active?.node.attrs.data;
+        const values = (stored && addonDef.upgrade?.(stored)) ?? stored ?? {};
+
+        // a value the author emptied is a choice, only a missing one falls back to the default
+        return Object.fromEntries((addonDef.properties ?? []).map(prop => [prop.name, values[prop.name] ?? prop.default ?? ""]));
+    },
+
+    /**
+     * Brings the caret back once a dialog is closed.
+     * @param {HTMLElement} dialog - The dialog.
+     * @param {object|null} selection - The range an insertion replaces, null for an add-on that is there.
+     */
+    _preserveSelection: function(dialog, selection) {
+        const editor = this._currentEditor;
+        editor.preserveDialogSelection(dialog, selection ? { anchor: selection.focus, focus: selection.focus } : editor.selection);
     },
 
     /**
@@ -242,8 +353,11 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     /**
      * Opens the property dialog and fills it with form fields based on definition.
      * @param {object} addonDef -Add-on definition.
+     * @param {Array<object>|null} [properties=null] - The properties the dialog shows, null for all of
+     * them; the add-on keeps its values of the others.
      */
-    _openPropertyDialog: function(addonDef) {
+    _openPropertyDialog: function(addonDef, properties = null) {
+        properties ??= addonDef.properties;
         if (!this._propModalCtrl) {
             this._createPropertyModal();
         }
@@ -262,31 +376,35 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         formContainer.innerHTML = "";
 
         const active = this._activeAddonId && webexpress.webui.EditorModel.find(this._currentEditor._state.doc, this._activeAddonId);
-        const stored = active?.node.attrs.data;
-        // the document keeps what it holds until the author saves the dialog
-        const values = (stored && addonDef.upgrade?.(stored)) ?? stored ?? {};
+        const values = this._storedValues(addonDef);
+        this._otherValues = Object.fromEntries(addonDef.properties.filter(prop => !properties.includes(prop)).map(prop => [prop.name, values[prop.name]]));
         webexpress.webui.Icon.label(this._propModal.querySelector(".save-prop"), active ? "floppy-disk" : "plus",
             webexpress.webui.I18N.translate(active ? "webexpress.webui:save" : "webexpress.webui:insert"));
 
-        addonDef.properties.forEach(prop => {
+        // the content goes by the name of the add-on, as it is no property of it to the author
+        const title = this._propModal.querySelector(".modal-title,.wx-modal-header");
+        title.textContent = properties.some(prop => prop.content) ? addonDef.label : webexpress.webui.I18N.translate("webexpress.webui:editor.addon.properties");
+
+        properties.forEach(prop => {
             const wrapper = document.createElement("div");
             wrapper.className = "mb-3";
-
-            const label = document.createElement("label");
-            label.className = "form-label";
-            label.textContent = prop.label;
 
             const inputId = this._propModal.id + "-" + prop.name;
             const input = this._createPropertyInput(prop, inputId);
             input.dataset.propName = prop.name;
-            label.setAttribute("for", inputId);
-            // a value the author emptied is a choice, only a missing one falls back to the default
-            const value = values[prop.name] ?? prop.default ?? "";
+            const value = values[prop.name];
             const color = prop.type === "color" && !prop.create;
             if (color) input.dataset.value = value;
             else input.value = value;
 
-            wrapper.appendChild(label);
+            // a field that names itself, such as one with tabs, goes without
+            if (prop.label) {
+                const label = document.createElement("label");
+                label.className = "form-label";
+                label.textContent = prop.label;
+                label.setAttribute("for", inputId);
+                wrapper.appendChild(label);
+            }
             wrapper.appendChild(input);
             formContainer.appendChild(wrapper);
             if (color) this._propertyColorControls.set(prop.name, new webexpress.webui.InputColorCtrl(input));
@@ -302,8 +420,7 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
         }
 
         if (this._propModalCtrl && typeof this._propModalCtrl.show === "function") {
-            const selection = this._insertionSelection;
-            this._currentEditor.preserveDialogSelection(this._propModal, selection ? { anchor: selection.focus, focus: selection.focus } : this._currentEditor.selection);
+            this._preserveSelection(this._propModal, this._insertionSelection);
             this._propModalCtrl.show();
         }
     },
@@ -484,11 +601,11 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
     },
 
     /**
-     * Returns what the fields of the property dialog say.
+     * Returns what the fields of the property dialog say, beside the values it does not show.
      * @returns {object} The values by the name of their property.
      */
     _propertyValues: function() {
-        const data = {};
+        const data = { ...this._otherValues };
 
         this._propModal.querySelectorAll("[data-prop-name]").forEach(input => {
             data[input.dataset.propName] = this._propertyColorControls.get(input.dataset.propName)?.value ?? input.value;
@@ -501,18 +618,23 @@ webexpress.webui.EditorPlugins.register("addons", 4000, {
      * Saves properties from the dialog and updates or inserts the add-on.
      */
     _handlePropertySave: function() {
-        const addonId = this._propModal.dataset.addonId;
-        const addonDef = webexpress.webui.EditorAddOns.get(addonId);
-        const data = this._propertyValues();
+        this._store(webexpress.webui.EditorAddOns.get(this._propModal.dataset.addonId), this._propertyValues());
 
+        if (this._propModalCtrl && typeof this._propModalCtrl.hide === "function") {
+            this._propModalCtrl.hide();
+        }
+    },
+
+    /**
+     * Writes values into the document, to the active add-on or to a new one.
+     * @param {object} addonDef - The add-on definition.
+     * @param {object} data - The values by the name of their property.
+     */
+    _store: function(addonDef, data) {
         if (this._activeAddonId) {
             this._currentEditor.updateNode(this._activeAddonId, { data });
         } else {
             this._insertAddon(addonDef, data);
-        }
-
-        if (this._propModalCtrl && typeof this._propModalCtrl.hide === "function") {
-            this._propModalCtrl.hide();
         }
     },
 

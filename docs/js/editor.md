@@ -538,7 +538,7 @@ webexpress.webui.EditorAddOns.register("alert-box", {
 
 A widget that shows data builds elements instead of markup: `build: (data) => Node` takes the place of `renderer`. Its texts are set as `textContent`, so nothing has to be encoded, and it receives the values of the document unchanged.
 
-AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion. A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; one that names something of the application declares `type: "search"` (see [Add-on properties](#add-on-properties)); every other `type` becomes an input of that type.
+AddOns appear in the AddOn picker (opened via `{`, or the toolbar button). When the AddOn has `properties`, a property dialog opens before insertion; one that tells its content from its options asks for the content only (see [Content and options](#content-and-options)). A property with a fixed set of values declares `type: "select"` and lists them as `options` of `{ value, label }` pairs; one that names something of the application declares `type: "search"` (see [Add-on properties](#add-on-properties)); every other `type` becomes an input of that type.
 
 An add-on whose properties changed gives the documents that hold the former ones a way on with `upgrade: (data) => data`. The property dialog opens with what it returns, and the document takes it over when the author saves; until then it keeps what it holds, so the renderer still has to know the former properties.
 
@@ -617,7 +617,7 @@ ctrl.insertHtmlAtCursor(`
 
 ## Editing Controls
 
-Frame controls use theme colors and compact headers for tables and block AddOns. Table frames expose their actions in a dedicated toolbar. AddOn headers expose an ellipsis menu without a caret, providing properties when available and removal for every block AddOn. The drag handle moves an AddOn into a table cell or between cells, including empty cell space. Moves retain the AddOn identity and configuration and participate in undo and redo. A container cannot move into its own descendants.
+Frame controls use theme colors and compact headers for tables and block AddOns. Table frames expose their actions in a dedicated toolbar. AddOn headers show a pen for the content and a gear for the options where an AddOn has them, and an ellipsis menu without a caret with the removal. The drag handle moves an AddOn into a table cell or between cells, including empty cell space. Moves retain the AddOn identity and configuration and participate in undo and redo. A container cannot move into its own descendants.
 
 Instruction editing starts with a click on the instruction. The bubble provides editing and removal actions, and a double click opens the instruction dialog directly. Delete or Backspace removes the selected instruction through the document model. Cancelling the dialog preserves the instruction, and committed edits and removals support undo.
 
@@ -674,3 +674,44 @@ is saved. `type` stays the field an older version of the editor falls back to.
 A field that is a control registers its instance for the returned element
 (`webexpress.webui.Controller.instanceMap`), so that it is destroyed together with the dialog's
 content.
+
+### Content and options
+
+An add-on may tell what it shows apart from how it shows it: a formula from its alignment, a drawing
+from its size. A property with `content: true` belongs to the former. The frame then has two
+commands. The pen opens a dialog with the content alone, titled with the `label` of the add-on, and
+the gear one with the other properties. Either keeps the values it does not show. The library asks
+for the content only, and the options of a new add-on start with their defaults. An add-on that
+marks no property keeps the gear for all of them.
+
+```javascript
+properties: [
+    { name: "latex", default: "", content: true, create: (id) => createFormulaField(id) },
+    { name: "align", label: "Alignment", type: "select", default: "center", options: alignments }
+]
+```
+
+A property without a `label` shows its field alone, for a field that names itself.
+
+An add-on with an editor of its own opens it with `edit` instead of the dialog, for a new add-on as
+well as for one in the document.
+
+```javascript
+edit: ({ editor, data, save }) => {
+    const dialog = new DrawingDialogCtrl(data.image);
+    dialog.onSave = (image) => save({ image });
+    dialog.show();
+    return dialog;
+}
+```
+
+|Member   |Description
+|---------|-------------
+|`editor` |The editor the add-on belongs to.
+|`data`   |The values of all properties, with the defaults for a new add-on.
+|`save`   |`(data) => void`, writes the changed properties into the document and keeps the others. A new add-on is inserted with it, so it is called once; without it nothing is inserted.
+
+The function may return the control of its dialog. The caret is then back where it was once that
+dialog is closed without a change. Where the own editor cannot be used it returns `false`, and the
+dialog with the content opens, whose field can say why. The properties the editor writes are declared with
+`content: true` all the same, because HTML is read by the names of the properties.

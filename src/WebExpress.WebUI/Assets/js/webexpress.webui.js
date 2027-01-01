@@ -2206,7 +2206,8 @@ webexpress.webui.EditorAddOns = new class {
      * @param {string} [definition.bodyClass] - Presentation classes shared by the editable body and reading view.
      * @param {string} [definition.content] - Static HTML content (used if no renderer is provided).
      * @param {string} [definition.description] - Optional description text shown in the picker.
-     * @param {Array<object>} [definition.properties] - Array of property definitions for the settings dialog. A property with `type: "select"` lists its values as `options` of `{ value, label }`, one with `create(id)` brings its own field.
+     * @param {Array<object>} [definition.properties] - Array of property definitions for the settings dialog. A property with `type: "select"` lists its values as `options` of `{ value, label }`, one with `create(id)` brings its own field. One with `content: true` is what the add-on shows: it is edited with the pen of the frame and asked for on insertion, while the others are options behind the gear.
+     * @param {Function} [definition.edit] - Function({ editor, data, save }) opening the add-on's own editor for its content instead of the dialog; `save(data)` writes the changed properties. It may return the control of its dialog, so the caret comes back when that is closed, or false to have the dialog of the properties opened instead.
      * @param {Function} [definition.upgrade] - Function(data) returning the properties a document of an earlier version stands for today; the settings dialog opens with them.
      * @param {Function} [definition.caption] - Function(data) returning the title of the frame, for an add-on whose configuration tells several of them apart. Falls back to the label.
      * @param {object} [definition.child] - The part a container consists of, added from its frame: the `name` of its add-on, the `label` of the command and `data(count)`, the configuration of the next part.
