@@ -1,0 +1,116 @@
+/* the host is a point on the center of its anchor that the rings are laid around. a box of the
+   size of the rings would be pushed back into the viewport near its edges and leave the center */
+.wx-attention[popover] {
+    --wx-attention-size: 7rem;
+    --wx-attention-thin: 3px;
+    --wx-attention-thick: 6px;
+
+    position: fixed;
+    inset: auto;
+    /* an anchor that left the page takes the rings with it instead of stranding them */
+    top: anchor(center, -100vmax);
+    left: anchor(center, -100vmax);
+    position-visibility: anchors-visible;
+    width: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: none;
+    pointer-events: none;
+}
+
+/* no weight of its own, so a color set on the control wins */
+:where(.wx-attention) {
+    color: var(--wx-primary);
+}
+
+.wx-attention-sm[popover] {
+    --wx-attention-size: 4rem;
+}
+
+.wx-attention-lg[popover] {
+    --wx-attention-size: 11rem;
+}
+
+.wx-attention-ring {
+    position: absolute;
+    top: calc(var(--wx-attention-size) / -2);
+    left: calc(var(--wx-attention-size) / -2);
+    box-sizing: border-box;
+    width: var(--wx-attention-size);
+    height: var(--wx-attention-size);
+    border: var(--wx-attention-thin) solid currentColor;
+    border-radius: 50%;
+    /* keeps a ring visible on a target of its own color */
+    box-shadow: 0 0 0 1px var(--wx-body-bg), inset 0 0 0 1px var(--wx-body-bg);
+    /* applies before the first and after the last wave of the ring */
+    opacity: 0;
+    animation: wx-attention-wave var(--wx-attention-duration, 1200ms) ease-out var(--wx-attention-repeat, 3);
+    animation-delay: calc(var(--wx-attention-duration, 1200ms) / var(--wx-attention-rings, 3) * var(--wx-attention-index, 0));
+}
+
+.wx-attention-ring-thick {
+    border-width: var(--wx-attention-thick);
+}
+
+/* with an odd number of rings the last ring of a round and the first one of the next would have
+   the same width, so each ring changes its width from round to round */
+.wx-attention-odd > .wx-attention-ring {
+    animation-name: wx-attention-wave, wx-attention-thicken;
+    animation-duration: var(--wx-attention-duration, 1200ms), calc(var(--wx-attention-duration, 1200ms) * 2);
+    animation-timing-function: ease-out, step-end;
+    animation-iteration-count: var(--wx-attention-repeat, 3), infinite;
+}
+
+.wx-attention-odd > .wx-attention-ring-thick {
+    animation-name: wx-attention-wave, wx-attention-thin-out;
+}
+
+@keyframes wx-attention-wave {
+    from {
+        transform: scale(0.1);
+        opacity: 1;
+    }
+
+    /* still strong where the ring leaves the target and has to catch the eye */
+    50% {
+        opacity: 0.8;
+    }
+
+    to {
+        transform: scale(1);
+        opacity: 0;
+    }
+}
+
+/* the rings stand still, spread from the inside out, for as long as they would have run, unless
+   the author asked for the motion in any case */
+@media (prefers-reduced-motion: reduce) {
+    .wx-attention:not([data-wx-motion="always"]) > .wx-attention-ring {
+        animation: none;
+        opacity: 0.6;
+        transform: scale(calc((var(--wx-attention-index, 0) + 1) / var(--wx-attention-rings, 3)));
+    }
+}
+
+@keyframes wx-attention-thicken {
+    from {
+        border-width: var(--wx-attention-thin);
+    }
+
+    50% {
+        border-width: var(--wx-attention-thick);
+    }
+}
+
+@keyframes wx-attention-thin-out {
+    from {
+        border-width: var(--wx-attention-thick);
+    }
+
+    50% {
+        border-width: var(--wx-attention-thin);
+    }
+}

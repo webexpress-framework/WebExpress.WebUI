@@ -12,6 +12,7 @@ namespace WebExpress.WebUI.WebInclude
     /// </remarks>
     [Asset("/assets/css/webexpress.webui.cookie.banner.css")]
     [Asset("/assets/css/webexpress.webui.css")]
+    [Asset("/assets/css/webexpress.webui.attention.css")]
     [Asset("/assets/css/webexpress.webui.avatar.css")]
     [Asset("/assets/css/webexpress.webui.avatar.dropdown.css")]
     [Asset("/assets/css/webexpress.webui.barcode.css")]

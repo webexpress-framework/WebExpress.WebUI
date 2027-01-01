@@ -11,6 +11,7 @@ This section documents the JavaScript UI controllers and components of `WebExpre
 
 ## Components
 
+- [Attention](attention.md)
 - [Avatar](avatar.md)
 - [Avatar Dropdown](avatar-dropdown.md)
 - [Barcode](barcode.md)
