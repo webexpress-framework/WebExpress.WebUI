@@ -486,8 +486,8 @@ namespace WebExpress.WebUI.WebPdf
                     return;
                 case HtmlElement element when Hidden.Contains(element.GetType()):
                     return;
-                case HtmlElementTextContentDiv division when PluginName(division, Classes(division)) is string name:
-                    result.Add(new PdfInlineElementPlugin(name, PluginParameters(division), style));
+                case HtmlElement plugin when PluginName(plugin, Classes(plugin)) is string name:
+                    result.Add(new PdfInlineElementPlugin(name, PluginParameters(plugin), style));
                     return;
                 case HtmlElement element:
                     var inner = Css.Parse(element.Style).ApplyTo(Semantics(element, style));

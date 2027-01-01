@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using WebExpress.WebUI.Test.Fixture;
+using WebExpress.WebUI.WebEditor;
 using WebExpress.WebUI.WebPdf;
 using WebExpress.WebUI.WebPdf.Element;
 
@@ -176,6 +177,27 @@ namespace WebExpress.WebUI.Test.WebPdf
             Assert.Same(first, PdfPluginRegistry.Get("PdfTest_Registry"));
             Assert.True(PdfPluginRegistry.Remove("pdftest_registry"));
             Assert.Null(PdfPluginRegistry.Get("pdftest_registry"));
+        }
+
+        /// <summary>
+        /// Tests that an add-on within a line of an editor document stays in that line.
+        /// </summary>
+        [Fact]
+        public void EditorInline()
+        {
+            // arrange
+            using var registration = new Registration("pdftest_formula", new Plugin());
+            var document = """{"version":1,"doc":{"type":"doc","id":"a","attrs":{},"children":[{"type":"row","id":"b","attrs":{},"children":[{"type":"region","id":"c","attrs":{"weight":1},"children":[{"type":"p","id":"d","attrs":{},"children":[{"type":"text","id":"e","text":"see ","marks":{}},{"type":"addon","id":"f","attrs":{"name":"pdftest_formula","data":{"latex":"a<b"},"inline":true,"container":false},"children":[]},{"type":"text","id":"g","text":" now","marks":{}}]}]}]}]}}""";
+
+            // act
+            var html = EditorState.ToHtml(document, x => x == "pdftest_formula");
+            var paragraph = PdfRendererHtml.ConvertHtmlToPdf(html).Elements.OfType<PdfBlockElementParagraph>().First(x => x.Content.Any());
+
+            // validation
+            Assert.Equal(3, paragraph.Content.Count());
+            var plugin = Assert.Single(paragraph.Content.OfType<PdfInlineElementPlugin>());
+            Assert.Equal("pdftest_formula", plugin.Name);
+            Assert.Equal("a<b", plugin.Parameters["latex"]);
         }
 
         /// <summary>

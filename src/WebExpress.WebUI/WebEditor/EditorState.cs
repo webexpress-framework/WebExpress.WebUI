@@ -79,7 +79,7 @@ namespace WebExpress.WebUI.WebEditor
         /// and its content (<see cref="WebPdf.PdfRendererHtml"/> reads it).
         /// </summary>
         /// <param name="value">The serialized editor document.</param>
-        /// <param name="isPlugin">Tells by its name whether a block add-on is rendered by somebody
+        /// <param name="isPlugin">Tells by its name whether an add-on is rendered by somebody
         /// else. Null writes the regions below each other and the add-ons as their content.</param>
         /// <returns>Sanitized markup.</returns>
         /// <exception cref="JsonException">The value is not a supported document.</exception>
@@ -327,7 +327,7 @@ namespace WebExpress.WebUI.WebEditor
         /// <param name="node">The serialized node to validate and render.</param>
         /// <param name="count">The shared node count enforcing the document size limit.</param>
         /// <param name="headings">The bounded, encoded captions shared by the contents widgets.</param>
-        /// <param name="isPlugin">Tells by its name whether a block add-on is rendered by somebody else.</param>
+        /// <param name="isPlugin">Tells by its name whether an add-on is rendered by somebody else.</param>
         /// <returns>The supported HTML nodes for this document node.</returns>
         private static List<IHtmlNode> Read(JsonElement node, ref int count, IReadOnlyList<string> headings, Func<string, bool> isPlugin = null)
         {
@@ -402,10 +402,12 @@ namespace WebExpress.WebUI.WebEditor
                 var data = Child(attrs, "data");
                 var tone = Text(data, "tone");
                 if (!new[] { "info", "success", "warning", "danger", "secondary", "primary" }.Contains(tone)) tone = "info";
-                if (!Flag(attrs, "inline") && isPlugin?.Invoke(name) == true)
+                if (isPlugin?.Invoke(name) == true)
                 {
-                    var plugin = Element("div", children);
-                    plugin.Class = "wx-plugin wx-plugin-block";
+                    // a div would end the paragraph the add-on stands in
+                    var isInline = Flag(attrs, "inline");
+                    var plugin = Element(isInline ? "span" : "div", children);
+                    plugin.Class = isInline ? "wx-plugin wx-plugin-inline" : "wx-plugin wx-plugin-block";
                     plugin.AddUserAttribute("data-plugin", name);
                     foreach (var setting in data.ValueKind == JsonValueKind.Object ? data.EnumerateObject().ToArray() : [])
                     {
