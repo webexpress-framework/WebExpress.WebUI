@@ -101,6 +101,8 @@ When text is selected, a floating mini-toolbar appears **below** the selection w
 
 The toolbar is always anchored below the selection. It repositions itself on scroll and on window resize, clamps against the viewport edges, and disappears when the selection collapses, the editor loses focus, or the user clicks outside.
 
+It is there for the text, the pictures and the links of the document. An AddOn that is selected, its title and whatever it shows bring up none; its commands stand in its frame.
+
 ## Format Painter
 
 The toolbar provides a format painter that transfers the inline formatting of one selection to another. Clicking the paint-roller button arms the painter with the formatting at the current selection; the next selection made in the editor content receives that formatting, replacing its previous inline formatting. Links and comments are not transferred, and a plain click that selects nothing leaves the painter armed. A source selection without any inline formatting makes the painter act like *Clear Format*. Pressing `Escape`, or clicking the button again, disarms the painter without applying anything.

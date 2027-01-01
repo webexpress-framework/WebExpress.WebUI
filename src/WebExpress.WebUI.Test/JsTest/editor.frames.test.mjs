@@ -111,3 +111,46 @@ test("disabled frame controls cannot delete nodes or open properties and recover
     r.root.querySelector('[data-addon-command="properties"]').dispatchEvent({ type: "click" });
     assert.equal(edits, 1);
 });
+
+test("the bubble serves the text, the pictures and the links of the document, not what an add-on shows", () => {
+    const shown = () => '<figure><img src="/diagram.png"><a href="/more">more</a></figure>';
+    const r = loadEditor({ files, addons: { box: addons.box, drawing: { label: "Drawing", renderer: shown, properties: [{ name: "image" }] } }, html: '<p>alpha <a href="/own">own</a><img src="/own.png"></p>' +
+        '<div class="wx-addon-frame" data-addon-id="drawing"></div>' +
+        '<div class="wx-addon-frame" data-addon-id="box"><div class="wx-addon-body-container"><p>inside <a href="/boxed">boxed</a></p></div></div>' });
+    const bubble = r.editor._plugins.find(item => item._contextElement);
+    const frame = r.root.querySelector('[data-addon-id="drawing"]');
+    const context = element => bubble._contextElement(r.editor, element);
+
+    for (const selector of ['a[href="/own"]', 'img[src="/own.png"]', 'a[href="/boxed"]']) {
+        const element = r.root.querySelector(selector);
+        assert.equal(context(element), element, selector);
+    }
+    // the size and the actions of a picture would find nothing of the document there
+    assert.equal(context(frame.querySelector("img")), null);
+    assert.equal(context(frame.querySelector("a")), null);
+
+    const Model = r.wx.EditorModel, entries = Model.entries(r.editor._state.doc);
+    const drawing = entries.find(entry => entry.node.attrs?.name === "drawing");
+    const text = entries.find(entry => entry.node.type === "text" && entry.node.text.startsWith("inside"));
+    const holds = (anchor, focus) => { r.select(anchor, focus); r.editor.restoreSavedRange(); return bubble._holdsText(r.editor); };
+    assert.equal(holds(0, 3), true);
+    assert.equal(holds(text.start, text.start + 2), true, "a container holds text of the document");
+    assert.equal(holds(drawing.start, drawing.end), false, "its title reads as text, but cannot be formatted");
+    assert.equal(holds(drawing.end, drawing.start), false);
+    assert.equal(holds(drawing.start, text.end), true);
+
+    // words within an add-on have no place in the model
+    const within = (from, to) => {
+        const range = r.document.createRange();
+        range.setStart(from, 0);
+        range.setEnd(to, 1);
+        r.selection.removeAllRanges();
+        r.selection.addRange(range);
+        return bubble._holdsText(r.editor);
+    };
+    const title = child(r.root.querySelector('[data-addon-id="drawing"]'), "wx-addon-header").querySelector(".wx-addon-title");
+    const words = r.root.querySelector('[data-addon-id="drawing"] a');
+    assert.equal(within(title.firstChild, title.firstChild), false);
+    assert.equal(within(words.firstChild, words.firstChild), false);
+    assert.equal(within(r.root.querySelector("p").firstChild, title.firstChild), true, "a selection that begins in the text");
+});

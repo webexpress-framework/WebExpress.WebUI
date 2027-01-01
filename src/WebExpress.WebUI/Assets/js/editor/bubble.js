@@ -3,7 +3,7 @@
  *
  * The bubble has two parts that appear depending on the current selection:
  *  - a formatting section (bold, italic, underline, strike, link, clear) shown
- *    whenever there is a non-empty text selection, and
+ *    whenever text of the document is selected, and
  *  - a context section (a single "more actions" button opening a flyout) shown
  *    whenever the caret/selection sits on a context-aware element: an
  *    instruction text, an image or a link. The flyout is
@@ -140,7 +140,7 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
         }
 
         const range = sel.getRangeAt(0);
-        let hasSelection = !sel.isCollapsed && (range.toString() || "").trim().length > 0;
+        let hasSelection = !sel.isCollapsed && (range.toString() || "").trim().length > 0 && this._holdsText(editor);
 
         const target = this._resolveTarget(sel, editor);
         const contextEl = this._contextElement(editor, target);
@@ -164,6 +164,25 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
 
         this._contextTarget = target;
         return { hasSelection: hasSelection, hasContext: hasContext, rect: rect, target: target };
+    },
+
+    /**
+     * Returns whether the selection holds text of the document. The title of an add-on and what
+     * it shows read as text to the browser, but there is nothing in them to format.
+     * @param {object} editor - The editor whose model is asked.
+     * @returns {boolean} True when a formatting command finds text.
+     */
+    _holdsText: function(editor) {
+        const root = editor.getEditorElement();
+        const selection = editor._view.selection(root);
+        if (!selection) {
+            // the model knows no place within an add-on, so an end beyond it decides
+            const { anchorNode, focusNode } = window.getSelection();
+            return [anchorNode, focusNode].some(node => webexpress.webui.EditorSelection.isEditable(node, root));
+        }
+        const from = Math.min(selection.anchor, selection.focus);
+        const to = Math.max(selection.anchor, selection.focus);
+        return webexpress.webui.EditorModel.entries(editor._state.doc).some(entry => entry.node.type === "text" && entry.end > from && entry.start < to);
     },
 
     /**
@@ -203,7 +222,8 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
     /**
      * Returns the nearest context-aware element for the given target, or null.
      * This detection is intentionally side-effect free (unlike some plugins'
-     * getContextMenuItems) so it is safe to run on every selection change.
+     * getContextMenuItems) so it is safe to run on every selection change. A
+     * picture or a link an add-on shows is none of the document's.
      * @param {object} editor - The editor instance.
      * @param {HTMLElement} target - The element at the selection anchor.
      * @returns {HTMLElement|null}
@@ -213,12 +233,13 @@ webexpress.webui.EditorPlugins.register("bubble", 5000, {
             return null;
         }
         const root = editor.getEditorElement();
+        const own = element => element && webexpress.webui.EditorSelection.isEditable(element, root) ? element : null;
         const candidates = [
             target.closest(".wx-editor-instruction"),
             target.closest(".wx-editor-comment"),
             target.closest(".wx-editor-date"),
-            target.tagName === "IMG" ? target : null,
-            target.closest("a")
+            target.tagName === "IMG" ? own(target) : null,
+            own(target.closest("a"))
         ];
         for (const c of candidates) {
             if (c && root.contains(c)) {
