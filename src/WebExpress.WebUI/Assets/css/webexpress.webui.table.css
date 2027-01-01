@@ -493,6 +493,12 @@ a.wx-cell-content:hover { text-decoration: underline; color: var(--wx-link-hover
     border-radius: 0.5em;
 }
 
+/* a drawn icon is a mask on an empty element, which has no width of its own to fall back to */
+.wx-table .wx-icon-light.wx-icon-large {
+    width: 2.2em;
+    border-radius: 0;
+}
+
 /* the decoration keeps its size; a long text beside it would shrink it otherwise */
 .wx-cell-content > .wx-icon,
 .wx-cell-content > .wx-icon-large {
