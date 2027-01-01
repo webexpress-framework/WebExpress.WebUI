@@ -2,10 +2,12 @@
 
 # File preview
 
-A click on a picture or a linked document of a text - in the editor (`.wx-editor-content`) and in
-the reading view (`.wx-content`) - opens it in a dialog. Two buttons beside the stage, and the
-arrow keys, page through everything previewable in that text. It is loaded with WebUI; a page
-needs no configuration.
+A click on a picture or a linked document of a text in the reading view (`.wx-content`) opens it in
+a dialog. Two buttons beside the stage, and the arrow keys, page through everything previewable in
+that text. It is loaded with WebUI; a page needs no configuration.
+
+In the editor (`.wx-editor-content`) nothing opens the preview: a click selects the picture or
+places the caret in the link, and the bubble menu offers its settings.
 
 |Type |Endings                                       |Shown as
 |-----|----------------------------------------------|--------------------------------------------
@@ -79,7 +81,8 @@ that answers `Content-Disposition: attachment` nevertheless offers the download 
 
 - A picture wrapped in a link to something that is no file follows the link in the reading view.
 - Modified clicks (Ctrl, Shift, middle button) keep the browser's behaviour.
-- In the editor the preview waits 250 ms, so a double click still opens the picture settings.
+- Within the editor there is no preview, not even for the files an add-on shows there. A plain
+  click on a link to a file does not follow it either, so it never leaves the text being written.
 - `data-wx-preview="off"` on a picture or an ancestor leaves it alone. The reading view drops the
   attribute from a stored text, so it belongs on an element around it.
 

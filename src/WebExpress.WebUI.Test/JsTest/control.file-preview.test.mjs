@@ -46,6 +46,48 @@ test("a text lists its pictures and linked documents once and leaves other links
     assert.deepEqual(plain(items.map(item => [item.type, item.name])), [["image", "photo.png"], ["docx", "My report.docx"]]);
 });
 
+test("a click opens the preview in the reading view and never in the editor", async () => {
+    const rt = runtime();
+    rt.sandbox.location = { href: "http://host/page", origin: "http://host" };
+    const shown = [];
+    rt.wx.FilePreview.open = (items, index) => shown.push(items[index].name);
+    const text = host => {
+        const root = rt.createElement("div");
+        root.className = host;
+        const add = (tag, attributes, parent = root) => {
+            const element = rt.createElement(tag);
+            for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+            parent.appendChild(element);
+            return element;
+        };
+        const files = add("div", { class: "wx-file-list" });
+        const link = add("a", { class: "wx-link", href: "/download?id=3&name=plan.xlsx" }, add("li", {}, files));
+        return {
+            picture: add("img", { src: "/media?id=1", alt: "photo.png" }),
+            document: add("a", { href: "/download?id=2&name=report.docx" }),
+            file: link,
+            page: add("a", { href: "/blog/DEV-1" })
+        };
+    };
+    // the stub does not bubble, so the document hears the click directly
+    const click = target => {
+        const event = { type: "click", target, button: 0, detail: 1, prevented: false, preventDefault() { this.prevented = true; } };
+        rt.document.dispatchEvent(event);
+        return event.prevented;
+    };
+
+    const read = text("wx-content");
+    assert.deepEqual([read.picture, read.document, read.file, read.page].map(click), [true, true, true, false]);
+    assert.deepEqual(shown, ["photo.png", "report.docx", "plan.xlsx"]);
+
+    shown.length = 0;
+    const edited = text("wx-editor-content");
+    // a link to a file is not followed either, which would leave the text being written
+    assert.deepEqual([edited.picture, edited.document, edited.file, edited.page].map(click), [true, true, true, false]);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.deepEqual(shown, []);
+});
+
 test("a file list offers its current versions by thumbnail or link and no file still being stored", () => {
     const rt = runtime();
     const list = rt.createElement("div");

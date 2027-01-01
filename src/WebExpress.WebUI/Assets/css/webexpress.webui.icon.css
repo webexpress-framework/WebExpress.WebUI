@@ -2102,6 +2102,11 @@
     mask-image: url("../icons/control-audio.svg");
 }
 
+.wx-icon-light-control-attention {
+    -webkit-mask-image: url("../icons/control-attention.svg");
+    mask-image: url("../icons/control-attention.svg");
+}
+
 .wx-icon-light-control-attribute {
     -webkit-mask-image: url("../icons/control-attribute.svg");
     mask-image: url("../icons/control-attribute.svg");

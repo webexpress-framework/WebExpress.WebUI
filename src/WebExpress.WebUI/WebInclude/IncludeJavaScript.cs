@@ -20,6 +20,7 @@ namespace WebExpress.WebUI.WebInclude
     [Asset("/assets/js/webexpress.webui.cookie.banner.js")]
     [Asset("/assets/js/webexpress.webui.native.js")]
     [Asset("/assets/js/webexpress.webui.carousel.js")]
+    [Asset("/assets/js/webexpress.webui.attention.js")]
     [Asset("/assets/js/webexpress.webui.avatar.js")]
     [Asset("/assets/js/webexpress.webui.avatar.dropdown.js")]
     [Asset("/assets/js/webexpress.webui.barcode.js")]

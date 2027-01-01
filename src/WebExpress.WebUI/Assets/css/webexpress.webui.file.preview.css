@@ -2,9 +2,13 @@
 
 .wx-file-view-card-preview img,
 .wx-file-thumbnail,
-.wx-content img,
-.wx-editor-content img {
+.wx-content img {
     cursor: zoom-in;
+}
+
+/* in the editor a click selects a picture instead of opening it */
+.wx-editor-content img {
+    cursor: default;
 }
 
 /* icons are decoration and open no preview */

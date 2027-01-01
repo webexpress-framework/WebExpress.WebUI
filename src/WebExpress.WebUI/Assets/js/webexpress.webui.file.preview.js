@@ -423,15 +423,18 @@ webexpress.webui.FilePreviewModal = class extends webexpress.webui.ModalCtrl {
 };
 
 /**
- * Opens the preview for a click on a picture or a linked document of a text, in the editor and
- * in the reading view alike, and for a click on a file of a file list.
+ * Opens the preview for a click on a picture or a linked document of a text that is read, and for
+ * a click on a file of a file list. In the editor a click selects what it hits, so that its
+ * bubble menu can set it up; a dialog opening there would take the selection away.
  */
 webexpress.webui.FilePreview = new class {
 
     /**
-     * The texts whose pictures and links open the preview.
+     * The texts whose pictures and links open the preview, and the surface of the editor, where
+     * nothing does.
      */
-    ROOTS = ".wx-editor-content, .wx-content";
+    ROOTS = ".wx-content";
+    EDITOR = ".wx-editor-content";
 
     /**
      * The file lists whose files open the preview, and the element of one file within them.
@@ -463,19 +466,15 @@ webexpress.webui.FilePreview = new class {
     DECORATION = ".wx-mention, .wx-avatar, .avatar, .wx-icon, .wx-editor-instruction, [data-wx-preview=\"off\"]";
 
     /**
-     * The dialog, built on first use, and the delayed opening of the editor.
+     * The dialog, built on first use.
      */
     _modal = null;
-    _pending = null;
 
     /**
      * Listens for the clicks of the whole document.
      */
     constructor() {
         document.addEventListener("click", event => this._click(event));
-        // in the editor a double click opens the settings of a picture, so it takes back the
-        // preview its first click asked for
-        document.addEventListener("dblclick", () => clearTimeout(this._pending));
     }
 
     /**
@@ -550,7 +549,7 @@ webexpress.webui.FilePreview = new class {
             const file = this.describeLink(link);
             // a picture that leads somewhere else keeps leading there, unless the text is
             // being edited, where no link is followed
-            if (file || !root.matches(".wx-editor-content")) {
+            if (file || !root.matches(this.EDITOR)) {
                 return file;
             }
         }
@@ -668,6 +667,15 @@ webexpress.webui.FilePreview = new class {
             return;
         }
         const node = event.target?.closest?.("img, a[href]");
+        const editor = node?.closest(this.EDITOR);
+        if (editor) {
+            // the browser follows a link within a read-only add-on, which would leave the
+            // text that is being written
+            if (this.describe(node, editor)) {
+                event.preventDefault();
+            }
+            return;
+        }
         const root = node?.closest(this.ROOTS + ", " + this.LISTS);
         if (!root || node.closest("button")) {
             return;
@@ -680,19 +688,8 @@ webexpress.webui.FilePreview = new class {
         if (!item) {
             return;
         }
-        const editing = root.matches(".wx-editor-content");
-        // text that was just marked by dragging is meant to be edited, not opened
-        if (editing && node.tagName !== "IMG" && globalThis.getSelection?.()?.isCollapsed === false) {
-            return;
-        }
         event.preventDefault();
-        clearTimeout(this._pending);
-        const show = () => this._show(item, [...this.collect(root), ...this._attached()]);
-        if (!editing) {
-            show();
-        } else if (event.detail < 2) {
-            this._pending = setTimeout(show, 250);
-        }
+        this._show(item, [...this.collect(root), ...this._attached()]);
     }
 
     /**
