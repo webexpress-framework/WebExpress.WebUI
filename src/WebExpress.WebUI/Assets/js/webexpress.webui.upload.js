@@ -11,6 +11,9 @@
  *   server's answer; data-target-property names that value (default "file").
  * - data-reload="true": the page is read again once every file was taken.
  * A refused file is answered with the message of the server below the drop area.
+ *
+ * data-accept and data-max-size (bytes) also hold for dropped files, which the browser does
+ * not filter. They spare the user a useless upload; what may be stored is decided by the server.
  */
 webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
 
@@ -29,6 +32,7 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
         this._uploadUri = this._element.dataset.uri || "";
         this._multiple = this._element.dataset.multiple !== "false";
         this._accept = this._element.dataset.accept || "*/*";
+        this._maxSize = Number(this._element.dataset.maxSize) || Infinity;
         this._fullscreenDropzone = this._element.dataset.fullscreenDropzone === "true";
         this._autoupload = this._element.dataset.autoupload === "true";
         this._showProgress = this._element.dataset.progress === "true" || true;
@@ -146,7 +150,9 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
      * @param {FileList} fileList The list of files to handle.
      */
     _handleFiles(fileList) {
-        const newFiles = Array.from(fileList);
+        const offered = Array.from(fileList);
+        const refused = offered.filter(f => this._refusal(f));
+        const newFiles = offered.filter(f => !refused.includes(f));
         if (!this._multiple) {
             this.files = newFiles.length > 0 ? [newFiles[0]] : [];
         } else {
@@ -165,6 +171,65 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
         } else {
             this._uploadButton.style.display = this.files.length > 0 ? "inline-block" : "none";
         }
+
+        // told last: starting an upload removes what was said about earlier files. A refusal also
+        // keeps the page from reloading, which would take the reason away
+        refused.forEach(f => this._showProblem(f, { message: this._refusal(f) }));
+        this._failed = this._failed || refused.length > 0;
+    }
+
+    /**
+     * Tells why a file is not taken, as far as the browser can know.
+     * @param {File} file The offered file.
+     * @returns {string|null} The reason, or null when the file is taken.
+     */
+    _refusal(file) {
+        if (!this._isAccepted(file)) {
+            return this._i18n("webexpress.webui:upload.refused.type", "Files of this type are not accepted here.");
+        }
+
+        return file.size > this._maxSize
+            ? this._i18n("webexpress.webui:upload.refused.size", "The file is larger than {0}.")
+                .replace("{0}", () => this._formatSize(this._maxSize))
+            : null;
+    }
+
+    /**
+     * Checks a file against the accepted types. A file whose type the browser does not know
+     * passes the media type rules, so the decision is left to the server.
+     * @param {File} file The offered file.
+     * @returns {boolean} True when the file may be sent.
+     */
+    _isAccepted(file) {
+        const name = String(file.name || "").toLowerCase();
+        const type = String(file.type || "").toLowerCase();
+        const rules = this._accept.toLowerCase().split(",").map(x => x.trim()).filter(x => x);
+
+        return rules.length === 0 || rules.some(rule => {
+            if (rule.startsWith(".")) {
+                return name.endsWith(rule);
+            }
+            if (rule === "*" || rule === "*/*" || !type) {
+                return true;
+            }
+
+            // windows reports a csv file under the type of the program registered for it, so an
+            // extension that equals the subtype counts as well
+            return rule.endsWith("/*")
+                ? type.startsWith(rule.slice(0, -1))
+                : type === rule || name.endsWith("." + rule.split("/")[1]);
+        });
+    }
+
+    /**
+     * Formats a byte count the way the server formats it.
+     * @param {number} bytes The byte count.
+     * @returns {string} The size with its unit.
+     */
+    _formatSize(bytes) {
+        const unit = [[1024 ** 3, "GB"], [1024 ** 2, "MB"], [1024, "kB"]].find(([limit]) => bytes >= limit) || [1, "B"];
+
+        return (bytes / unit[0]).toLocaleString(document.documentElement?.lang || undefined, { maximumFractionDigits: 1 }) + " " + unit[1];
     }
 
     /**
@@ -275,7 +340,10 @@ webexpress.webui.UploadCtrl = class extends webexpress.webui.Ctrl {
                 previewElement.classList.add("error");
             }
             this._failed = true;
-            this._showProblem(file, result.data);
+            // the server refuses an oversized request as a whole, before any endpoint could explain it
+            this._showProblem(file, result.status === 413 && !result.data?.message
+                ? { message: this._i18n("webexpress.webui:upload.refused.server", "The file is larger than the server accepts.") }
+                : result.data);
             this._settle();
         });
     }

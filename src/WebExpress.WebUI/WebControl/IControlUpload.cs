@@ -29,6 +29,11 @@ namespace WebExpress.WebUI.WebControl
         Func<IRenderControlFormContext, string> Accept { get; }
 
         /// <summary>
+        /// Gets the largest file, in bytes, the control takes.
+        /// </summary>
+        Func<IRenderControlFormContext, long?> MaxFileSize { get; }
+
+        /// <summary>
         /// Gets a value indicating whether automatic uploads are enabled.
         /// </summary>
         Func<IRenderControlFormContext, bool> AutoUpload { get; }

@@ -27,6 +27,15 @@ namespace WebExpress.WebUI.WebControl
         public IEnumerable<string> AcceptFile { get => File.AcceptFile; }
 
         /// <summary>
+        /// Gets or sets the largest file, in bytes, the dialog takes.
+        /// </summary>
+        public Func<IRenderControlContext, long?> MaxFileSize
+        {
+            get { return File.MaxFileSize; }
+            set { File.MaxFileSize = value; }
+        }
+
+        /// <summary>
         /// Event is raised when the form is about to be processed.
         /// </summary>
         public event Action<ControlFormEventFormUpload> UploadForm;
@@ -39,7 +48,6 @@ namespace WebExpress.WebUI.WebControl
             Name = _ => "file",
             Help = _ => "fileupload.file.description",
             Icon = _ => new IconImage(),
-            //AcceptFile = new string[] { "image/*, video/*, audio/*, .pdf, .doc, .docx, .txt" },
             Margin = _ => new PropertySpacingMargin
             (
                 PropertySpacing.Space.None,
@@ -139,6 +147,15 @@ namespace WebExpress.WebUI.WebControl
         {
             add => UploadForm += value;
             remove => UploadForm -= value;
+        }
+
+        /// <summary>
+        /// Adds one or more accepted file types to the dialog.
+        /// </summary>
+        /// <param name="types">The extensions or media types, as in the html accept attribute.</param>
+        public void AddAcceptFile(params string[] types)
+        {
+            File.AddAcceptFile(types);
         }
 
         /// <summary>

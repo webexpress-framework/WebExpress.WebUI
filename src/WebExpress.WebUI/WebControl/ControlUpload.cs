@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebUri;
@@ -45,6 +46,12 @@ namespace WebExpress.WebUI.WebControl
         public Func<IRenderControlFormContext, string> Accept { get; set; }
 
         /// <summary>
+        /// Gets or sets the largest file, in bytes, the control takes. The browser refuses a larger
+        /// one before sending it, and the server checks it again.
+        /// </summary>
+        public Func<IRenderControlFormContext, long?> MaxFileSize { get; set; }
+
+        /// <summary>
         /// Gets or sets a value indicating whether automatic uploads are enabled.
         /// </summary>
         public Func<IRenderControlFormContext, bool> AutoUpload { get; set; }
@@ -89,7 +96,11 @@ namespace WebExpress.WebUI.WebControl
             // the name has to be the same in every process: a string hash code is randomized per
             // process, so an upload sent after a restart or to another cluster node would be dropped
             _form = new ControlForm($"upload_{id}");
-            _inputFile = new ControlFormItemInputFile("file");
+            _inputFile = new ControlFormItemInputFile("file")
+            {
+                AcceptSource = x => [Accept?.Invoke(x as IRenderControlFormContext)],
+                MaxFileSize = x => MaxFileSize?.Invoke(x as IRenderControlFormContext)
+            };
 
             _inputFile.ValidateItem += OnValidate;
             _inputFile.ProcessItem += OnProcess;
@@ -149,6 +160,7 @@ namespace WebExpress.WebUI.WebControl
                 .AddUserAttribute("placeholder", I18N.Translate(formRenderContext, placeholder))
                 .AddUserAttribute("data-multiple", !multiple ? "false" : null)
                 .AddUserAttribute("data-accept", accept)
+                .AddUserAttribute("data-max-size", MaxFileSize?.Invoke(formRenderContext)?.ToString(CultureInfo.InvariantCulture))
                 .AddUserAttribute("data-autoupload", autoUpload ? "true" : null)
                 .AddUserAttribute("data-fullscreen-dropzone", fullScreenDropzone ? "true" : null)
                 .AddUserAttribute("data-reload", ReloadOnSuccess?.Invoke(formRenderContext) == true ? "true" : null)

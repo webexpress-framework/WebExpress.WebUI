@@ -183,6 +183,67 @@ namespace WebExpress.WebUI.Test.WebControl
         }
 
         /// <summary>
+        /// Tests that the largest file size reaches the client, independent of the culture.
+        /// </summary>
+        [Theory]
+        [InlineData(null, @"<div class=""wx-webui-upload"" data-uri=""*"" name=""*""></div>")]
+        [InlineData(2097152L, @"<div class=""wx-webui-upload"" data-uri=""*"" data-max-size=""2097152"" name=""*""></div>")]
+        public void MaxFileSize(long? size, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var context = UnitTestControlFixture.CreateRenderContextMock();
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlUpload(null)
+            {
+                MaxFileSize = _ => size
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
+        /// Tests that an upload sent past the page - and so past every check of the browser - is
+        /// held to the declared types and size before the page's handler receives it.
+        /// </summary>
+        [Theory]
+        [InlineData("photo.png", "image/png", 10, true)]
+        [InlineData("photo.png", "image/png", 11, false)]
+        [InlineData("setup.exe", "image/png", 10, false)]
+        [InlineData("notes.txt", "text/plain", 10, false)]
+        public void RefusedFileIsNotProcessed(string name, string contentType, int size, bool processed)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var request = UnitTestControlFixture.CreateRequestMock
+            (
+                "POST / HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=x\r\n\r\n"
+                + "--x\r\nContent-Disposition: form-data; name=\"upload_id\"\r\n\r\nid\r\n"
+                + $"--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {contentType}\r\n\r\n{new string('a', size)}\r\n"
+                + "--x--\r\n"
+            );
+            var context = new RenderControlContext(null, UnitTestControlFixture.CreateRenderContextMock().PageContext, request);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var received = 0;
+            var control = new ControlUpload("id")
+            {
+                Accept = _ => "image/*",
+                MaxFileSize = _ => 10
+            };
+            control.Process(_ => received++);
+
+            // act
+            control.Render(context, visualTree);
+
+            // validation
+            Assert.Equal(processed ? 1 : 0, received);
+        }
+
+        /// <summary>
         /// Tests what the upload control declares to follow an upload.
         /// </summary>
         [Fact]

@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebParameter;
+using WebExpress.WebUI.Internationalization;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebUI.WebControl
@@ -27,7 +30,25 @@ namespace WebExpress.WebUI.WebControl
         /// <summary>
         /// Gets or sets the accepted files.
         /// </summary>
+        /// <remarks>
+        /// The browser only filters its file dialog by them, so a submitted file is checked against
+        /// them again. Name and type are what the client claims: an application that processes the
+        /// content still has to check the content itself.
+        /// </remarks>
         public IEnumerable<string> AcceptFile => _acceptFile;
+
+        /// <summary>
+        /// Gets or sets the largest file, in bytes, the input takes; unset, only the limit of the
+        /// whole request applies (<c>WebExpress:Kestrel:MaxRequestBodySize</c>), which serves
+        /// every form of the server and is therefore too generous for most of them.
+        /// </summary>
+        public Func<IRenderControlContext, long?> MaxFileSize { get; set; }
+
+        /// <summary>
+        /// Gets or sets where the accepted files come from, for a control that wraps this input
+        /// and takes them in another form.
+        /// </summary>
+        internal Func<IRenderControlContext, IEnumerable<string>> AcceptSource { get; set; }
 
         /// <summary>
         /// Initializes a new instance of the class with an automatically assigned ID.
@@ -91,6 +112,88 @@ namespace WebExpress.WebUI.WebControl
             html.AddUserAttribute("accept", string.Join(",", AcceptFile));
 
             return html;
+        }
+
+        /// <summary>
+        /// Checks the submitted file against the accepted types and the largest size, ahead of the
+        /// handlers of the page: a file that is refused here never reaches them.
+        /// </summary>
+        /// <param name="renderContext">The context in which the inputs are validated.</param>
+        /// <returns>The problems found.</returns>
+        public override IEnumerable<ValidationResult> Validate(IRenderControlFormContext renderContext)
+        {
+            var refusal = Disabled?.Invoke(renderContext) ?? false
+                ? null
+                : GetRefusal(renderContext);
+
+            return refusal is null
+                ? base.Validate(renderContext)
+                : [new ValidationResult(TypeInputValidity.Error, refusal)];
+        }
+
+        /// <summary>
+        /// Tells why the submitted file is not taken.
+        /// </summary>
+        /// <param name="renderContext">The context in which the inputs are validated.</param>
+        /// <returns>The reason, or null when the file is taken or none was submitted.</returns>
+        private string GetRefusal(IRenderControlFormContext renderContext)
+        {
+            if (renderContext?.Request?.GetParameter(Name?.Invoke(renderContext)) is not ParameterFile file)
+            {
+                return null;
+            }
+
+            if (!IsAccepted(file.Value, file.ContentType, AcceptSource?.Invoke(renderContext) ?? AcceptFile))
+            {
+                return I18N.Translate(renderContext, "webexpress.webui:form.inputfile.validation.type");
+            }
+
+            if (MaxFileSize?.Invoke(renderContext) is { } limit && file.Data?.LongLength > limit)
+            {
+                var size = string.Format(new FileSizeFormatProvider() { Culture = renderContext.Request.Culture }, "{0:fs}", limit);
+
+                return I18N.Translate(renderContext, "webexpress.webui:form.inputfile.validation.size", size);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Checks a file against a list in the form of the html accept attribute.
+        /// </summary>
+        /// <remarks>
+        /// A known extension decides over the declared type, because the file is stored and served
+        /// under its name: "setup.exe" sent as image/png is not an image. The declared type counts
+        /// for names that say nothing.
+        /// </remarks>
+        /// <param name="name">The file name.</param>
+        /// <param name="contentType">The type the client declared.</param>
+        /// <param name="accept">The accepted extensions and media types; an empty list takes everything.</param>
+        /// <returns>True when the file is accepted.</returns>
+        internal static bool IsAccepted(string name, string contentType, IEnumerable<string> accept)
+        {
+            var rules = (accept ?? [])
+                .SelectMany(x => (x ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                .ToList();
+
+            if (rules.Count == 0)
+            {
+                return true;
+            }
+
+            var known = ContentTypeExtensions.ToContentType(System.IO.Path.GetExtension(name));
+            var types = known == ContentType.Unknown
+                ? [contentType]
+                : ContentTypeExtensions.ToContentTypeFromMime(contentType) == known
+                    ? new[] { known.GetMimeType(), contentType }
+                    : [known.GetMimeType()];
+
+            return rules.Any(rule => rule is "*" or "*/*"
+                || (rule.StartsWith('.')
+                    ? name?.EndsWith(rule, StringComparison.OrdinalIgnoreCase) ?? false
+                    : types.Any(type => rule.EndsWith("/*", StringComparison.Ordinal)
+                        ? type?.StartsWith(rule[..^1], StringComparison.OrdinalIgnoreCase) ?? false
+                        : string.Equals(type, rule, StringComparison.OrdinalIgnoreCase))));
         }
 
         /// <summary>

@@ -289,6 +289,9 @@ webexpress.webui.I18N.register("en", "webexpress.webui", {
     "upload.button": "Upload Files",
     "upload.remove.file": "Remove file",
     "upload.failed": "The file could not be uploaded.",
+    "upload.refused.type": "Files of this type are not accepted here.",
+    "upload.refused.size": "The file is larger than {0}.",
+    "upload.refused.server": "The file is larger than the server accepts.",
 
     "view.switch": "Switch view",
     "view.select.item": "Select an item to view details.",

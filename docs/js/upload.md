@@ -32,7 +32,8 @@ Host Element Attributes:
 |-------------------|------------------------------------------------------------------------------------------------------
 | `data-upload-url` | The server endpoint to which files will be uploaded.
 | `data-multiple`   | If set to `false`, only a single file can be selected. Default is `true`.
-| `data-accept`     | A comma-separated list of accepted MIME types (e.g., `image/*,application/pdf`).
+| `data-accept`     | A comma-separated list of accepted MIME types and extensions (e.g., `image/*,application/pdf,.csv`). Also holds for dropped files (`ControlUpload.Accept`).
+| `data-max-size`   | The largest accepted file in bytes (`ControlUpload.MaxFileSize`). Without it only the limit of the server applies.
 | `data-autoupload` | If `true`, files are uploaded immediately after selection. If `false`, manual triggering is required.
 | `data-label`      | Custom label text displayed inside the dropzone.
 | `data-progress`   | If `true`, a visual progress bar is shown during upload.
@@ -42,6 +43,13 @@ Host Element Attributes:
 
 A refused file is named below the drop area together with the `message` of the server's answer, or
 a general sentence where there is none. A refusal keeps the page from reloading.
+
+`data-accept` and `data-max-size` spare the user an upload that is going to be refused. They are no
+protection on their own, because a request can be sent without the page: `ControlUpload`,
+`ControlFormItemInputFile` and `ControlModalFormFileUpload` therefore check `Accept` / `AcceptFile`
+and `MaxFileSize` again on the server, before the handlers of the page see the file. An endpoint of
+your own has to check both itself. Above all of them stands `WebExpress:Kestrel:MaxRequestBodySize`,
+the limit of the whole request; a request beyond it is answered with `413`.
 
 ### Architecture and Functionality
 

@@ -123,5 +123,28 @@ namespace WebExpress.WebUI.Test.WebControl
 
             AssertExtensions.EqualWithPlaceholders(expected, html);
         }
+
+        /// <summary>
+        /// Tests the check of a submitted file against the accepted types. The name decides over
+        /// the declared type wherever it says something.
+        /// </summary>
+        [Theory]
+        [InlineData("a.png", "image/png", null, true)]
+        [InlineData("a.exe", "application/octet-stream", "*/*", true)]
+        [InlineData("a.png", "image/png", "image/*", true)]
+        [InlineData("a.PNG", "", "image/png", true)]
+        [InlineData("a.exe", "image/png", "image/*", false)]
+        [InlineData("a.html", "image/png", "image/png", false)]
+        [InlineData("a.csv", "application/vnd.ms-excel", "text/csv", true)]
+        [InlineData("a.heic", "image/heic", "image/*", true)]
+        [InlineData("a.heic", "", "image/*", false)]
+        [InlineData("a.xlsx", "application/octet-stream", ".csv, .XLSX", true)]
+        [InlineData("a.xlsx.js", "application/octet-stream", ".xlsx", false)]
+        [InlineData("a", "imagex/png", "image/*", false)]
+        [InlineData(null, null, ".png", false)]
+        public void IsAccepted(string name, string contentType, string accept, bool expected)
+        {
+            Assert.Equal(expected, ControlFormItemInputFile.IsAccepted(name, contentType, [accept]));
+        }
     }
 }

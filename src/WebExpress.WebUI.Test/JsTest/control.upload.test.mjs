@@ -59,7 +59,16 @@ function uploading(attributes, ...results) {
         await new Promise((resolve) => setImmediate(resolve));
     };
 
-    return { host, input, seen, send };
+    // offers files the way a drop does, which no dialog has filtered
+    const drop = async (...files) => {
+        seen.sent = [];
+        rt.sandbox.FormData = class { append(key, value) { if (key === "file") seen.sent.push(value.name); } };
+        ctrl._handleFiles(files);
+        await new Promise((resolve) => setImmediate(resolve));
+    };
+    const problem = () => host.querySelector(".wx-upload-problem")?.textContent ?? "";
+
+    return { host, input, seen, send, drop, problem, ctrl };
 }
 
 const taken = (file) => ({ ok: true, data: { file } });
@@ -93,4 +102,33 @@ test("a refusal shows the server's words, stops the reload and goes with the nex
     await t.send("d");
     assert.equal(t.host.querySelector(".wx-upload-problem"), null);
     assert.equal(t.seen.reloads, 1);
+});
+
+test("a dropped file beyond the limits is not sent, and the reason outlives the others' upload", async () => {
+    const t = uploading({ "data-accept": "image/*,.csv", "data-max-size": "2097152", "data-autoupload": "true", "data-reload": "true" }, taken("a.png"), taken("b.csv"));
+    await t.drop(
+        { name: "a.png", type: "image/png", size: 2097152 },
+        { name: "b.csv", type: "application/vnd.ms-excel", size: 1 },
+        { name: "big.png", type: "image/png", size: 2097153 },
+        { name: "setup.exe", type: "application/x-msdownload", size: 1 });
+
+    assert.deepEqual(t.seen.sent, ["a.png", "b.csv"]);
+    assert.match(t.problem(), /big\.png: .*2 MB/);
+    assert.match(t.problem(), /setup\.exe: /);
+    assert.equal(t.seen.reloads, 0, "a reload would take the reason away");
+});
+
+test("media types accept what the browser cannot tell, and a csv under the type of its program", () => {
+    const t = uploading({ "data-accept": "text/csv" });
+
+    assert.ok(t.ctrl._isAccepted({ name: "a.csv", type: "application/vnd.ms-excel" }));
+    assert.ok(t.ctrl._isAccepted({ name: "a", type: "" }), "the server decides");
+    assert.ok(!t.ctrl._isAccepted({ name: "a.png", type: "image/png" }));
+});
+
+test("a request the server refuses as too large is explained", async () => {
+    const t = uploading({}, { ok: false, status: 413, data: null, error: { message: "Payload Too Large" } });
+    await t.send("a.iso");
+
+    assert.match(t.problem(), /a\.iso: .*larger than the server accepts/);
 });
